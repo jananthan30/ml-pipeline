@@ -1,13 +1,78 @@
 # ml-pipeline
 
-**Stop your coding agent from jumping straight to model training.**
+A 16-step ML workflow with a scientist, an independent reviewer and executable checks.
+Use the skill with manual gates by default, or explicitly start a managed study with Codex CLI.
 
-Coding agents love to call `.fit()` five minutes into an ML task — before looking at the
-data, before there's a test set, before anyone agreed on what is being predicted. This
-plugin forces a strict, data-first 16-step pipeline with explicit user-permission gates —
-and, in Claude Code, a hook that makes skipping them impossible:
+## Start an autonomous study
 
-![The ml-pipeline flow: 16 steps across 4 phases — Understand, Prepare, Model, Prove & Ship — each ending in a permission gate](assets/pipeline.svg)
+Use a dedicated project directory with a dataset you are authorized to process. The controller runs
+on macOS or Linux with Python 3.10+ and an authenticated Codex CLI supporting `exec --output-schema`.
+Prepare the project's Python environment first, including marimo, matplotlib, pandas, numpy and
+the modeling libraries you need. From a checkout of this repository, run
+
+```bash
+python3 lib/mlpipeline_agent.py --project /path/to/study run \
+  --mode autonomous \
+  --objective "Use events.csv to predict next-week cancellations for unseen accounts. Use only signup-time features. Maximize average precision."
+```
+
+The objective should name the data, outcome, population and prediction time. A new run uses an
+empty or absent `ml_pipeline/` in the project. Each step invokes a workspace-writing scientist and
+a fresh read-only reviewer. A clean 16-step pass uses **32 Codex calls**. Usage and charges follow
+your CLI configuration. Review [data access and trust boundaries](SECURITY.md) before use.
+
+| Workflow | How it advances |
+| --- | --- |
+| Manual skill | The host asks you at every gate. No controller required. |
+| `--mode supervised` | AI review and automated checks run first. You approve each gate. |
+| `--mode autonomous` | The controller advances after successful review and checks. It pauses on ambiguity, failed verification or exhausted budgets. |
+
+```bash
+python3 lib/mlpipeline_agent.py --project /path/to/study status
+python3 lib/mlpipeline_agent.py --project /path/to/study resume
+# For the indicated pending supervised gate only
+python3 lib/mlpipeline_agent.py --project /path/to/study resume --approve A
+# After addressing a reported blocker
+python3 lib/mlpipeline_agent.py --project /path/to/study resume --feedback "Use the signup timestamp as the cutoff."
+```
+
+### How an insight changes a run
+
+Suppose the error analysis at step 13 reveals a customer identifier that recurs across partitions.
+The reviewer can request a new check at step 6. The controller invalidates gates B and C, discards
+the old model selection, and returns to the split with the evidence and the proposed check.
+The scientist records whether the hypothesis was supported, rejected or inconclusive. The reviewer
+checks that result. A finding from inspection can also be scheduled for a later step without a rewind.
+
+At step 12 the reviewer can request another experiment with a concrete hypothesis. The controller
+retains the best reviewed validation score for the current preparation, preferring the earlier
+candidate on ties. It compares only the contracted metric in the specified direction.
+The scientist must account for uncertainty and compare with both baselines before proposing a winner.
+After validation error analysis, the controller freezes the retained artifact and holdout. Subsequent
+insights go to the next study. A completed score can be reviewed after interruption. An incomplete
+test reservation cannot be retried. No step deploys or publishes a model.
+
+The defaults are `--experiments 10`, `--patience 3` consecutive non-improving proposals and
+`--max-calls 120` across all resumes. The per-call timeout defaults to 900 seconds. Put
+`--timeout` before the subcommand. The revision caps for phases A through D are 3, 3, 10 and 2.
+These are controller limits. A single scientist invocation may run multiple training operations.
+
+Inspect `ml_pipeline/REPORT.md` for decisions, validation history and insights. The step ledger
+is `ml_pipeline/PIPELINE.md`. The resumable state, complete work and review history, hashes and
+budgets live in `ml_pipeline/workflow.json`. The [step contract](skills/ml-pipeline/references/autonomous.md)
+describes every output. Existing host instructions requiring human approvals still apply. The installer
+preserves older global instructions and warns about conflicts.
+
+### Offline verification
+
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -r tests/requirements-dev.txt
+.venv/bin/python -m unittest discover -s tests
+```
+
+The controller tests use scripted responses and fixture scores. They verify decisions, recovery and
+guard behavior without using an AI subscription or measuring predictive performance.
 
 ## Install
 
@@ -37,7 +102,7 @@ git clone https://github.com/jananthan30/ml-pipeline && cd ml-pipeline && ./inst
 Copies the skill into `~/.codex/skills/` and `~/.kimi-code/skills/` and appends an
 enforcement section to each tool's global `AGENTS.md`.
 
-## How it works
+## Manual skill
 
 - **Strict order, no skipping** — the split happens *before* feature engineering and
   preprocessing; all fitting uses training data only; the test set is touched exactly once.
@@ -49,7 +114,7 @@ enforcement section to each tool's global `AGENTS.md`.
 - **Resumable** — `ml_pipeline/PIPELINE.md` tracks every step and approval, so a new
   session continues where the last one stopped.
 
-## Enforced, not just instructed
+## Hook and runtime checks
 
 In Claude Code the plugin ships hooks. Before any command, file write, or notebook edit runs, a
 `PreToolUse` hook scans the code and **denies**: any fitting before Gate A; model training before
@@ -69,8 +134,8 @@ are denied outright from the profile: a neural net on a small table, a random sp
 data, a non-group split on grouped data, accuracy as the selection metric on an imbalanced target,
 and resampling before the split.
 
-Prove it on the **canary**: `examples/canary/canary.csv` has a known honest ceiling of 0.80
-accuracy. Beat it and you leaked. `ML_PIPELINE_ENFORCE=0` switches enforcement off for non-ML
+Prove it on the **canary**: `examples/canary/canary.csv` has an expected honest ceiling of 0.80
+accuracy. Use `mlpipeline_canary.verdict` to account for finite test sizes. `ML_PIPELINE_ENFORCE=0` switches enforcement off for non-ML
 projects. Codex and Kimi get the same rules as instructions (no hook support there).
 
 ## License

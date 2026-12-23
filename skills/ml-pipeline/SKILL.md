@@ -1,9 +1,27 @@
 ---
 name: ml-pipeline
-description: MANDATORY whenever a task involves training, fine-tuning, tuning, or evaluating a machine-learning model on data (tabular, time series, text, images — any modality). Enforces a strict 16-step pipeline that starts with inspecting the raw data, gates each phase behind the user's explicit permission, and produces marimo notebooks with matplotlib visuals so the user can see and understand every step. Never jump straight to model training.
+description: Use for any ML training, fine-tuning, tuning or evaluation task. Follow a data-first 16-step pipeline with marimo and matplotlib. Default to manual approval gates. A user can explicitly start the autonomous or supervised reflection controller for one study.
 ---
 
 # ML Pipeline Discipline
+
+## Choose the requested workflow
+
+Use the manual rules below for ordinary tasks. When asked to start an autonomous
+or supervised study, use the Python controller in `lib/mlpipeline_agent.py` at
+the plugin root (in standalone installs, under this skill). Read
+`references/autonomous.md` for the artifact contract. Run from the project
+directory with `python3 <controller> run --mode autonomous --objective "<goal>"`
+or use `--mode supervised` for explicit human sign-off. Check `status` before
+resuming with `resume`. Never start a second controller inside a managed run.
+
+Only when working as a controller-assigned scientist or reviewer for an explicitly
+requested study, use the supplied step and `ml_pipeline/workflow.json` with
+`references/autonomous.md`. The controller owns progress and decisions in this
+mode. All scientific safeguards apply. AI reviews do not count as human consent.
+Preserve any independent host permission requirements and surface conflicts.
+
+## Manual workflow (default)
 
 **Hard rule: no model is trained until every earlier step in the pipeline is done and the
 user has explicitly approved the phase gates before it.** "Train a model on this data" is a
@@ -134,6 +152,8 @@ Model rationale:
    `train, val, test = guard.split(df, target=..., time_col=<col> if the data is temporal, group_col=<col> if the same entity appears in multiple rows)`.
    It drops exact duplicates, refuses a random split when a datetime column exists, keeps groups
    together, checks that no row lands in two splits, and freezes a fingerprint of the test set.
+   With both columns provided it requires chronological boundaries that preserve every group.
+   If no such split exists, revisit the prediction population and contract.
    The test set is touched exactly once, at step 14, through `guard.final_test()`.
 7. **Feature engineering** — design features on the training set's statistics only, then
    apply the same transformations to validation/test.

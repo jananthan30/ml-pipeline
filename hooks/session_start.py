@@ -22,7 +22,8 @@ def main() -> int:
         "guard.profile() / guard.eda_figures() / guard.fig() / guard.split() / guard.final_test(); model-selection "
         f"playbook at {os.path.join(root, 'skills', 'ml-pipeline', 'references', 'model-selection.md')} (read at step 3 "
         f"and before Gate B); canary dataset generator at {os.path.join(lib, 'mlpipeline_canary.py')} "
-        "(honest accuracy ceiling 0.80; above it means leakage)."
+        "(use verdict() for the sampling tolerance). "
+        f"For an explicitly requested managed study use {os.path.join(lib, 'mlpipeline_agent.py')}."
     )
     print(json.dumps({"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": context}}))
     return 0

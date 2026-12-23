@@ -1,6 +1,6 @@
 {
   "name": "ml-pipeline",
-  "description": "Data-first ML discipline plugin: a strict 16-step pipeline with user-permission gates that stops coding agents from jumping straight to model training.",
+  "description": "Data-first ML in 16 steps with marimo notebooks, leakage checks and four gates. Use manual approvals by default or explicitly start a supervised or autonomous Codex workflow with independent reflection at every step.",
   "owner": {
     "name": "Jananthan Paramsothy"
   },
@@ -8,7 +8,7 @@
     {
       "name": "ml-pipeline",
       "source": "./",
-      "description": "Forces any ML task through inspect → EDA → problem definition → clean → engineer → split → features → preprocess → baseline → train → tune → evaluate → error analysis → final test → deploy → monitor, with explicit permission gates and marimo/matplotlib visuals."
+      "description": "Data-first ML in 16 steps with marimo notebooks, leakage checks and four gates. Use manual approvals by default or explicitly start a supervised or autonomous Codex workflow with independent reflection at every step."
     }
   ]
 }

@@ -11,8 +11,7 @@ call is denied unless ``ml_pipeline/PIPELINE.md`` records the gate that unlocks 
     Gate C approved   ->  evaluating on the test split allowed (once, at step 14)
     always            ->  fitting on the test split is denied
 
-The hook fails open: an unexpected error allows the call and reports the error,
-so a bug here can never lock anyone out of their own tools. Set
+Managed workflows fail closed. Manual sessions report unexpected hook errors. Set
 ``ML_PIPELINE_ENFORCE=0`` to switch it off for projects that are not ML pipelines.
 Stdlib only; no subprocesses, no network.
 """
@@ -132,7 +131,8 @@ def rationale_missing(text: str) -> list[str]:
     if not head:
         return list(RATIONALE_BULLETS)
     window = "\n".join(text[head.end():].splitlines()[:12])
-    return [b for b in RATIONALE_BULLETS if not re.search(r"^\s*-\s*" + re.escape(b) + r"\s*:", window, re.I | re.M)]
+    return [b for b in RATIONALE_BULLETS if not re.search(
+        r"^[ \t]*-[ \t]*" + re.escape(b) + r"[ \t]*:[ \t]*\S", window, re.I | re.M)]
 
 
 def gate_problems(gate: str, state_dir: Path, ledger_text: str) -> list[str]:
@@ -357,13 +357,35 @@ def _emit(reason: str | None) -> int:
     return 0
 
 
+def managed_gates(path: Path):
+    run = json.loads(path.read_text())
+    step = run["step"]
+    if run["mode"] not in ("autonomous", "supervised"):
+        raise ValueError("unknown managed workflow mode")
+    if run["status"] != "running":
+        # Keep status, review and resume commands available while denying fitting.
+        return dict(A=False, B=False, C=False, D=False, override=False, override_c=False)
+    gates = {letter: letter in run["gates"] and step > end
+             for letter, end in zip("ABCD", (3, 8, 12, 16))}
+    gates["B"] &= gates["A"]
+    gates["C"] &= gates["B"] and step == 14 and bool(run["frozen"])
+    gates.update(override=False, override_c=False)
+    return gates
+
+
 def main() -> int:
+    managed = False
     try:
         if os.environ.get("ML_PIPELINE_ENFORCE", "1").strip().lower() in {"0", "false", "off", "no"}:
             return _emit(None)
         payload = json.load(sys.stdin)
         tool_input = payload.get("tool_input") or {}
         cwd = payload.get("cwd") or os.getcwd()
+        state_dir = _state_dir_for(tool_input, cwd)
+        workflow = state_dir / "workflow.json"
+        managed = workflow.exists()
+        if managed:
+            gates = managed_gates(workflow)
         text = "\n".join(_strings(tool_input))
         # 1. Recording a gate: that gate's artifacts must already exist.
         for gate in approved_gates_in(text):
@@ -378,12 +400,14 @@ def main() -> int:
         if target and Path(target).suffix.lower() in DOC_SUFFIXES:
             return _emit(None)
         # 2b. Red flags: wrong applications the data profile can prove.
-        state_dir = _state_dir_for(tool_input, cwd)
         profile = _load_profile(state_dir)
+        if managed and profile is None and (state_dir / PROFILE_FILE).exists():
+            return _emit("ml-pipeline: unreadable data profile, repair before continuing")
         if profile is not None:
             pipeline_md = state_dir / "PIPELINE.md"
             markdown = pipeline_md.read_text(encoding="utf-8", errors="replace") if pipeline_md.is_file() else ""
-            reason = red_flag(COMMENT.sub("", text), profile.get("traits") or {}, overridden_flags(markdown))
+            reason = red_flag(COMMENT.sub("", text), profile.get("traits") or {},
+                              set() if managed else overridden_flags(markdown))
             if reason:
                 return _emit(reason)
         # 3. Fast path: nothing to look at.
@@ -393,9 +417,12 @@ def main() -> int:
         if not any(found.values()):
             return _emit(None)
         pipeline = find_pipeline(cwd)
-        gates = gate_state(pipeline.read_text(encoding="utf-8", errors="replace")) if pipeline else None
+        if not managed:
+            gates = gate_state(pipeline.read_text(encoding="utf-8", errors="replace")) if pipeline else None
         return _emit(decide(found, gates))
-    except Exception as exc:  # fail open: never lock the user out because of us
+    except Exception as exc:
+        if managed or (Path.cwd() / "ml_pipeline/workflow.json").exists():
+            return _emit(f"ml-pipeline: verifier error, paused: {exc}")
         print(json.dumps({"systemMessage": f"ml-pipeline hook error (call allowed): {exc}"}))
         return 0
 

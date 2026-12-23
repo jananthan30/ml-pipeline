@@ -326,6 +326,26 @@ class PipelineDiscovery(unittest.TestCase):
         self.assertEqual(decision, "allow")
 
 
+class ManagedWorkflow(unittest.TestCase):
+    def test_markdown_does_not_authorize_training_or_test(self):
+        path = "ml_pipeline/workflow.json"
+        workflow = dict(step=6, mode="autonomous", status="running", gates={"A": {}}, frozen=None)
+        self.assertEqual(run({"command": "model.fit(X_train, y_train)"}, GATE_ABC,
+                             files={path: json.dumps(workflow)})[0], "deny")
+        workflow.update(step=13, gates={"A": {}, "B": {}, "C": {}})
+        self.assertEqual(run({"command": "model.predict(X_test)"}, GATE_ABC,
+                             files={path: json.dumps(workflow)})[0], "deny")
+        workflow.update(status="waiting")
+        self.assertEqual(run({"command": "python3 agent.py resume --approve C"}, GATE_ABC,
+                             files={path: json.dumps(workflow)})[0], "allow")
+
+    def test_corrupt_workflow_fails_closed(self):
+        decision, reason = run({"command": "model.fit(X_train, y_train)"}, GATE_ABC,
+                               files={"ml_pipeline/workflow.json": "invalid json"})
+        self.assertEqual(decision, "deny")
+        self.assertIn("verifier error", reason)
+
+
 class FailOpen(unittest.TestCase):
     def test_garbage_stdin_allows_and_reports(self):
         out = io.StringIO()

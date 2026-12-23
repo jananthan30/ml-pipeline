@@ -20,7 +20,10 @@ model on data — any modality, any framework — read and follow the pipeline s
 9 Baseline → 10 Training → 11 Tuning → 12 Evaluation → 13 Error analysis →
 14 Final test → 15 Deployment → 16 Monitoring/retraining.
 
-Never jump straight to model training — understand the data first, in this order. Stop at
+Never jump straight to model training — understand the data first, in this order.
+For an explicitly requested managed study, follow the skill's managed workflow.
+The controller records AI decisions in autonomous mode and waits for human approval
+in supervised mode. For all other studies, use the manual workflow. Stop at
 the phase gates (after steps 3, 8, 12, and at wrap-up) to report in plain language what was
 done and what comes next, and wait for the user's explicit permission before continuing.
 Work in marimo notebooks (\`marimo edit <file>\`) and produce matplotlib figures at every
@@ -35,11 +38,15 @@ install_for() {
   mkdir -p "$home_dir/skills/ml-pipeline"
   cp "$SKILL" "$home_dir/skills/ml-pipeline/SKILL.md"
   mkdir -p "$home_dir/skills/ml-pipeline/lib"
-  cp "$HERE"/lib/mlpipeline_guard.py "$HERE"/lib/mlpipeline_canary.py "$home_dir/skills/ml-pipeline/lib/"
+  cp "$HERE"/lib/mlpipeline_*.py "$home_dir/skills/ml-pipeline/lib/"
+  mkdir -p "$home_dir/skills/ml-pipeline/hooks"
+  cp "$HERE"/hooks/guard_training.py "$home_dir/skills/ml-pipeline/hooks/"
   mkdir -p "$home_dir/skills/ml-pipeline/references"
-  cp "$HERE"/skills/ml-pipeline/references/model-selection.md "$home_dir/skills/ml-pipeline/references/"
+  cp "$HERE"/skills/ml-pipeline/references/*.md "$home_dir/skills/ml-pipeline/references/"
   if ! grep -q "ML pipeline enforcement" "$home_dir/AGENTS.md" 2>/dev/null; then
     enforcement_section "$home_dir/skills/ml-pipeline/SKILL.md" >> "$home_dir/AGENTS.md"
+  elif ! grep -q "explicitly requested managed study" "$home_dir/AGENTS.md"; then
+    echo "Existing ML approval instructions preserved. Check them before starting managed runs."
   fi
   echo "installed: $name ($home_dir)"
 }

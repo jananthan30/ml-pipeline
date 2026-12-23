@@ -1,0 +1,364 @@
+#!/usr/bin/env python3
+"""Run a strictly ordered, resumable ML workflow with independent reflection."""
+from __future__ import annotations
+
+import argparse
+import fcntl
+import json
+import os
+import shutil
+import sys
+import tempfile
+from datetime import datetime, timezone
+from pathlib import Path
+
+import mlpipeline_checks as checks
+from mlpipeline_checks import GATES, GUARD, RECEIPT, artifact, digest, read, require, snapshot, text
+from mlpipeline_codex import invoke
+
+LIB = Path(__file__).resolve().parent
+SKILL = LIB.parent / "skills" / "ml-pipeline"
+if not SKILL.is_dir():
+    SKILL = LIB.parent  # standalone skill installer
+WORKFLOW = "workflow.json"
+TITLES = ("", "Inspect", "Explore", "Define prediction", "Clean", "Engineer data", "Split",
+          "Engineer features", "Preprocess", "Baseline", "Train", "Tune", "Validate",
+          "Analyze errors", "Final test", "Document deployment readiness", "Plan monitoring")
+RETRIES = {"A": 3, "B": 3, "C": 10, "D": 2}
+
+
+def save(root, run):
+    """The workflow file is authoritative. Replace it only after writing a complete record."""
+    with tempfile.NamedTemporaryFile("w", dir=root, delete=False) as stream:
+        json.dump(run, stream, allow_nan=False, indent=2)
+        stream.write("\n")
+    os.replace(stream.name, root / WORKFLOW)
+
+
+def start(root, objective, mode, max_calls=120, experiments=10, patience=3):
+    require(text(objective) and mode in ("supervised", "autonomous"), "specify an objective and mode")
+    require(min(max_calls, experiments, patience) >= 1, "budgets must be positive")
+    root.mkdir(exist_ok=True)
+    require(not any(root.iterdir()), "use a fresh ml_pipeline/ or resume the existing study")
+    shutil.copyfile(LIB / "mlpipeline_guard.py", root / "guard.py")
+    (root / "PIPELINE.md").write_text(f"# ML study\n\n{objective}\n\nMode: {mode}\n")
+    run = dict(mode=mode, objective=objective, step=1, status="running", gates={}, history=[],
+               insights=[], attempts={}, experiments=[], best=None, stale=0, frozen=None, calls=0,
+               max_calls=max_calls, max_experiments=experiments, patience=patience, reason="",
+               guard_hash=digest(root / "guard.py"))
+    save(root, run)
+    return run
+
+
+def event(run, kind, **details):
+    run["history"].append(dict(at=datetime.now(timezone.utc).isoformat(), step=run["step"],
+                               kind=kind, **details))
+
+
+def pause(run, reason):
+    run.update(status="blocked", reason=reason)
+    event(run, "blocked", reason=reason)
+
+
+def rewind(run, target, reason, *, experiment=False):
+    """Invalidate the affected suffix, keeping the audit trail and global budgets."""
+    step = run["step"]
+    require(not run["frozen"] and type(target) is int and 1 <= target <= step <= 13,
+            "cannot rewind after solution freeze or skip a step")
+    phase = next(gate for end, gate in GATES.items() if step <= end)
+    retries = run["attempts"].get(phase, 0) + 1
+    run["attempts"][phase] = retries
+    invalid = [gate for end, gate in GATES.items() if end >= target and gate in run["gates"]]
+    for gate in invalid:
+        del run["gates"][gate]
+    for idea in run["insights"]:
+        if idea.get("resolved_at", 0) >= target:
+            idea.pop("resolved_at")
+            idea.pop("resolution")
+            idea["status"] = "pending"
+    if target <= 12 and not experiment:
+        run.update(best=None, stale=0)
+    event(run, "rewind", target=target, reason=reason, invalidated=invalid)
+    run.update(step=target, reason=reason)
+    if retries > RETRIES[phase]:
+        pause(run, f"Gate {phase} revision budget exhausted. {reason}")
+
+
+def idea_valid(idea):
+    if idea is None:
+        return
+    require(isinstance(idea, dict) and all(text(idea.get(k)) for k in ("hypothesis", "evidence", "check"))
+            and type(idea.get("target_step")) is int and 1 <= idea["target_step"] <= 13,
+            "insights require hypothesis, evidence, a check and a target step from 1 to 13")
+
+
+def record_idea(run, idea, status):
+    if idea is None:
+        return
+    idea_valid(idea)
+    run["insights"].append(dict(**idea, id=len(run["insights"]) + 1, raised_at=run["step"], status=status))
+
+
+def due(run):
+    return [idea for idea in run["insights"]
+            if idea["status"] == "pending" and idea["target_step"] == run["step"]]
+
+
+def resolutions(run, work):
+    answers = work["resolutions"]
+    require(isinstance(answers, list) and len(answers) == len(due(run)), "resolve each due insight")
+    by_id = {}
+    for answer in answers:
+        require(type(answer["id"]) is int and answer["outcome"] in ("supported", "rejected", "inconclusive")
+                and text(answer["evidence"]), "invalid insight resolution")
+        by_id[answer["id"]] = answer
+    require(set(by_id) == {i["id"] for i in due(run)}, "missing or unexpected resolution ID")
+    return by_id
+
+
+def retain(root, run):
+    """Keep an immutable copy of the best *valid* proposal on this preparation."""
+    require(len(run["experiments"]) < run["max_experiments"], "experiment budget exhausted")
+    result = read(root, "validation.json")
+    best = run["best"]
+    direction = read(root, "contract.json")["direction"]
+    sign = 1 if direction == "max" else -1
+    improved = best is None or sign * (result["score"] - best["score"]) > 0
+    trial = dict(score=result["score"], description=result["description"], improved=improved,
+                 digest=digest(root / "candidate.bin"), number=len(run["experiments"]) + 1)
+    run["experiments"].append(trial)
+    if improved:
+        name = f"retained/{trial['number']}.bin"
+        (root / "retained").mkdir(exist_ok=True)
+        require((root / "retained").resolve().parent == root.resolve(), "invalid retention path")
+        with (root / name).open("xb") as output, (root / "candidate.bin").open("rb") as source:
+            shutil.copyfileobj(source, output)
+        run.update(best=dict(**trial, path=name), stale=0)
+    else:
+        run["stale"] += 1
+
+
+def advance(root, run):
+    step = run["step"]
+    if step == 13:
+        require(not any(i["status"] == "pending" for i in run["insights"]), "unresolved development insights")
+        best = run["best"]
+        require(digest(artifact(root, best["path"])) == best["digest"], "retained solution changed")
+        run["frozen"] = dict(holdout=read(root, GUARD)["test_fingerprint"],
+                             metric=read(root, "contract.json")["metric"],
+                             files=snapshot(root, [best["path"], "errors.md", "contract.json"]))
+        event(run, "freeze", selected=best)
+    if step == 16:
+        run.update(status="complete", reason="Final audit complete. No deployment performed.")
+    else:
+        run.update(step=step + 1, status="running", reason="")
+
+
+def decide(root, run, work, review, hashes, answers):
+    step = run["step"]
+    decision, idea = review["decision"], review["insight"]
+    require(text(review["reason"]), "review must cite a reason")
+    idea_valid(idea)
+    event(run, "review", **review)
+    if work["insight"] and work["insight"] != idea and not run["frozen"]:
+        record_idea(run, work["insight"], "superseded" if idea else "dismissed")
+        run["insights"][-1]["review"] = review["reason"]
+    if decision == "ESCALATE":
+        record_idea(run, idea, "future" if run["frozen"] else "escalated")
+        return pause(run, review["reason"])
+    if run["frozen"]:
+        record_idea(run, work["insight"], "future")
+        if idea != work["insight"]:
+            record_idea(run, idea, "future")
+        if decision != "PASS":
+            return pause(run, "Review requested a change after freeze. Start a separate study.")
+    elif decision == "REVISE":
+        require(idea is not None and idea["target_step"] <= step, "revision needs a concrete earlier check")
+        record_idea(run, idea, "pending")
+        return rewind(run, idea["target_step"], review["reason"])
+    elif decision == "EXPERIMENT":
+        require(step == 12 and idea is not None and idea["target_step"] == 10, "invalid experiment")
+    else:
+        require(decision == "PASS" and (idea is None or idea["target_step"] > step),
+                "PASS can schedule only a later development check")
+        record_idea(run, idea, "pending")
+    for item in due(run):
+        item.update(resolution=answers[item["id"]], resolved_at=step, status="resolved")
+    if step == 12:
+        retain(root, run)
+        if decision == "EXPERIMENT":
+            if len(run["experiments"]) < run["max_experiments"] and run["stale"] < run["patience"]:
+                record_idea(run, idea, "pending")
+                return rewind(run, 10, review["reason"], experiment=True)
+            record_idea(run, idea, "future")
+            event(run, "stop_search", reason="Experiment budget or patience exhausted")
+    if step in GATES:
+        gate = GATES[step]
+        if run["mode"] == "supervised":
+            run.update(status="waiting", pending=hashes, reason=f"Review complete. Awaiting Gate {gate}.")
+            return
+        run["gates"][gate] = hashes
+        event(run, "passed", gate=gate, by="reviewer and verifier")
+    advance(root, run)
+
+
+def context(run):
+    step = run["step"]
+    return dict(objective=run["objective"], mode=run["mode"], step=step, task=TITLES[step],
+                gate=GATES.get(step), passed=list(run["gates"]), feedback=run["reason"],
+                due_insights=due(run), previous_decisions=run["history"][-8:],
+                experiments=run["experiments"], selected=run["best"], frozen=run["frozen"],
+                methods=(SKILL / "references" / "autonomous.md").read_text(),
+                model_selection=str(SKILL / "references" / "model-selection.md"))
+
+
+def call(root, run, backend, role, payload, timeout):
+    require(run["calls"] < run["max_calls"], "agent call budget exhausted")
+    run["calls"] += 1
+    save(root, run)  # also checkpoint before any billable or potentially irreversible action
+    fingerprint = digest(root / WORKFLOW)
+    result = backend(root.parent, role, payload, timeout)
+    require(digest(root / WORKFLOW) == fingerprint, "worker changed control state")
+    require(digest(root / "guard.py") == run["guard_hash"], "guard library changed")
+    require(isinstance(result, dict), "invalid agent response")
+    return result
+
+
+def tick(root, run, backend, timeout):
+    step = run["step"]
+    checks.unchanged(root, run)
+    require(digest(root / "guard.py") == run["guard_hash"], "guard library changed")
+    payload = context(run)
+    if step == 14 and (root / RECEIPT).exists():
+        # If the writer died after scoring, only the reviewer may run again.
+        # A reservation without a complete result remains blocked.
+        receipt = checks.verify_receipt(root, run)
+        work = dict(status="DONE", summary=f"Recovered final receipt {receipt['metric']}={receipt['score']}",
+                    evidence=RECEIPT, insight=None, resolutions=[])
+    else:
+        if step == 14:
+            require(run["max_calls"] - run["calls"] >= 6, "insufficient remaining budget for final audit")
+        if step == 10:
+            require(len(run["experiments"]) < run["max_experiments"], "experiment budget exhausted")
+        work = call(root, run, backend, "scientist", payload, timeout)
+    require(text(work["summary"]), "empty work summary")
+    event(run, "work", **work)
+    if work["status"] == "BLOCKED":
+        return pause(run, work["summary"])
+    require(work["status"] == "DONE", "invalid work status")
+    idea_valid(work["insight"])
+    checks.unchanged(root, run)
+    try:
+        artifact(root, work["evidence"])
+        answers = resolutions(run, work)
+        hashes = checks.verify(root, run)
+        if step == 13:
+            artifact(root, "errors.md")
+    except (ValueError, KeyError) as exc:
+        if run["frozen"]:
+            raise
+        return rewind(run, step, f"Verifier rejected step {step}: {exc}")
+    review = call(root, run, backend, "reviewer", dict(payload, work=work), timeout)
+    require(checks.verify(root, run) == hashes, "evidence changed during review")
+    if step == 14:
+        run["receipt_hash"] = digest(root / RECEIPT)
+    decide(root, run, work, review, hashes, answers)
+
+
+def drive(root, run, backend=invoke, timeout=900):
+    while run["status"] == "running":
+        print(f"Step {run['step']} · {TITLES[run['step']]} · {run['calls']} calls used", flush=True)
+        try:
+            tick(root, run, backend, timeout)
+        except (Exception, KeyboardInterrupt) as exc:
+            pause(run, f"{type(exc).__name__}: {exc}")
+        save(root, run)
+        report(root, run)
+    return run
+
+
+def report(root, run):
+    lines = ["# Study report", "", run["objective"], "", f"**{run['status']}** · {run['reason']}",
+             "", "## Reviewed gates", "", ", ".join(run["gates"]) or "None yet", "", "## Insights", ""]
+    for item in run["insights"]:
+        lines.extend([f"### Step {item['raised_at']} → {item['target_step']} · {item['status']}",
+                      item["hypothesis"], "", item["evidence"], "", item["check"], ""])
+        if "resolution" in item:
+            result = item["resolution"]
+            lines.extend([f"**{result['outcome']}** · {result['evidence']}", ""])
+        if "review" in item:
+            lines.extend([item["review"], ""])
+    lines += ["## Validation history", ""]
+    for trial in run["experiments"]:
+        lines.append(f"- Trial {trial['number']} · {trial['score']} · {trial['description']}")
+    if run["best"]:
+        lines.append(f"\nSelected trial {run['best']['number']} · {run['best']['path']}")
+    if run["status"] == "complete":
+        score = checks.verify_receipt(root, run)
+        lines += ["", f"Final holdout · {score['metric']} = {score['score']}"]
+    lines += ["", "## Decision history", ""]
+    for e in run["history"]:
+        detail = e.get("reason") or e.get("summary") or e.get("gate") or ""
+        lines.append(f"- Step {e['step']} · {e.get('decision', e['kind'])} · {detail}")
+    (root / "REPORT.md").write_text("\n".join(lines) + "\n")
+
+
+def resume(root, run, approval=None, feedback=None):
+    require(run["status"] != "complete", "this study is complete")
+    checks.unchanged(root, run)
+    if run["status"] == "waiting":
+        gate = GATES[run["step"]]
+        require(approval == gate and run["mode"] == "supervised", f"explicit --approve {gate} required")
+        require(checks.verify(root, run) == run["pending"], "evidence changed since review")
+        run["gates"][gate] = run.pop("pending")
+        event(run, "passed", gate=gate, by="human after reviewer and verifier")
+        advance(root, run)
+    else:
+        require(approval is None, "no pending approval")
+        if run["status"] == "blocked":
+            require(text(feedback), "resolve the blocker and supply --feedback")
+            run.update(status="running", reason=feedback)
+            event(run, "feedback", reason=feedback)
+    save(root, run)
+    report(root, run)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--project", type=Path, default=Path.cwd())
+    parser.add_argument("--timeout", type=int, default=900, help="seconds per Codex call")
+    sub = parser.add_subparsers(dest="action", required=True)
+    new = sub.add_parser("run", help="create a study and run Codex")
+    new.add_argument("--objective", required=True)
+    new.add_argument("--mode", choices=("autonomous", "supervised"), required=True)
+    new.add_argument("--max-calls", type=int, default=120)
+    new.add_argument("--experiments", type=int, default=10)
+    new.add_argument("--patience", type=int, default=3)
+    sub.add_parser("status")
+    again = sub.add_parser("resume")
+    again.add_argument("--approve", choices=list(GATES.values()))
+    again.add_argument("--feedback")
+    args = parser.parse_args(argv)
+    root = args.project.resolve() / "ml_pipeline"
+    if args.action == "status":
+        run = read(root, WORKFLOW)
+    else:
+        require(args.timeout > 0, "timeout must be positive")
+        require(not root.is_symlink(), "use a project-local study directory")
+        with (root.parent / ".ml-pipeline.lock").open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            if args.action == "run":
+                run = start(root, args.objective, args.mode, args.max_calls, args.experiments, args.patience)
+            else:
+                run = read(root, WORKFLOW)
+                resume(root, run, args.approve, args.feedback)
+            drive(root, run, timeout=args.timeout)
+    print(json.dumps({k: run[k] for k in ("mode", "status", "step", "calls", "reason")}))
+    return int(run["status"] == "blocked" and args.action != "status")
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except (ValueError, KeyError, OSError) as exc:
+        sys.exit(f"ml-pipeline: {exc}")

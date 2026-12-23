@@ -16,7 +16,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
+import os
 import re
+import tempfile
 from datetime import date
 from pathlib import Path
 
@@ -24,6 +27,8 @@ import numpy as np
 import pandas as pd
 
 STATE_FILE = ".guard_state.json"
+RECEIPT = ".test_used.json"
+WORKFLOW = "workflow.json"
 STRATIFY_MAX_CLASSES = 20
 
 
@@ -67,9 +72,66 @@ def _datetime_columns(df: pd.DataFrame) -> list[str]:
     return [c for c in df.columns if pd.api.types.is_datetime64_any_dtype(df[c])]
 
 
-def _time_indices(df, time_col, n_train, n_val):
-    order = df.sort_values(time_col, kind="mergesort").index.to_numpy()
-    return order[:n_train], order[n_train:n_train + n_val], order[n_train + n_val:]
+def _time_indices(df, time_col, n_train, n_val, group_col):
+    """Only cut between timestamps where no entity spans the boundary."""
+    values = df[time_col]
+    if not pd.api.types.is_numeric_dtype(values):
+        values = pd.to_datetime(values, errors="raise", utc=True)
+    if values.isna().any():
+        raise TemporalSplitRequired("missing timestamps must be resolved before splitting")
+    ordered = values.sort_values(kind="mergesort")
+    order = ordered.index.to_numpy()
+    legal = ordered.ne(ordered.shift(-1)).to_numpy(dtype=bool)
+    positions = np.arange(len(df))
+    if group_col is not None:
+        groups = df.loc[order, group_col].reset_index(drop=True)
+        last = pd.Series(positions).groupby(groups, observed=True).transform("max")
+        legal = legal & (last.cummax().to_numpy() == positions)
+    cuts = np.flatnonzero(legal[:-1]) + 1
+    if len(cuts) < (2 if n_val else 1):
+        raise TemporalSplitRequired(
+            "No nonempty chronological split keeps timestamps and requested groups intact. "
+            "Review the prediction population and split contract.")
+    candidates = cuts[:-1] if n_val else cuts
+    left = candidates[np.argmin(abs(candidates - n_train))]
+    right = left
+    if n_val:
+        remaining = cuts[cuts > left]
+        right = remaining[np.argmin(abs(remaining - (n_train + n_val)))]
+    return order[:left], order[left:right], order[right:]
+
+
+def _save(path, data):
+    with tempfile.NamedTemporaryFile("w", dir=path.parent, delete=False) as stream:
+        json.dump(data, stream, indent=2, allow_nan=False)
+    os.replace(stream.name, path)
+
+
+def _workflow(directory):
+    path = directory / WORKFLOW
+    if not path.exists():
+        return None
+    run = json.loads(path.read_text())
+    if not isinstance(run, dict) or run.get("mode") not in ("supervised", "autonomous"):
+        raise LeakageError("invalid agent workflow")
+    return run
+
+
+def _testing(run):
+    return (run["step"] == 14 and run["status"] == "running"
+            and all(g in run["gates"] for g in "ABC") and bool(run["frozen"]))
+
+
+def _check_frozen(run, directory):
+    if not _testing(run):
+        raise LeakageError("the agent must freeze the reviewed solution before step 14")
+    for name, expected in run["frozen"]["files"].items():
+        h = hashlib.sha256()
+        with (directory / name).open("rb") as source:
+            for chunk in iter(lambda: source.read(1024 * 1024), b""):
+                h.update(chunk)
+        if h.hexdigest() != expected:
+            raise TestSetTampered("frozen evidence changed before holdout access")
 
 
 def _group_indices(df, group_col, n_test, n_val, rng):
@@ -112,12 +174,16 @@ def split(
     val_size: float = 0.2,
     seed: int = 0,
     state_dir: str | Path = "ml_pipeline",
-) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame | None]:
     """Split into (train, val, test) the way the pipeline's step 6 requires, and freeze the test set."""
     if not (0 < test_size < 1 and 0 <= val_size < 1 and test_size + val_size < 1):
         raise ValueError("test_size and val_size must be in (0, 1) and sum to less than 1")
     if target not in df.columns:
         raise KeyError(f"target column {target!r} not in frame")
+    if df[target].isna().any():
+        raise LeakageError("resolve missing labels before splitting")
+    if group_col is not None and df[group_col].isna().any():
+        raise LeakageError("resolve missing group IDs before splitting")
     if time_col is None and (dt_cols := _datetime_columns(df)):
         raise TemporalSplitRequired(
             f"datetime column(s) {dt_cols} present: pass time_col=... so the split is chronological"
@@ -132,7 +198,8 @@ def split(
     rng = np.random.default_rng(seed)
 
     if time_col is not None:
-        kind, parts = "time", _time_indices(df, time_col, n_train, n_val)
+        kind = "time+group" if group_col is not None else "time"
+        parts = _time_indices(df, time_col, n_train, n_val, group_col)
     elif group_col is not None:
         kind, parts = "group", _group_indices(df, group_col, n_test, n_val, rng)
     elif df[target].nunique() <= STRATIFY_MAX_CLASSES:
@@ -142,18 +209,45 @@ def split(
         kind, parts = "random", (perm[n_test + n_val:], perm[n_test:n_test + n_val], perm[:n_test])
 
     train, val, test = (df.iloc[np.sort(idx)].reset_index(drop=True) for idx in parts)
+    if not len(train) or not len(test) or (val_size and not len(val)):
+        raise LeakageError("empty split, review sample counts and split strategy")
     check_no_overlap(train, val, test)
+    if group_col is not None:
+        a, b, c = (set(frame[group_col]) for frame in (train, val, test))
+        if a & b or a & c or b & c:
+            raise OverlapLeakage("group IDs span partitions")
 
     state_dir = Path(state_dir)
     state_dir.mkdir(parents=True, exist_ok=True)
-    (state_dir / STATE_FILE).write_text(json.dumps({
+    path = state_dir / STATE_FILE
+    run = _workflow(state_dir)
+    previous = json.loads(path.read_text()) if path.exists() else {}
+    receipt = state_dir / RECEIPT
+    used = previous.get("test_touches", 0) or int(receipt.exists())
+    state = {
         "test_fingerprint": _fingerprint(test),
+        "train_fingerprint": _fingerprint(train),
+        "val_fingerprint": _fingerprint(val),
+        "target": target, "time_col": time_col, "group_col": group_col,
+        "n_train": len(train), "n_val": len(val),
         "n_test": int(len(test)),
-        "test_touches": 0,
+        "test_touches": used,
         "duplicates_dropped": int(dropped),
         "split": kind,
         "created": date.today().isoformat(),
-    }, indent=2))
+    }
+    if used and state["test_fingerprint"] != previous.get("test_fingerprint"):
+        raise TestSetAlreadyUsed("a consumed holdout cannot be replaced in this study")
+    if run and run["step"] != 6:
+        keys = set(state) - {"created", "test_touches"}
+        if any(state[k] != previous.get(k) for k in keys):
+            raise TestSetTampered("split changed outside step 6, revisit preparation")
+    if not used and (not run or run["step"] == 6):
+        _save(path, state)
+    if run:
+        if not _testing(run) or used:
+            return train, val, None
+        _check_frozen(run, state_dir)
     return train, val, test
 
 
@@ -196,18 +290,37 @@ def final_test(
     state = json.loads(state_path.read_text())
     if _fingerprint(test) != state["test_fingerprint"]:
         raise TestSetTampered("this is not the test set frozen at step 6")
-    if state["test_touches"] >= 1 and not _override_allows(pipeline_md, "final test"):
+    run = _workflow(state_path.parent)
+    name = getattr(metric_fn, "__name__", "metric")
+    if run:
+        _check_frozen(run, state_path.parent)
+        if state["test_fingerprint"] != run["frozen"]["holdout"] or run["frozen"]["metric"] != name:
+            raise LeakageError("the holdout or metric differs from the frozen selection")
+    if state.get("target", target) != target:
+        raise TestSetTampered("the target changed")
+    receipt = state_path.parent / RECEIPT
+    override = not run and state["test_touches"] >= 1 and _override_allows(pipeline_md, "final test")
+    if (state["test_touches"] >= 1 or receipt.exists()) and not override:
         raise TestSetAlreadyUsed(
             "the test set has already been evaluated once; agree a new test strategy with the user "
             "and record `- Override: final test - ...` in PIPELINE.md before evaluating again"
         )
 
+    # Atomically consume the attempt BEFORE calling any user code. A crash or
+    # concurrent scorer must never grant another look at the holdout.
+    if not override:
+        try:
+            with receipt.open("x") as f:
+                json.dump({"test_fingerprint": state["test_fingerprint"]}, f)
+        except FileExistsError as exc:
+            raise TestSetAlreadyUsed("holdout already reserved") from exc
+    state["test_touches"] += 1
+    _save(state_path, state)
     features = test.drop(columns=[target])
     score = float(metric_fn(test[target].to_numpy(), np.asarray(predict_fn(features))))
-
-    state["test_touches"] += 1
-    state_path.write_text(json.dumps(state, indent=2))
-    name = getattr(metric_fn, "__name__", "metric")
+    if not math.isfinite(score):
+        raise LeakageError("non-finite final score, attempt consumed")
+    _save(receipt, {"test_fingerprint": state["test_fingerprint"], "metric": name, "score": score})
     line = f"- Step 14 final test: {name}={score:.4f} (touch {state['test_touches']}, {date.today().isoformat()})\n"
     pipeline_md.parent.mkdir(parents=True, exist_ok=True)
     existing = pipeline_md.read_text().rstrip("\n") + "\n" if pipeline_md.is_file() else ""

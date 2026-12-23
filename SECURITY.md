@@ -2,11 +2,21 @@
 
 ## Scope
 
-This plugin is instruction-only: it ships a single `SKILL.md` (plus manifest metadata) and
-contains no MCP servers, hooks, executables, or network calls. The optional
-`install-other-tools.sh` script is user-run, transparent, and only copies the skill into
-`~/.codex/skills/` / `~/.kimi-code/skills/` and appends a clearly-labeled section to those
-tools' global `AGENTS.md`.
+The plugin includes instructions, Claude Code hooks, Python runtime guards and an optional
+Codex CLI controller. The installer copies files and appends the manual default to new host
+instructions. The controller starts only on explicit invocation. No provider keys are stored by
+the controller. Codex uses your existing CLI configuration and authentication.
+
+Use a dedicated workspace and only data approved for your configured provider. Codex may send
+prompts, file contents, tool output and plots to the provider. Treat the study directory, including
+reports, transcripts, models and figures, as sensitive. Keep credentials and unrelated files out.
+The writer uses the workspace-write sandbox and the reviewer uses read-only. They share access to
+project files. Configured external tools may have their own permissions.
+
+The checks defend against workflow mistakes. They cannot isolate holdout data from code with access
+to raw records or prove that an arbitrary callback loaded the selected model. For high-assurance
+evaluation use a separately controlled holdout service. Never load serialized models from untrusted
+sources. A deployment requires a separate decision and is outside the managed workflow.
 
 ## Reporting a Vulnerability
 

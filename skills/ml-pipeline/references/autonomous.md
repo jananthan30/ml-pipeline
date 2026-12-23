@@ -1,0 +1,89 @@
+# Managed ML studies
+
+This protocol applies only to a run the user explicitly started with the controller.
+Keep manual sessions on the normal SKILL.md approval path. The controller records
+reviews, enforces progression, and waits at all four gates in supervised mode.
+Do not write approvals, overrides, commits or tags. Report a conflict with any
+applicable permission requirement instead of claiming approval.
+
+## Workbench and evidence
+
+Run from the project root. Write only under ml_pipeline/. Treat the raw data as
+read-only. Use the supplied guard.py with state_dir="ml_pipeline". Write executable
+marimo notebooks with matplotlib figures. Use guard.fig(step, name, figure,
+explanation) for data-facing steps and keep its figure lines in PIPELINE.md.
+Explain every plot in one or two plain sentences. Log each step's actual result,
+decisions, limitations and the next step. Give the controller one evidence filename
+relative to ml_pipeline/. Keep completed phases byte-stable. Never run prior
+notebooks for their side effects. Use explicit, reproducible inputs and seeds.
+Read the model selection reference when defining the metric and model rationale.
+
+Each action covers one numbered step. If a past choice needs revision, report
+the observed evidence and an insight with the earliest affected step. Do not
+silently change prior work. To test an insight compare against the existing
+approach under the same validation protocol. Record disconfirming results too.
+Use validation for all development, including subgroup and error analysis.
+Treat weak or absent predictive signal as a legitimate result.
+
+## Steps and machine-readable outputs
+
+1. In 01_eda.py inspect the data and call guard.profile with the proposed target
+   and any time_col or group_col. Inspect data_profile.json and report missing
+   values, types, duplicates, imbalance, repeated entities and leakage candidates.
+   If the target or intended population cannot be inferred, report BLOCKED.
+2. Use guard.eda_figures. Interpret missingness, target balance, distributions,
+   correlations and temporal coverage. Explore possible biases and domain shifts.
+3. Write contract.json with target, unit, horizon, available_information, metric,
+   direction ("min" or "max"), time_col and group_col (use null if absent).
+   Include leakage_resolutions, a mapping from every flagged column to a concrete
+   explanation or exclusion. The target, time and group must match the profile.
+   Define the population, selection metric, tradeoffs, prediction time and data
+   available at that time. Write the scientific justification in the ledger.
+4. In 02_prep.py clean invalid and missing values, formats and duplicates.
+   Report before and after counts in a step 04 figure. No learned statistics yet.
+5. Build one row per prediction unit. Document joins, alignment, future information
+   exclusions and uniqueness checks. Keep row counts and audit the exclusions.
+6. Use guard.split with the contracted target, time and group. Verify the split
+   sizes and order. Only train and validation are usable. The third result is
+   None before step 14. Save a reproducible recipe to recreate the exact split.
+   Never persist a holdout copy, derive its rows or try different seeds for scores.
+7. Design features using training rows only. Document availability at prediction
+   time and transformations. Prevent entity, time and proxy leakage.
+8. Fit preprocessing on train only. Plan a reproducible end-to-end estimator.
+   Record one populated block in PIPELINE.md, updating it in place on revision:
+
+       Model rationale:
+       - traits: actual observed data traits
+       - baseline: dummy and simple estimators
+       - candidates: justified candidates
+       - ruled out: alternatives and reasons
+       - metric: contract metric and justification
+
+   Use unindented lines in the actual ledger.
+9. In 03_model.py evaluate a dummy and a simple model on validation. Save
+   baseline.json with metric, split ("validation"), dummy and simple (numbers).
+10. Train a candidate on train only. Record the configuration, hypothesis and
+    validation result. For a requested experiment implement the specific change.
+11. Tune using validation or appropriate training folds only. Preserve all attempts,
+    including disappointing results. Report uncertainty and compute used.
+12. Produce step 12 plots and compare validation metrics to both baselines.
+    For classification include confusion and ROC/PR plots where defined. For
+    regression include residuals. Save the selected fitted pipeline (including
+    preprocessing) as candidate.bin and document the format and loading method.
+    Consider retaining the simpler baseline if appropriate. Write validation.json
+    with metric, split ("validation"), score (number) and description (string).
+    The controller keeps the best accepted trial and can request another experiment.
+13. In 04_eval.py use the controller's selected.path artifact, which may differ from
+    the latest candidate. Verify reloading, analyze validation errors, subgroup
+    performance, calibration where meaningful and worst slices. Save step 13 plots
+    and errors.md including selected trial, metric, limitations and risks. The
+    reviewer must resolve all outstanding development checks before the freeze.
+14. With the frozen solution only, reproduce guard.split to obtain the holdout
+    and call guard.final_test ONCE on the selected pipeline. The metric callable's
+    __name__ must exactly match the contract metric. Do not inspect individual test
+    outputs or use the test for further decisions. Never repeat after an exception.
+    Report the actual result including disappointing outcomes. Preserve errors.md.
+15. Document deployment readiness, inference schema and limitations. Do not
+    deploy, publish, contact others, or start another study. Never rerun step 14.
+16. Write monitoring.md covering drift, alerts, retraining thresholds, a new
+    study protocol and a plain-language conclusion. Never rerun step 14.
