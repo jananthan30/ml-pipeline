@@ -3,7 +3,8 @@
 ## Scope
 
 The plugin includes instructions, Claude Code hooks, Python runtime guards and an optional
-Codex CLI controller. The installer copies files and appends the manual default to new host
+Codex CLI controller. The plugin installer registers a tagged checkout with the selected host.
+The separate install-other-tools.sh copies files and appends the manual default to new host
 instructions. The controller starts only on explicit invocation. No provider keys are stored by
 the controller. Codex uses your existing CLI configuration and authentication.
 
@@ -26,14 +27,26 @@ The same access limits still apply. The judge receives both proposals in random 
 
 ## One-command CSV studies
 
-Running the CSV launcher explicitly delegates the four gate decisions to Codex.
-Use trusted, local inputs with a clear prediction boundary. The native worker runs
-fixed Python operations, including model fitting. It sends field names, the objective,
-diagnostics and summaries to Codex in a read-only temporary workspace. It does not
-include the CSV file in the prompt. A read-only sandbox and tool-event checks do
-not guarantee isolation from all host capabilities. Codex uses existing login
-credentials and ignores the user configuration for these compact reviews. Verify
-provider authorization first, particularly for organizations with custom routing.
+Running a CSV study explicitly delegates the four gate decisions to the selected
+host. The CLI defaults to Codex. The plugin passes its own host explicitly.
+Only use trusted local inputs with a clear prediction boundary. Local Python
+operations fit the model. The review prompt includes field names, the objective,
+diagnostics and summaries. The CSV itself is never attached by this worker.
+The outer coding assistant may separately have workspace and tool access.
+
+Each gate runs in a temporary directory. Codex uses a read-only sandbox,
+ignores user configuration and rejects unexpected tool events. Claude Code uses
+print mode with built-in tools and slash commands disabled, strict MCP
+configuration, no settings sources and no session persistence. Both require
+structured decisions. A failed review stops the run with no provider fallback.
+These controls do not guarantee isolation from all host capabilities. Check
+permission to share metadata and provider routing before use. Your CLI login,
+plan limits and provider charges apply. A login check does not test model access.
+
+Review the installer before use. It downloads a tagged Git checkout and uses uv
+to resolve packages from the configured registry. Treat the local marketplace
+as trusted executable code. Set ML_PIPELINE_SOURCE only for a trusted local
+development tree. Keep this directory outside project folders.
 
 Keep the output directory private. It can contain class names, example categories,
 statistics, model artifacts and plots. The automatic feature screen cannot establish

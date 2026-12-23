@@ -1,10 +1,72 @@
 # ML Pipeline
 
-Give ML Pipeline a CSV and a target column. It compares models locally, tests its choice on unseen data and writes a report. Codex reviews four checkpoints and can stop the run if a check fails.
+**From a CSV to a tested model, inside your coding assistant.** Tell the plugin what to predict. It inspects your data, compares models locally, asks your chosen host to review four gates and tests the selected model once. Follow all 16 steps in a live report.
 
-[![Play the model challenge with New York taxi rides, restaurant tips and penguin weights](docs/assets/readme.webp)](https://jananthan30.github.io/ml-pipeline/#play)
+[**Install for Codex**](https://jananthan30.github.io/ml-pipeline/#codex) · [**Install for Claude Code**](https://jananthan30.github.io/ml-pipeline/#claude) · [Watch the real run](https://jananthan30.github.io/ml-pipeline/watch.html) · [Play without installing](https://jananthan30.github.io/ml-pipeline/#play) · [Explore 30 datasets](https://jananthan30.github.io/ml-pipeline/industry.html)
 
-[**Play the challenge**](https://jananthan30.github.io/ml-pipeline/#play) · [Watch the 26-second film](https://jananthan30.github.io/ml-pipeline/watch.html) · [Read a sample report](https://jananthan30.github.io/ml-pipeline/sample.html) · [Compare 30 datasets](https://jananthan30.github.io/ml-pipeline/industry.html) · [Run your own CSV](#run-your-own-csv)
+[![Watch a real Codex run on the Seeds dataset](docs/social-preview.png)](https://jananthan30.github.io/ml-pipeline/watch.html)
+
+## Install
+
+Choose your host on macOS or Linux. You need Git, curl, [uv](https://docs.astral.sh/uv/) and the signed-in host CLI. Claude Code hooks also require Python 3. The [installer](install.sh) checks prerequisites, downloads the v1.3.0 checkout, prepares isolated Python dependencies and registers the plugin. Keep its local marketplace directory in place. Host usage limits and charges apply.
+
+**Codex**
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/jananthan30/ml-pipeline/v1.3.0/install.sh | sh -s -- codex
+```
+
+**Claude Code** · Installation verified. Both live studies stopped at Gate A because model access was unavailable. End-to-end Claude review remains unverified.
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/jananthan30/ml-pipeline/v1.3.0/install.sh | sh -s -- claude
+```
+
+<details>
+<summary><b>Already have the plugin or prefer a marketplace install?</b></summary>
+
+If Codex reports that the marketplace is registered from a different source, inspect `codex plugin marketplace list`. To replace your old ML Pipeline source, remove that registration with `codex plugin marketplace remove ml-pipeline` and repeat the pinned install above. The installer leaves conflicting Codex registrations alone. Claude Code can repoint an existing ML Pipeline marketplace to the new checkout.
+
+With prerequisites already installed, the current Claude Code marketplace command follows the repository default branch.
+
+```text
+/plugin install ml-pipeline --marketplace jananthan30/ml-pipeline
+```
+
+</details>
+
+Open a new session and paste this prompt. The plugin includes the real [Seeds CSV](docs/examples/seeds.csv).
+
+> Use ML Pipeline to run the bundled Seeds example in fast mode. Handle all gates autonomously.
+
+For your own file, try “Use ML Pipeline to predict delivery_hours from orders.csv at checkout. Split by ordered_at, exclude delivered_at and final_status, and handle all gates autonomously.”
+
+Training runs locally. Your host receives field names, the objective and study summaries for review. Use only data approved for that host. The launcher prints the live report path and stops on failed checks or unavailable reviews. No extra provider login or automatic deployment is needed. See [security and data flow](SECURITY.md).
+
+## What happened in the real runs?
+
+| Codex in fast mode | Selected model | Validation | Held-out test | Study time |
+|---|---|---:|---:|---:|
+| Wheat variety · 210 rows | Logistic regression | 0.9771 macro F1 | **0.9344 macro F1** | 35.1 s |
+| CPU performance · 209 rows | Extra Trees | 36.83 MAE | **27.51 MAE** | 35.0 s |
+
+Each completed study used four live Codex reviews and 42 test rows. Higher macro F1 and lower mean absolute error are better. Times exclude startup and initial prompt translation. The first CPU attempt took another 18.7 seconds before Gate B stopped it. The agent spotted missing evidence for how identical computers were grouped. The guard now checks that identical inputs never cross partitions in that split and reports the overlap count.
+
+[Read the five run records, limitations and data credits](benchmarks/hosts/) · [Download the 41-second video](docs/plugin-demo.mp4) · [Inspect a sample report](https://jananthan30.github.io/ml-pipeline/sample.html)
+
+<details>
+<summary><b>What changed in v1.3.0?</b></summary>
+
+1. One install command per host checks prerequisites.
+2. The installed skill turns a prediction request into a bounded study. The CLI accepts short requests such as `ask "Predict price from homes.csv"`.
+3. Explicit delegation lets AI handle Gates A through D without manual prompts.
+4. The CSV worker calls the selected native CLI and never switches providers after a failure.
+5. The plugin launcher uses uv to isolate Python 3.11 and its dependencies.
+6. A local report refreshes during the study and stops refreshing on completion or a block.
+7. The [interactive installer](https://jananthan30.github.io/ml-pipeline/#install) provides host-specific commands and a copyable sample prompt.
+8. The [recorded demo](https://jananthan30.github.io/ml-pipeline/watch.html) shows a real classification study, captions and a transcript.
+
+</details>
 
 ## Try it with no setup
 
@@ -16,13 +78,11 @@ On macOS or Linux with Python 3.11+, Git, curl, [uv](https://docs.astral.sh/uv/)
 
 ```bash
 demo=$(mktemp -d ./ml-demo.XXXXXX) &&
-curl -fsSL https://raw.githubusercontent.com/jananthan30/ml-pipeline/v1.2.0/examples/canary/canary.csv -o "$demo/canary.csv" &&
-uvx --from git+https://github.com/jananthan30/ml-pipeline@138704f7c35b6aada0b4e48f3f7e156ed90af742 ml-pipeline run "$demo/canary.csv" --target y --mode fast
+curl -fsSL https://raw.githubusercontent.com/jananthan30/ml-pipeline/v1.3.0/examples/canary/canary.csv -o "$demo/canary.csv" &&
+uvx --from git+https://github.com/jananthan30/ml-pipeline@v1.3.0 ml-pipeline run "$demo/canary.csv" --target y --mode fast
 ```
 
 Open `canary-study/ml_pipeline/index.html` inside the new `ml-demo.*` folder. Look at the validation scores, the frozen model’s test score and the reasons behind the four reviews. The [sample data](examples/canary/) includes deliberate label noise. The report uses average precision, which measures ranking quality and differs from accuracy.
-
-The quick start pins the [reviewer fix after v1.2.0](https://github.com/jananthan30/ml-pipeline/commit/138704f7c35b6aada0b4e48f3f7e156ed90af742). It distinguishes the training sample from the full CSV when checking partition sizes.
 
 **How did your first run go?** [Share feedback](https://github.com/jananthan30/ml-pipeline/issues/new?template=first-run.yml) without posting data or credentials. If you found the project useful, [star it on GitHub](https://github.com/jananthan30/ml-pipeline) to find it again.
 
@@ -55,15 +115,15 @@ Pick a dataset in the [interactive report](https://jananthan30.github.io/ml-pipe
 
 ## Run your own CSV
 
-On macOS or Linux, use Python 3.11+, Git, [uv](https://docs.astral.sh/uv/) and a current [Codex CLI](https://github.com/openai/codex) signed in with `codex login`. In the folder containing your CSV, replace the filename and target below.
+Use Git, [uv](https://docs.astral.sh/uv/) and a signed-in [Codex CLI](https://github.com/openai/codex) or [Claude Code](https://code.claude.com/docs/en/cli-reference). The CLI defaults to Codex. Pass `--host claude` for Claude Code. In the folder containing your CSV, replace the filename and target below.
 
 ```bash
-uvx --from git+https://github.com/jananthan30/ml-pipeline@138704f7c35b6aada0b4e48f3f7e156ed90af742 ml-pipeline run orders.csv --target delivery_hours --mode fast
+uvx --from git+https://github.com/jananthan30/ml-pipeline@v1.3.0 ml-pipeline run orders.csv --target delivery_hours --mode fast
 ```
 
-In a checkout with the dependencies available, use `./ml-pipeline run orders.csv --target delivery_hours`. The launcher can also resolve dependencies through uvx. To install from the checkout into a virtual environment, run `python -m pip install .` once.
+In a checkout, run `./ml-pipeline doctor --host codex` or `./ml-pipeline doctor --host claude` to check the runtime and sign-in without a model request. Then use `./ml-pipeline run orders.csv --target delivery_hours` or `./ml-pipeline ask "Predict delivery_hours from orders.csv" --host claude`. The plugin and checkout launcher use uvx. The CLI sentence form accepts predict, classify or estimate followed by a target, from, using or in, and a CSV path. Use the host assistant for free-form requests. To install from the checkout into a virtual environment, run `python -m pip install .` once.
 
-**Open `orders-study/ml_pipeline/index.html`** when the run finishes. It shows the validation comparison, selected model, test score, AI decisions and elapsed time. The same folder contains four editable marimo notebooks, figures, a Markdown ledger, machine-readable evidence and the fitted preprocessing and model pipeline named in `inference.json`. The command leaves the CSV unchanged and refuses to overwrite a previous study. No model is deployed.
+**Open `orders-study/ml_pipeline/index.html`** during the run. It refreshes every two seconds and shows the validation comparison, selected model, test score, AI decisions and elapsed time. The same folder contains four editable marimo notebooks, figures, a Markdown ledger, machine-readable evidence and the fitted preprocessing and model pipeline named in `inference.json`. The command leaves the CSV unchanged and refuses to overwrite a previous study. No model is deployed.
 
 <details open>
 <summary><b>Choose speed or deeper search</b></summary>
@@ -83,7 +143,7 @@ ml-pipeline run orders.csv --target delivery_hours --mode balanced --threads 1 -
 
 The portfolio tries Extra Trees and the available LightGBM, CatBoost and XGBoost engines. It promotes promising settings, tries bounded numeric interactions and missing indicators, and stops weaker configurations after losing folds. `--threads` and `--seconds` govern the portfolio only. A fit in progress and the final refit can exceed the time target. `search.json` shows which engines ran, the fold scores and why search stopped.
 
-**How the eight upgrades work together**
+**How the v1.2 search improvements work together**
 
 1. The worker reserves partitions without using label values. Data profiling, feature exclusions and type inference use training rows. One frozen test receipt protects the final result.
 2. Optional boosters compete with the built-in tree model.
@@ -134,7 +194,7 @@ Continuous numeric targets with more than 20 distinct values use mean absolute e
 <details>
 <summary><b>Where does my data go?</b></summary>
 
-Model fitting and artifact generation are local. The CSV reviewer receives column names, the stated objective, step summaries and aggregate diagnostics. The launcher does not attach the CSV to the prompt. It invokes a read-only Codex CLI in a temporary directory with `--ignore-user-config` and existing authentication. Model and usage charges may apply. Only process data and metadata authorized for that provider. See the [trust boundaries](SECURITY.md) before use.
+Model fitting and artifact generation are local. The CSV reviewer receives column names, the stated objective, step summaries and aggregate diagnostics. The launcher does not attach the CSV to the prompt. Each review uses a temporary directory and the selected CLI’s existing authentication. Codex runs read-only with `--ignore-user-config`. Claude Code uses print mode with tools disabled and structured output. Model and usage charges may apply. Only process data and metadata authorized for that provider. See the [trust boundaries](SECURITY.md) before use.
 
 </details>
 
@@ -467,6 +527,8 @@ marimo edit benchmarks/bike/inspect_trials.py
 
 ## Start an autonomous study
 
+The advanced research controller below uses Codex. Both host adapters apply to the CSV workflow above.
+
 Use a dedicated project directory with a dataset you are authorized to process. The controller runs
 on macOS or Linux with Python 3.10+ and an authenticated Codex CLI supporting `exec --output-schema`.
 Prepare the project's Python environment first, including marimo, matplotlib, pandas, numpy and
@@ -538,24 +600,9 @@ python3 -m venv .venv
 The offline unit tests use scripted responses to check decisions, recovery and guards.
 The separate bike benchmark used live Codex decisions and real model fits.
 
-## Install
+## Other installation methods
 
-**Claude Code**
-
-```
-/plugin marketplace add jananthan30/ml-pipeline
-/plugin install ml-pipeline@ml-pipeline
-```
-
-The skill activates automatically on any ML training/tuning/evaluation task, or invoke it
-directly with `/ml-pipeline`.
-
-**Codex CLI**
-
-```
-codex plugin marketplace add jananthan30/ml-pipeline
-codex plugin add ml-pipeline@ml-pipeline
-```
+For a CSV study, use the [plugin installer](#install). The following standalone setup is for manual skill use.
 
 **Kimi Code CLI** (or Codex without plugins)
 
@@ -603,4 +650,4 @@ projects. Codex and Kimi get the same rules as instructions (no hook support the
 
 ## License
 
-Apache-2.0
+The code is [Apache-2.0](LICENSE). The two [UCI examples](benchmarks/hosts/#data-credits) are distributed under CC BY 4.0.

@@ -1,6 +1,6 @@
 {
   "name": "ml-pipeline",
-  "description": "Data-first ML in 16 steps with marimo notebooks, leakage checks and four gates. Use manual approvals by default or explicitly start a supervised or autonomous Codex workflow with independent reflection at every step.",
+  "description": "Run a CSV study from a prompt. Fit locally, review four gates with the current host, and follow a live report. Manual and supervised workflows remain available.",
   "owner": {
     "name": "Jananthan Paramsothy"
   },
@@ -8,7 +8,8 @@
     {
       "name": "ml-pipeline",
       "source": "./",
-      "description": "Data-first ML in 16 steps with marimo notebooks, leakage checks and four gates. Use manual approvals by default or explicitly start a supervised or autonomous Codex workflow with independent reflection at every step."
+      "description": "Run a CSV study from a prompt. Fit locally, review four gates with the current host, and follow a live report. Manual and supervised workflows remain available.",
+      "version": "1.3.0"
     }
   ]
 }

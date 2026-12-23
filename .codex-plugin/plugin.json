@@ -1,7 +1,7 @@
 {
   "name": "ml-pipeline",
-  "version": "1.2.0",
-  "description": "Data-first ML in 16 steps with marimo notebooks and leakage checks. Choose a one-command CSV study with four AI gates or a full supervised or autonomous Codex workflow.",
+  "version": "1.3.0",
+  "description": "Run a CSV study from a prompt. Fit locally, review four gates with the current host, and follow a live report. Manual and supervised workflows remain available.",
   "author": {
     "name": "Jananthan Paramsothy"
   },
@@ -23,12 +23,12 @@
     "displayName": "ML Pipeline",
     "developerName": "Jananthan Paramsothy",
     "category": "Productivity",
-    "shortDescription": "Run autonomous ML studies with four AI reviews.",
-    "longDescription": "Data-first ML in 16 steps with marimo notebooks and leakage checks. Choose a one-command CSV study with four AI gates or a full supervised or autonomous Codex workflow.",
-    "description": "16 steps, four gates, and optional autonomous reflection.",
+    "shortDescription": "Turn a CSV prompt into a tested model with Codex reviews.",
+    "longDescription": "Run a CSV study from a prompt. Fit locally, review four gates with the current host, and follow a live report. Manual and supervised workflows remain available.",
+    "description": "16 steps, four AI reviews and a live report.",
     "capabilities": [
       "skills"
     ],
-    "websiteURL": "https://github.com/jananthan30/ml-pipeline"
+    "websiteURL": "https://jananthan30.github.io/ml-pipeline/"
   }
 }

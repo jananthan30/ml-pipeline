@@ -4,13 +4,12 @@ from __future__ import annotations
 
 import argparse
 import csv
-import html
 import json
 import re
-import shutil
 import sys
 import time
 from datetime import date
+from functools import partial
 from pathlib import Path
 
 import joblib
@@ -22,6 +21,7 @@ import mlpipeline_agent as agent
 import mlpipeline_checks as checks
 import mlpipeline_gate as gate
 import mlpipeline_guard as guard
+import mlpipeline_live as live
 import numpy as np
 import pandas as pd
 from mlpipeline_checks import GATES, NOTEBOOKS, digest, read, require
@@ -39,7 +39,7 @@ from sklearn.linear_model import LogisticRegression, Ridge
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
-VERSION = "1.2.0"
+VERSION = "1.3.0"
 FAMILIES = ("linear", "boosting", "extra trees")
 EXTRA = ("shallower boosting", "larger leaves")
 PLANS = dict(
@@ -170,8 +170,10 @@ def transform(train, features):
 
 
 class Study:
-    def __init__(self, args, root, reviewer=gate.review):
-        self.args, self.root, self.reviewer = args, root, reviewer
+    def __init__(self, args, root, reviewer=None):
+        self.args, self.root = args, root
+        self.reviewer = reviewer or partial(gate.review, host=args.host)
+        self.progress = None
         self.y = args.target
         self.logfile = root / "PIPELINE.md"
         self.calls, self.trials, self.steps, self.models = [], [], [], []
@@ -334,6 +336,11 @@ class Study:
             self.summary["split"] = {
                 k: state[k] for k in ("split", "n_train", "n_val", "n_test", "duplicates_dropped")
             }
+            if state["split"] in ("group", "time+group"):
+                self.summary["split"].update(
+                    grouping_key=state["group_col"] or "identical rows across all non-target input columns",
+                    groups_spanning_partitions=0,  # checked by guard.split before returning
+                )
             self.chart(
                 6,
                 "Partition sizes",
@@ -637,6 +644,8 @@ class Study:
             options=list(actions),
         )
         try:
+            if self.progress:
+                self.progress(step)
             answer = self.reviewer(data, actions, timeout)
         except (Exception, KeyboardInterrupt) as exc:
             self.calls.append(dict(role=role, step=step, decision="ERROR", reason=type(exc).__name__))
@@ -691,8 +700,11 @@ class Study:
             )
         return dict(decision="PASS" if verdict == "PASS" else "ESCALATE", reason=reason, insight=None)
 
-    def publish(self, run, start):
+    def publish(self, run, start, active=None):
         usage = dict(
+            host=self.args.host,
+            active_step=active,
+            completed_steps=sorted({s["step"] for s in self.steps}),
             status=run["status"],
             reason=run["reason"],
             ai_calls=len(self.calls),
@@ -704,36 +716,7 @@ class Study:
         )
         self.write("study.json", usage)
         agent.report(self.root, run)
-        self.write_html(usage)
-
-    def write_html(self, data):
-        def esc(value):
-            return html.escape(str(value))
-
-        bars = "".join(
-            f"<tr><td>{esc(t['family'])}</td><td>{t['score']:.5g}</td></tr>" for t in self.trials
-        )
-        reviews = "".join(
-            f"<p><b>{esc(GATES.get(c['step'], c['step']))} · {esc(c['decision'])}</b> {esc(c['reason'])}</p>"
-            for c in self.calls
-            if c["role"] == "reviewer"
-        )
-        page = f"""<!doctype html><html lang=en><meta charset=utf-8>
-<meta name=viewport content="width=device-width,initial-scale=1"><title>ML Pipeline · Study</title>
-<style>body{{font:17px/1.55 system-ui;background:#f5f8ff;color:#162344;margin:5% auto;
-max-width:760px;padding:0 5%;overflow-wrap:anywhere}}h2,a,b{{color:#2348bc}}table{{width:100%}}
-td{{border-bottom:1px solid #ccd7ee;padding:6px}}article{{background:white;padding:5%;border-radius:20px}}</style>
-<article><small>ML PIPELINE · {esc(data["status"])}</small><h1>{esc(self.y)}</h1>
-<p>{esc(data["reason"])}</p><p>{data["ai_calls"]} AI calls · {data["seconds"]} seconds ·
-Gates {esc(", ".join(data["gates"]))}</p>
-<h2>Validation · {esc(getattr(self, "metric", ""))}</h2><table>{bars}</table>
-<h2>Selected model · {esc(data.get("selected", "pending"))}</h2><p>{esc(data.get("errors", ""))}</p>
-<p>Held-out score <b>{esc(data.get("holdout", "locked"))}</b></p>
-<details><summary>Search and uncertainty</summary><p>{esc(data.get("uncertainty", "Pending"))}</p>
-<p>{esc(data.get("search", {}).get("selected", "Fixed candidates"))}</p></details>
-<h2>AI review</h2>{reviews}<details><summary>Monitoring</summary>{esc(data.get("monitoring", "Pending"))}</details>
-<p><a href="REPORT.md">History</a> · <a href="PIPELINE.md">Ledger</a> · <a href="figures/">Figures</a></p></article></html>"""
-        (self.root / "index.html").write_text(page)
+        live.render(self, usage, agent.TITLES, active)
 
 
 def run_study(args, worker=Study, checkpoint=None):
@@ -752,12 +735,16 @@ def run_study(args, worker=Study, checkpoint=None):
     run = agent.start(root, objective, "autonomous", strategy="planned", experiments=args.experiments)
     run.update(worker="csv", max_ai_calls=args.max_calls)
     study = worker(args, root)
-    study.note("\nFour gates delegated to AI. All 16 steps tracked below.")
+    study.note(f"\nFour gates delegated to AI via {args.host}. All 16 steps tracked below.")
+    run["host"] = args.host
     print("Study folder", root, flush=True)
+    print(f"Live report: {(root / 'index.html').as_uri()}", flush=True)
+    study.progress = lambda step: study.publish(run, start, step)
     while run["status"] == "running":
         step = run["step"]
         print(f"{step:02} {agent.TITLES[step]} · {len(study.calls)} AI calls", flush=True)
         try:
+            study.progress(step)
             agent.tick(root, run, study, args.timeout)
             if run["step"] == step and run["status"] == "running":
                 agent.pause(run, run["reason"] or "Step verification failed")
@@ -773,7 +760,8 @@ def run_study(args, worker=Study, checkpoint=None):
             agent.pause(run, f"{type(exc).__name__}: {exc}")
         run["ai_calls"] = len(study.calls)
         agent.save(root, run)
-        study.publish(run, start)
+        if run["status"] != "running":
+            study.publish(run, start)
     if run["status"] == "complete":
         print(
             f"{study.summary['selected']} · test {study.metric} {study.summary['holdout']:.6g} · "
@@ -781,6 +769,17 @@ def run_study(args, worker=Study, checkpoint=None):
         )
     print(f"{run['status']} · {run['reason']} · {root / 'index.html'}", flush=True)
     return int(run["status"] != "complete")
+
+
+def request(sentence):
+    """The host handles free-form language. Also accept a small, unambiguous CLI grammar."""
+    match = re.fullmatch(
+        r"""(?:please +)?(?:predict|estimate|classify) +("[^"]+"|'[^']+'|[\w.-]+) +(?:from|using|in) +("[^"]+\.csv"|'[^']+\.csv'|[^\s"']+\.csv)\.?""",
+        sentence.strip(), re.I,
+    )
+    require(match, 'Use ask "Predict price from houses.csv" or run FILE --target COLUMN')
+    target, path = (s[1:-1] if s.startswith(("'", '"')) else s for s in match.groups())
+    return Path(path), target
 
 
 def parse(argv=None):
@@ -791,9 +790,10 @@ def parse(argv=None):
         "For completed, trusted studies see ml-pipeline monitor --help and ml-pipeline serve --help."
     )
     p.add_argument("--version", action="version", version=VERSION)
-    p.add_argument("action", choices=["run"])
-    p.add_argument("csv", type=Path)
-    p.add_argument("--target", required=True)
+    p.add_argument("action", choices=["run", "ask", "doctor"])
+    p.add_argument("input", nargs="?", help='CSV file or "Predict price from houses.csv"')
+    p.add_argument("--host", choices=gate.HOSTS, default="codex", help="native gate reviewer (default codex)")
+    p.add_argument("--target")
     p.add_argument("--time", help="chronological split on ISO timestamps")
     p.add_argument("--group", help="keep repeated entities together")
     p.add_argument("--drop", action="append", default=[], help="exclude unavailable inputs, repeatable")
@@ -817,6 +817,17 @@ def parse(argv=None):
     p.add_argument("--max-calls", type=int, default=5, help="hard AI call cap")
     p.add_argument("--timeout", type=int, default=180, help="seconds per AI call")
     args = p.parse_args(argv)
+    if args.action == "doctor":
+        if args.input or args.target:
+            p.error("doctor takes no input")
+    elif args.action == "ask":
+        if not args.input or args.target:
+            p.error("ask needs one sentence and no separate --target")
+        args.csv, args.target = request(args.input)
+    else:
+        if not args.input or not args.target:
+            p.error("run requires a CSV path and --target")
+        args.csv = Path(args.input)
     if not 1 <= args.threads <= 64 or (args.seconds is not None and not 0 < args.seconds <= 86400):
         p.error("threads must be 1..64, seconds must be positive and at most 86400")
     return args
@@ -829,7 +840,10 @@ def main():
 
             return ops(sys.argv[1:])
         args = parse()
-        require(shutil.which("codex"), "install Codex CLI and run codex login first")
+        gate.doctor(args.host)
+        if args.action == "doctor":
+            print(f"ML Pipeline {VERSION} · Python {sys.version.split()[0]} · runtime ready")
+            return 0
         return run_study(args)
     except (ValueError, OSError) as exc:
         sys.exit(f"ml-pipeline: {exc}")

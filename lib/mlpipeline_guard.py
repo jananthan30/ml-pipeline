@@ -256,6 +256,15 @@ def split(
     if not len(train) or not len(test) or (val_size and not len(val)):
         raise LeakageError("empty split, review sample counts and split strategy")
     check_no_overlap(train, val, test)
+    # Verify the actual partitions after normalization. Equal predictors must
+    # stay together even when labels differ and no entity ID was supplied.
+    if blind and kind == "group" and group_col is None:
+        a, b, c = (
+            set(pd.util.hash_pandas_object(frame.drop(columns=target), index=False))
+            for frame in (train, val, test)
+        )
+        if a & b or a & c or b & c:
+            raise OverlapLeakage("identical predictor rows span partitions")
     if group_col is not None:
         a, b, c = (set(frame[group_col]) for frame in (train, val, test))
         if a & b or a & c or b & c:

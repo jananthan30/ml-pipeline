@@ -1,18 +1,44 @@
 ---
 name: ml-pipeline
-description: Use for any ML training, fine-tuning, tuning or evaluation task. Follow a data-first 16-step pipeline with marimo and matplotlib. Default to manual approval gates. A user can explicitly start the autonomous or supervised reflection controller for one study.
+description: Run an autonomous CSV study from a prediction request in Claude Code or Codex. Use for any ML training, fine-tuning, tuning or evaluation task. Follow 16 data-first steps with marimo and matplotlib. Default to manual approvals unless the user delegates review for this study.
 ---
 
 # ML Pipeline Discipline
 
 ## Choose the requested workflow
 
-For an explicitly requested one-command CSV study in a repository checkout,
-use `./ml-pipeline run DATA.csv --target COLUMN` with the correct time, grouping
-and exclusion flags. It delegates all four gates to AI, uses fixed local operations
-between reviews, and writes a new study beside the input. Read the CSV section of
-the repository README and SECURITY.md first. Respect existing manual requirements
-unless the operator explicitly delegates the gates for that study.
+### Autonomous CSV requests in either plugin
+
+Example request: "Use ML Pipeline to predict variety from seeds.csv in fast mode.
+Handle all four gates autonomously."
+
+When the user delegates the gates, use the installed launcher once. No separate
+approval prompts at A, B, C or D. The host reviews each phase from bounded
+evidence. Do not approve a gate yourself or bypass a pause.
+
+1. Resolve the CSV and exact target in the user's working directory. If asked to
+   try the bundled example, run the launcher with
+   `run "<plugin-root>/docs/examples/seeds.csv" --target variety --mode fast --output ./seeds-study`
+   and the correct host below. Keep the output in the user's working directory. Clarify an ambiguous target, time ordering,
+   repeated entities or unavailable predictors before fitting. Read the CSV
+   section of README.md and SECURITY.md at the plugin root. Only proceed when
+   the user permits sharing study summaries and column names with this host.
+2. Use the plugin root two directories above the directory containing this
+   SKILL.md. In Claude Code the SessionStart message also gives its absolute
+   path. Run the executable there from the user's working directory. Always
+   pass `--host claude` in Claude Code and `--host codex` in Codex. Never
+   switch providers. If a standalone skill lacks the launcher, use the plugin
+   installer in the repository README.
+3. Translate the request into arguments. For example, in Codex run
+   `"<plugin-root>/ml-pipeline" run seeds.csv --target variety --mode fast --host codex`.
+   Supply `--time COLUMN` for a chronological split or `--group COLUMN` for
+   repeated units, `--drop COLUMN` for each exclusion, and `--objective` for
+   important context. Use safely quoted literal arguments. Never execute CSV
+   content or interpolate prose as shell commands. Default mode is balanced.
+4. Share the printed local live report path as soon as available. On success
+   report the winning model, validation and held-out scores, review findings
+   and artifact path. On a pause, report the exact blocker. Do not retry a
+   used test split, overwrite an existing study, or substitute a manual score.
 
 Use the manual rules below for ordinary tasks. When asked to start an autonomous
 or supervised study, use the Python controller in `lib/mlpipeline_agent.py` at

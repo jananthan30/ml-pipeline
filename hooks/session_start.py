@@ -17,6 +17,7 @@ def main() -> int:
         return 0
     lib = os.path.join(root, "lib")
     context = (
+        f"For a delegated CSV study run {os.path.join(root, 'ml-pipeline')} with --host claude. "
         "ml-pipeline runtime helpers: guard library at "
         f"{os.path.join(lib, 'mlpipeline_guard.py')} - copy it to ml_pipeline/guard.py at step 1 (profile) and use "
         "guard.profile() / guard.eda_figures() / guard.fig() / guard.split() / guard.final_test(); model-selection "

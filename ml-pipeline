@@ -1,12 +1,9 @@
-#!/usr/bin/env sh
+#!/bin/sh
+# Run from the checkout or either plugin cache, even when the CSV is elsewhere.
 set -eu
 root=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
-if command -v python3 >/dev/null && python3 -c 'import sys, importlib.util as u
-sys.exit(not (sys.version_info >= (3, 11) and all(u.find_spec(k) for k in ("marimo","pandas","sklearn","matplotlib","numpy","joblib"))))'; then
-    exec python3 "$root/lib/mlpipeline_csv.py" "$@"
+if ! command -v uvx >/dev/null; then
+  echo "Install uv (https://docs.astral.sh/uv/) to create the isolated Python runtime." >&2
+  exit 2
 fi
-if command -v uvx >/dev/null; then
-    exec uvx --from "$root" ml-pipeline "$@"
-fi
-echo "Install uv or run python3 -m pip install '$root' with Python 3.11+." >&2
-exit 2
+exec uvx --isolated --no-config --python 3.11 --from "$root" ml-pipeline "$@"

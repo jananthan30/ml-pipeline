@@ -141,6 +141,9 @@ function route() {
     el('run').open=true
     el('run').scrollIntoView({block:'start'})
     el('run').querySelector('summary').focus({preventScroll:true})
+  } else if (['#install','#codex','#claude','#results'].includes(location.hash)) {
+    if (location.hash==='#codex' || location.hash==='#claude') chooseHost(location.hash.slice(1))
+    el(location.hash==='#results'?'results':'install').scrollIntoView()
   } else if (location.hash!=='#app') window.scrollTo(0,0)
 }
 // Keep the browser from scrolling to the start link before switching screens.
@@ -154,6 +157,32 @@ document.querySelector('.skip').addEventListener('click',event=>{
   event.preventDefault()
   el('app').focus()
 })
+function chooseHost(host) {
+  const claude = host==='claude'
+  el('claude').setAttribute('aria-pressed', String(claude))
+  el('codex').setAttribute('aria-pressed', String(!claude))
+  el('installer').textContent=el('installer').textContent.replace(/(codex|claude)$/,host)
+  el('hostName').textContent=claude?'Claude Code':'Codex'
+  el('hostNote').innerHTML=(claude
+    ? 'Claude Code installed successfully. Live reviews stopped at Gate A because model access was unavailable.'
+    : 'Codex completed both real studies.')+' <a href="#results">See the results</a>'
+  el('copyInstall').textContent='Copy command'
+}
+for (const host of ['codex','claude']) el(host).onclick=()=>{
+  chooseHost(host)
+  history.replaceState(null,'','#'+host)
+}
+for (const [button,id] of [['copyInstall','installer'],['copyPrompt','prompt']]) {
+  el(button).onclick=async()=>{
+    try {
+      await navigator.clipboard.writeText(el(id).textContent)
+      el(button).textContent='Copied ✓'
+    } catch {
+      window.getSelection().selectAllChildren(el(id))
+      el(button).textContent='Selected. Copy manually.'
+    }
+  }
+}
 study(0)
 route()
 window.addEventListener('hashchange',route)

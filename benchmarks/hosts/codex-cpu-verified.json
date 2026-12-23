@@ -1,0 +1,110 @@
+{
+  "host": "codex",
+  "dataset": "cpu",
+  "version": "1.3.0",
+  "mode": "fast",
+  "status": "complete",
+  "reason": "Final audit complete. No deployment performed.",
+  "input_sha256": "38c201880aa2f233946398ccc2906eca698f616c31d5f94320571ddbeb1fb23a",
+  "target": "performance",
+  "rows": 209,
+  "seconds": 34.982,
+  "completed_steps": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16
+  ],
+  "gates_passed": [
+    "A",
+    "B",
+    "C",
+    "D"
+  ],
+  "reviews": [
+    {
+      "step": 3,
+      "decision": "PASS",
+      "reason": "The contract defines a numeric regression target, six observation-time predictors, and MAE in original target units, with no leakage suspects identified."
+    },
+    {
+      "step": 8,
+      "decision": "PASS",
+      "reason": "All 209 rows are accounted for, identical input groups never cross partitions, and preprocessing is fitted within training pipelines."
+    },
+    {
+      "step": 12,
+      "decision": "PASS",
+      "reason": "Extra Trees achieved the lowest validation MAE (36.83) among all candidates, with no holdout tuning."
+    },
+    {
+      "step": 16,
+      "decision": "PASS",
+      "reason": "The single locked holdout evaluation yielded MAE 27.5072, and monitoring defines a two-batch 10% degradation trigger with a fresh future holdout."
+    }
+  ],
+  "split": {
+    "split": "group",
+    "n_train": 125,
+    "n_val": 42,
+    "n_test": 42,
+    "duplicates_dropped": 0,
+    "grouping_key": "identical rows across all non-target input columns",
+    "groups_spanning_partitions": 0
+  },
+  "contract": {
+    "target": "performance",
+    "unit": "one labeled CSV row, original target units",
+    "horizon": "same row at observation time",
+    "available_information": "cycle_ns, min_memory, max_memory, cache, min_channels, max_channels",
+    "metric": "mae",
+    "direction": "min",
+    "time_col": null,
+    "group_col": null,
+    "leakage_resolutions": {}
+  },
+  "validation": [
+    {
+      "metric": "mae",
+      "split": "validation",
+      "family": "linear",
+      "score": 47.94362966967873,
+      "description": "Ridge(alpha=1, solver='lsqr')"
+    },
+    {
+      "metric": "mae",
+      "split": "validation",
+      "family": "boosting",
+      "score": 46.73573745241295,
+      "description": "GradientBoostingRegressor(max_depth=2, n_estimators=40, random_state=17)"
+    },
+    {
+      "metric": "mae",
+      "split": "validation",
+      "family": "extra trees",
+      "score": 36.82653887944067,
+      "description": "ExtraTreesRegressor(min_samples_leaf=2, n_estimators=48, n_jobs=1,\n                    random_state=17)"
+    }
+  ],
+  "selected": "extra trees",
+  "errors": "Worst absolute error 497.7. Mean signed error -10.56, upper-quarter bias -57.83. Check shrinkage at the extremes.",
+  "monitoring": "Monitor null rates, input ranges and prediction drift. Check mae as labels arrive. If the metric worsens by 10% relative to validation on two consecutive batches, restart at step 1 with a new future holdout.",
+  "receipt": {
+    "test_fingerprint": "9cdd3aa2cd954101e2c842be39a8a1bda6bbc9203db1cbc60a103e4ded244129",
+    "metric": "mae",
+    "score": 27.507168839758133
+  },
+  "test_touches": 1
+}

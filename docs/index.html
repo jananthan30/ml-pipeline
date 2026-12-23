@@ -3,17 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Can you beat the ML agent? | ML Pipeline</title>
-<meta name="description" content="Pick a model for taxis, tips and penguins. Compare your choices with ML Pipeline on three real datasets, then run a CSV locally.">
+<title>From CSV to a tested model | ML Pipeline</title>
+<meta name="description" content="A plugin for Codex and Claude Code. Compare models locally, review four checkpoints and test the winner on unseen rows.">
 <meta name="theme-color" content="#ffffff">
-<meta property="og:title" content="Can you beat the ML agent?">
-<meta property="og:description" content="Pick a model for taxis, tips and penguins. Compare your choices with ML Pipeline on three real datasets, then run a CSV locally.">
+<meta property="og:title" content="From CSV to a tested model">
+<meta property="og:description" content="A plugin for Codex and Claude Code. Compare models locally, review four checkpoints and test the winner on unseen rows.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://jananthan30.github.io/ml-pipeline/">
-<meta property="og:image" content="https://jananthan30.github.io/ml-pipeline/social-preview.png?v=2">
+<meta property="og:image" content="https://jananthan30.github.io/ml-pipeline/social-preview.png?v=3">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="A yellow New York taxi and the ML Pipeline model challenge">
+<meta property="og:image:alt" content="ML Pipeline for Codex and Claude Code with an illustrated yellow cab">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
 <link rel="preload" href="assets/newsreader.woff2" as="font" type="font/woff2" crossorigin>
@@ -25,20 +25,20 @@
 <a class="skip" href="#app">Skip to content</a>
 <header class="mast wrap">
   <a href="./" class="brand" aria-label="ML Pipeline home"><img width="40" height="36" src="assets/mark.svg" alt="">ML Pipeline</a>
-  <nav aria-label="Main"><a href="./#play">Challenge</a><a href="industry.html">Benchmarks</a><a href="sample.html">Sample report</a><a href="./#run">Run locally</a></nav>
+  <nav aria-label="Main"><a href="./#play">Challenge</a><a href="industry.html">Benchmarks</a><a href="sample.html">Sample report</a><a href="./#install">Install plugin</a></nav>
   <a class="github" href="https://github.com/jananthan30/ml-pipeline"><svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="currentColor"><path d="M12 .7a11.6 11.6 0 0 0-3.67 22.6c.58.11.8-.25.8-.57v-2.16c-3.26.72-3.95-1.38-3.95-1.38-.53-1.35-1.3-1.7-1.3-1.7-1.06-.74.08-.73.08-.73 1.18.09 1.8 1.22 1.8 1.22 1.04 1.79 2.74 1.28 3.41.98.1-.76.41-1.28.74-1.58-2.6-.29-5.33-1.3-5.33-5.75 0-1.27.45-2.3 1.2-3.12-.12-.3-.52-1.48.12-3.08 0 0 .98-.31 3.2 1.2a11.2 11.2 0 0 1 5.83 0c2.22-1.51 3.2-1.2 3.2-1.2.64 1.6.24 2.78.12 3.08a4.5 4.5 0 0 1 1.2 3.12c0 4.47-2.74 5.45-5.35 5.74.42.37.8 1.09.8 2.2v3.16c0 .32.2.68.8.57A11.6 11.6 0 0 0 12 .7Z"/></svg>GitHub</a>
 </header>
 <main id="app" tabindex="-1">
   <div id="intro">
     <section class="opening wrap">
       <div class="invite">
-        <h1>Can you beat<br>the agent?</h1>
-        <p>Pick a model for each of three real datasets. See who makes better predictions on unseen data.</p>
+        <h1>From CSV to<br>a tested model.</h1>
+        <p>Tell Codex or Claude Code what to predict. ML Pipeline compares models on your computer, checks for leakage and tests the winner on unseen rows.</p>
         <div class="actions">
-          <a class="primary" id="play" href="#play">Play the challenge <svg aria-hidden="true" width="19" height="19" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m7 4 6 6-6 6"/></svg></a>
-          <a class="film" href="watch.html"><svg width="24" height="24" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.8" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 7.7v8.6l6.5-4.3Z" fill="currentColor"/></svg>Watch 26s</a>
+          <a class="primary" id="getPlugin" href="#install">Install plugin <svg aria-hidden="true" width="19" height="19" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m7 4 6 6-6 6"/></svg></a>
+          <a class="film" href="watch.html"><svg width="24" height="24" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.8" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 7.7v8.6l6.5-4.3Z" fill="currentColor"/></svg>Watch a real run</a>
         </div>
-        <p class="aside">Free to play. No sign-in or uploads.</p>
+        <p class="aside">Open source &nbsp;·&nbsp; Local training &nbsp;·&nbsp; Four AI reviews</p>
       </div>
       <figure class="illustration">
         <img src="assets/taxis.webp" id="scene" width="1536" height="1024" fetchpriority="high" alt="A New York yellow cab crossing the city with the Brooklyn Bridge behind it.">
@@ -50,13 +50,52 @@
       </figure>
     </section>
     <noscript>Enable JavaScript to play. You can still read the <a href="sample.html">sample report</a>.</noscript>
+    <section id="install" class="onboard">
+      <div class="wrap">
+        <div class="line">
+          <h2>Run your first study</h2>
+          <div class="switch" role="group" aria-label="Choose your coding assistant">
+            <button aria-pressed="true" id="codex" type="button">Codex</button><button aria-pressed="false" id="claude" type="button">Claude Code</button>
+          </div>
+        </div>
+        <div class="steps">
+          <div>
+            <h3><span>1</span> Install in your terminal</h3>
+            <pre id="installer">curl -fsSL https://raw.githubusercontent.com/jananthan30/ml-pipeline/v1.3.0/install.sh | sh -s -- codex</pre>
+            <button class="secondary" type="button" id="copyInstall">Copy command</button>
+            <a href="https://github.com/jananthan30/ml-pipeline/blob/v1.3.0/install.sh">Inspect installer</a>
+          </div>
+          <div>
+            <h3><span>2</span> Ask <b id="hostName">Codex</b> in a new session</h3>
+            <p id="prompt">Use ML Pipeline to run the bundled Seeds example in fast mode. Handle all gates autonomously.</p>
+            <button class="secondary" type="button" id="copyPrompt">Copy prompt</button>
+            <a download href="examples/seeds.csv">Download sample CSV</a>
+          </div>
+        </div>
+        <p class="note">Use macOS or Linux with Git, curl, <a href="https://docs.astral.sh/uv/">uv</a> and your signed-in CLI. Claude Code hooks also use Python 3. The installer prepares an isolated Python environment. Your host receives column names and study summaries. Usage charges may apply.</p>
+        <p id="hostNote" aria-live="polite">Codex completed both real studies. <a href="#results">See the results</a></p>
+      </div>
+    </section>
+    <section class="wrap findings" id="results">
+      <div>
+        <h2>What the agent found</h2>
+        <p>On 210 wheat kernels, logistic regression beat both tree models on validation. On 209 computers, Extra Trees won. Codex reviewed all four gates in each study.</p>
+        <p>The Claude Code plugin installed and reached Gate A on both datasets. Model access was unavailable, so both studies stopped before training.</p>
+        <a href="https://github.com/jananthan30/ml-pipeline/tree/main/benchmarks/hosts">Inspect the reviews and test receipts ↗</a>
+      </div>
+      <div class="numbers">
+        <div><span>Wheat variety</span><strong>0.9344</strong><span>Macro F1 · higher is better</span></div>
+        <div><span>CPU performance</span><strong>27.51</strong><span>Mean absolute error · lower is better</span></div>
+        <p class="note">Each score comes from 42 held-out rows. The two tasks use different metrics.</p>
+      </div>
+    </section>
     <section class="explain">
       <div class="wrap columns">
         <div>
-          <h2>Inside ML Pipeline</h2>
-          <p>Start with a CSV and choose the column you want to predict. ML Pipeline compares models on your computer, tests its choice on unseen rows and writes a report.</p>
-          <p>Codex reviews four checkpoints and can stop the run if a check fails.</p>
-          <div class="actions"><a class="secondary" id="showRun" href="#run">Run a sample</a><a href="sample.html">Read the report</a></div>
+          <h2>Can you beat the agent?</h2>
+          <p>Choose a model for taxi rides, restaurant tips and penguin weights. Compare your picks with the agent’s choices on real data.</p>
+          <p>Three rounds in your browser. No installation, sign-in or uploads.</p>
+          <div class="actions"><a class="primary" id="play" href="#play">Play the challenge</a><a id="showRun" href="#run">Try the CLI</a></div>
         </div>
         <div class="trial">
           <div class="line"><h3>Model selection</h3>
@@ -68,12 +107,12 @@
     </section>
     <section class="wrap setup">
       <details id="run">
-        <summary>Run a sample on your computer</summary>
+        <summary>Run the synthetic sample with the Codex CLI</summary>
         <p>Use macOS or Linux with Python 3.11+, Git, curl, <a href="https://docs.astral.sh/uv/">uv</a> and a signed-in <a href="https://github.com/openai/codex">Codex CLI</a>. This creates a fresh folder, downloads 2,000 synthetic rows and compares three models in fast mode.</p>
         <p>Live reviews send column names and summaries to Codex and may incur charges.</p>
         <pre id="cmd">demo=$(mktemp -d ./ml-demo.XXXXXX) &amp;&amp;
-curl -fsSL https://raw.githubusercontent.com/jananthan30/ml-pipeline/v1.2.0/examples/canary/canary.csv -o "$demo/canary.csv" &amp;&amp;
-uvx --from git+https://github.com/jananthan30/ml-pipeline@138704f7c35b6aada0b4e48f3f7e156ed90af742 ml-pipeline run "$demo/canary.csv" --target y --mode fast</pre>
+curl -fsSL https://raw.githubusercontent.com/jananthan30/ml-pipeline/v1.3.0/examples/canary/canary.csv -o "$demo/canary.csv" &amp;&amp;
+uvx --from git+https://github.com/jananthan30/ml-pipeline@v1.3.0 ml-pipeline run "$demo/canary.csv" --target y --mode fast</pre>
         <div class="actions"><button class="primary" id="copyCmd">Copy command</button><a href="https://github.com/jananthan30/ml-pipeline#run-your-own-csv">Use your own CSV</a></div>
         <p>Open <code>canary-study/ml_pipeline/index.html</code> inside the new <code>ml-demo</code> folder to see your report.</p>
       </details>
@@ -88,7 +127,7 @@ uvx --from git+https://github.com/jananthan30/ml-pipeline@138704f7c35b6aada0b4e4
 </main>
 <script id="studies" type="application/json">[{"key":"taxis","name":"NYC taxis","question":"How long will this taxi trip take?","input":"Use pickup time, passenger count, taxi color and both boroughs. Assume the destination is known at pickup.","split":"Keep later pickup dates together. Exclude fares, tips, distance and dropoff time from the inputs.","unit":"min","rows":{"train":552,"validation":172,"test":175},"models":[{"id":"B0","name":"Boosted trees","validation":7.600352366262124},{"id":"F2","name":"Extra Trees","validation":7.286046218061103},{"id":"K1","name":"Kernel SVR","validation":7.123486206022417},{"id":"K2","name":"Smoother kernel SVR","validation":7.765839569588416}],"chosen":{"id":"K1","name":"Kernel SVR","validation":7.123486206022417,"test":6.138349434017034},"rival":{"id":"F2","name":"Extra Trees","validation":7.286046218061103,"test":6.00059142475998},"review":"Reducing C to 3 and gamma to 0.02 may reduce sensitivity to individual training trips and lower validation MAE below 7.12349 minutes on later pickup dates."},{"key":"tips","name":"Restaurant tips","question":"What tip will this table leave?","input":"Estimate the tip in dollars from the bill, party size, weekday and meal.","split":"Keep matching bill amounts together. Remove one duplicate before splitting.","unit":"USD","rows":{"train":145,"validation":49,"test":49},"models":[{"id":"B0","name":"Boosted trees","validation":0.8112993601027487},{"id":"P1","name":"Quadratic ridge","validation":0.8457783958894045},{"id":"K2","name":"Smoother kernel SVR","validation":0.7965104881334697},{"id":"B2","name":"Absolute-error boosting","validation":0.7836181780177343}],"chosen":{"id":"B2","name":"Absolute-error boosting","validation":0.7836181780177343,"test":0.8595197514190668},"rival":{"id":"K2","name":"Smoother kernel SVR","validation":0.7965104881334697,"test":0.872462974846115},"review":"Median-targeted boosting will reduce bottom-quartile overprediction enough to lower validation MAE below 0.796510."},{"key":"penguins","name":"Penguins","question":"How heavy is this penguin?","input":"Estimate body mass from species, island, bill measurements and flipper length.","split":"Hold identical measurement groups together. Exclude the two records with no measured mass.","unit":"g","rows":{"train":206,"validation":68,"test":68},"models":[{"id":"B0","name":"Boosted trees","validation":290.5150553806137},{"id":"P1","name":"Quadratic ridge","validation":287.7048083254624},{"id":"K2","name":"Smoother kernel SVR","validation":286.92158783152576},{"id":"P2","name":"Regularized quadratic ridge","validation":296.87432842879343}],"chosen":{"id":"K2","name":"Smoother kernel SVR","validation":286.92158783152576,"test":239.00632859912798},"rival":{"id":"simple","name":"Linear ridge","validation":282.9868861869269,"test":255.79229353839187},"review":"Increasing ridge alpha from 10 to 100 may reduce overfitting in P1's quadratic features and lower validation MAE below K2's 286.922 g."}]</script>
 <footer class="base wrap">
-  <span>ML Pipeline v1.2</span>
+  <span>ML Pipeline v1.3</span>
   <nav aria-label="Project">
     <a href="watch.html">Watch the demo</a>
     <a href="efficiency.html">Timing study</a>
