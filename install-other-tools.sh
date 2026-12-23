@@ -38,7 +38,7 @@ install_for() {
   mkdir -p "$home_dir/skills/ml-pipeline"
   cp "$SKILL" "$home_dir/skills/ml-pipeline/SKILL.md"
   mkdir -p "$home_dir/skills/ml-pipeline/lib"
-  cp "$HERE"/lib/mlpipeline_*.py "$home_dir/skills/ml-pipeline/lib/"
+  cp "$HERE"/lib/mlpipeline_*.py "$HERE"/lib/mlpipeline_meta_seed.json "$home_dir/skills/ml-pipeline/lib/"
   mkdir -p "$home_dir/skills/ml-pipeline/hooks"
   cp "$HERE"/hooks/guard_training.py "$home_dir/skills/ml-pipeline/hooks/"
   mkdir -p "$home_dir/skills/ml-pipeline/references"

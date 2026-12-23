@@ -2,7 +2,7 @@
 
 **Give a coding agent a prediction problem and a way to check its own work.** The scientist runs experiments, an independent reviewer can challenge the next decision, and Python checks the evidence before the workflow advances.
 
-[New model selection results](#does-uncertainty-aware-selection-help) · [Planning study](#does-planning-improve-reflection) · [Bike forecast](#does-reflection-help) · [Run a study](#start-an-autonomous-study) · [Install the skill](#install) · [Inspect the safeguards](#hook-and-runtime-checks)
+[Scientific memory · v0.8](#does-scientific-memory-help) · [Uncertainty results](#does-uncertainty-aware-selection-help) · [Planning study](#does-planning-improve-reflection) · [Bike forecast](#does-reflection-help) · [Run a study](#start-an-autonomous-study) · [Install the skill](#install) · [Inspect the safeguards](#hook-and-runtime-checks)
 
 ```mermaid
 flowchart LR
@@ -18,9 +18,54 @@ flowchart LR
 
 The full workflow has [16 steps](skills/ml-pipeline/references/autonomous.md). An idea can arise at any step. The agent records the evidence, proposes a check and schedules it for the right time. After the final freeze, new ideas belong to a future study.
 
+## Does scientific memory help?
+
+**v0.8.0 lets the agent learn from past studies.** Before the first fit, it takes a snapshot of completed studies. It gives more weight to datasets with similar training sizes, input counts and split types. A history of lower validation error can move a model ahead in a close decision. The final test stays sealed until selection is complete.
+
+**Keep planned validation as the starting point.** Adding memory changed zero of 12 selections and reduced test error by **0.00%** on four fresh UCI tasks. All 12 comparisons tied. The uncertainty option lowered error by 1.58% and uncertainty with the challenger by 3.13% versus planned validation. The fixed plan led by 5.62%. Those percentages average relative changes across four datasets, with equal weight per dataset. The advantage of the fixed plan came from one task and reversed when air quality was left out.
+
+[Download the interactive explorer](benchmarks/meta/explore.html) · [Study design and all eight policies](benchmarks/meta/README.md) · [CSV](benchmarks/meta/scores.csv) · [Verify the results](benchmarks/meta/verify.py)
+
+Open the downloaded HTML in a browser. Choose a task and seed, inspect the AI's hypotheses and move the memory slider. Zero reproduces ordinary validation. The recorded 25% setting reproduces v0.8. The slider never changes the measured test scores.
+
+| Mean test MAE ↓ | Fixed | Execution | Reflection | Planned | Uncertainty | Meta |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Power · MW | 2.8788 | 2.8413 | 2.8413 | **2.8258** | **2.8258** | **2.8258** |
+| Final grade · points | **0.8873** | **0.8873** | **0.8873** | **0.8873** | **0.8873** | **0.8873** |
+| CO · mg/m³ | **0.3839** | 0.5076 | 0.5076 | 0.5076 | 0.4755 | 0.5076 |
+| Appliances · Wh | **59.0761** | **59.0761** | **59.0761** | **59.0761** | **59.0761** | **59.0761** |
+
+<details>
+<summary><strong>What did the AI discover?</strong></summary>
+
+- **Air quality exposed a gap in the search.** The fixed plan proposed fully grown randomized trees to capture sensor interactions. That candidate won all three fixed runs. Its mean test error was 0.3839 mg/m³ versus 0.5076 for planned validation and meta, a 24.37% reduction. The planned search never tried that forest. A ranking rule can only choose from the candidates it sees.
+- **Household electricity revealed a tradeoff.** In run 17 the forest reduced average underprediction in the highest-use validation quartile from 123.19 to 71.89 Wh. Overall error rose from 49.08 to 53.57 Wh. The agent kept the kernel model under the agreed objective. A future peak-demand study would need to define that cost up front.
+- **The simplest air-quality model deserved a place in the search.** Scaled ridge achieved 0.5040 mg/m³ on validation, narrowly ahead of the best planned candidate at 0.5066. Ridge was a reference only, so its test performance is unknown.
+- **The power task shows the limit of family-level memory.** Two forests were the leading validation candidates in each run. Both received the same adjustment, so memory could never distinguish them.
+
+</details>
+
+<details>
+<summary><strong>Run a study with scientific memory and AI gates</strong></summary>
+
+Use a fresh project and a stable dataset ID. Keep the same ID across copies or splits of the same data. The [setup instructions](#start-an-autonomous-study) describe the Python environment and Codex login.
+
+```bash
+python3 lib/mlpipeline_agent.py --project /path/to/study run \
+  --mode autonomous --strategy meta --experiments 4 \
+  --dataset-id orders-v1 --memory "$HOME/.ml-pipeline/studies.sqlite" \
+  --objective "Predict delivery time in hours from information available at checkout in orders.csv. Evaluate on later dates and minimize MAE."
+```
+
+AI reviews all four gates. The controller checks evidence and can stop on failed verification. The optional `--challenger` invites a blind alternative. The optional `--selection uncertainty` changes the local ranking rule. Neither is required for meta-learning.
+
+The local archive stores hypotheses, unsuccessful trials, validation outcomes, the selected model and its final test metric after Gate D. Keep the archive private. The transfer rule uses historical validation errors only. It needs three independent sources for a family comparison and supports minimized MAE. Without enough evidence the adjustment is zero. See [the memory implementation](lib/mlpipeline_memory.py) and [12 built-in studies](lib/mlpipeline_meta_seed.json).
+
+</details>
+
 ## Does uncertainty-aware selection help?
 
-**The new controller can check whether a candidate performs consistently across three training folds.** Enable it with `--selection uncertainty`. The separate `--challenger` flag invites an independent alternative when the reviewer requests an eligible follow-up experiment. Both options work with autonomous gates.
+**The controller can check whether a candidate performs consistently across three training folds.** Enable it with `--selection uncertainty`. The separate `--challenger` flag invites an independent alternative when the reviewer requests an eligible follow-up experiment. Both options work with autonomous gates.
 
 [Explore all 12 paired runs](benchmarks/selection/explore.html) · [Study design and sources](benchmarks/selection/README.md) · [Download scores](benchmarks/selection/scores.csv)
 

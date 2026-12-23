@@ -14,6 +14,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import mlpipeline_checks as checks
+import mlpipeline_memory as memory
 from mlpipeline_checks import GATES, GUARD, RECEIPT, artifact, digest, read, require, snapshot, text
 from mlpipeline_codex import invoke
 from mlpipeline_selection import evidence
@@ -39,16 +40,26 @@ def save(root, run):
 
 
 def start(root, objective, mode, max_calls=120, experiments=10, patience=3, strategy="reflection",
-          selection="validation", challenger=False):
+          selection="validation", challenger=False, dataset_id=None, memory_path=None):
     require(text(objective) and mode in ("supervised", "autonomous"), "specify an objective and mode")
     require(min(max_calls, experiments, patience) >= 1, "budgets must be positive")
-    require(strategy in ("reflection", "planned"), "unknown search strategy")
+    require(strategy in ("reflection", "planned", "meta"), "unknown search strategy")
     require(selection in ("uncertainty", "validation"), "unknown selection method")
     if challenger:
-        require(experiments > (len(SLOTS) if strategy == "planned" else 1),
+        require(experiments > (len(SLOTS) if strategy in ("planned", "meta") else 1),
                 "challenger needs room for an adaptive experiment")
-    if strategy == "planned":
+    if strategy in ("planned", "meta"):
         require(experiments >= len(SLOTS), "planned search requires at least three experiments")
+    settings = {}
+    if strategy == "meta":
+        ident = memory.key(dataset_id)
+        path = (Path(memory_path).expanduser() if memory_path else root.parent / ".mlpipeline-memory.sqlite").resolve()
+        require(not path.is_relative_to(root.resolve()), "keep scientific memory outside ml_pipeline/")
+        prior = memory.snapshot(path)
+        settings = dict(dataset_id=ident, memory_path=str(path), study_id=secrets.token_hex(16),
+                        prior=prior, prior_hash=memory.checksum(prior))
+    else:
+        require(dataset_id is None and memory_path is None, "memory options require --strategy meta")
     root.mkdir(exist_ok=True)
     require(not any(root.iterdir()), "use a fresh ml_pipeline/ or resume the existing study")
     shutil.copyfile(LIB / "mlpipeline_guard.py", root / "guard.py")
@@ -57,7 +68,7 @@ def start(root, objective, mode, max_calls=120, experiments=10, patience=3, stra
                challenger=challenger, step=1, status="running", gates={}, history=[],
                insights=[], attempts={}, experiments=[], best=None, stale=0, frozen=None, calls=0,
                max_calls=max_calls, max_experiments=experiments, patience=patience, reason="",
-               guard_hash=digest(root / "guard.py"))
+               guard_hash=digest(root / "guard.py"), **settings)
     save(root, run)
     return run
 
@@ -92,6 +103,7 @@ def rewind(run, target, reason, *, experiment=False):
     if target <= 9 and run.get("plan"):
         event(run, "invalidate_plan", reason=reason, plan=run.pop("plan"))
         run.pop("plan_start")
+        run.pop("meta", None)
     if target <= 12 and not experiment:
         run.update(best=None, stale=0)
     event(run, "rewind", target=target, reason=reason, invalidated=invalid)
@@ -147,10 +159,12 @@ def retain(root, run):
     best = run["best"]
     direction = read(root, "contract.json")["direction"]
     ranking = evidence(root, run, result, direction)
+    if run.get("strategy") == "meta":
+        ranking = memory.adjust(run, result, ranking)
     improved = improves(best, ranking, direction)
     trial = dict(**ranking, score=result["score"], description=result["description"], improved=improved,
                  digest=digest(root / "candidate.bin"), number=len(run["experiments"]) + 1)
-    if run.get("strategy") == "planned" and run.get("plan"):
+    if run.get("strategy") in ("planned", "meta") and run.get("plan"):
         family = result.get("family")
         required = search_context(run)["required"]
         require(text(family) and (not required or required["family"] == family),
@@ -181,6 +195,8 @@ def advance(root, run):
                              files=snapshot(root, [best["path"], "errors.md", "contract.json"]))
         event(run, "freeze", selected=best)
     if step == 16:
+        if run.get("strategy") == "meta":
+            memory.commit(root, run, checks.verify_receipt(root, run))
         run.update(status="complete", reason="Final audit complete. No deployment performed.")
     else:
         run.update(step=step + 1, status="running", reason="")
@@ -247,9 +263,10 @@ def decide(root, run, work, review, hashes, answers):
 
 def context(run):
     step = run["step"]
-    search = search_context(run) if run.get("strategy") == "planned" else None
+    search = search_context(run) if run.get("strategy") in ("planned", "meta") else None
     return dict(objective=run["objective"], mode=run["mode"], step=step, task=TITLES[step], search=search,
                 selection=run.get("selection", "validation"), challenger=run.get("challenger", False),
+                strategy=run.get("strategy", "reflection"), transfer=run.get("meta"),
                 gate=GATES.get(step), passed=list(run["gates"]), feedback=run["reason"],
                 due_insights=due(run), previous_decisions=run["history"][-8:],
                 experiments=run["experiments"], selected=run["best"], frozen=run["frozen"],
@@ -315,9 +332,13 @@ def tick(root, run, backend, timeout):
     step = run["step"]
     checks.unchanged(root, run)
     require(digest(root / "guard.py") == run["guard_hash"], "guard library changed")
-    if step == 10 and run.get("strategy") == "planned" and not run.get("plan"):
+    if step == 10 and run.get("strategy") in ("planned", "meta") and not run.get("plan"):
         require(run["max_experiments"] - len(run["experiments"]) >= len(SLOTS),
                 "insufficient experiments to plan on this preparation")
+        if run.get("strategy") == "meta":
+            require(memory.checksum(run["prior"]) == run["prior_hash"], "scientific memory changed")
+            run["meta"] = memory.learn(run["prior"], memory.traits(root, run["dataset_id"]))
+            event(run, "transfer", reason=run["meta"]["reason"], sources=run["meta"]["sources"])
         planner = dict(context(run), contract=read(root, "contract.json"),
                        baselines=read(root, "baseline.json"))
         plan = validate_plan(call(root, run, backend, "planner", planner, timeout))
@@ -392,9 +413,18 @@ def report(root, run):
             item = run["plan"][slot]
             lines.extend([f"### {slot.title()} · {item['family']}", item["action"], "",
                           item["hypothesis"], "", item["check"], ""])
+    if run.get("meta"):
+        model = run["meta"]
+        lines += ["## Scientific memory", "", model["reason"],
+                  f"Source datasets · {model['sources']} · snapshot `{run['prior_hash']}`", ""]
+        if run["status"] == "complete":
+            lines += [f"Saved study `{run['study_id']}` after Gate D.", ""]
     lines += ["## Validation history", "", f"Selection method · {run.get('selection', 'validation')}", ""]
     for trial in run["experiments"]:
         lines.append(f"- Trial {trial['number']} · validation {trial['score']} · {trial['description']}")
+        if "meta_adjustment" in trial:
+            lines.append(f"  - {trial['family']} · history from {trial['meta_sources']} datasets"
+                         f" · adjustment {trial['meta_adjustment']:+.6g} · rank {trial['selection_score']:.6g}")
         if "fold_scores" in trial:
             lines.append(f"  - Selection score {trial['selection_score']:.6g} · folds {trial['fold_scores']}"
                          f" · standard error {trial['standard_error']:.6g}"
@@ -441,8 +471,10 @@ def main(argv=None):
     new = sub.add_parser("run", help="create a study and run Codex")
     new.add_argument("--objective", required=True)
     new.add_argument("--mode", choices=("autonomous", "supervised"), required=True)
-    new.add_argument("--strategy", choices=("reflection", "planned"), default="reflection",
-                     help="planned reserves the first three trials for distinct approaches")
+    new.add_argument("--strategy", choices=("reflection", "planned", "meta"), default="reflection",
+                     help="planned reserves three distinct approaches, meta also learns from completed studies")
+    new.add_argument("--dataset-id", help="stable dataset identity across splits and studies, required for meta")
+    new.add_argument("--memory", type=Path, help="local SQLite study archive shared by meta runs")
     new.add_argument("--selection", choices=("uncertainty", "validation"), default="validation",
                      help="validation alone (default), or combine with three training folds")
     new.add_argument("--challenger", action="store_true",
@@ -465,7 +497,7 @@ def main(argv=None):
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             if args.action == "run":
                 run = start(root, args.objective, args.mode, args.max_calls, args.experiments, args.patience,
-                            args.strategy, args.selection, args.challenger)
+                            args.strategy, args.selection, args.challenger, args.dataset_id, args.memory)
             else:
                 run = read(root, WORKFLOW)
                 resume(root, run, args.approve, args.feedback)

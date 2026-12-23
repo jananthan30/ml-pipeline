@@ -1,0 +1,882 @@
+[
+  {
+    "dataset": "uci:1",
+    "name": "abalone",
+    "train": 2507,
+    "features": 8,
+    "scheme": "group",
+    "metric": "mae",
+    "direction": "min",
+    "fingerprints": [
+      "d2ae45db369475c1df604de53fa6cf5f6691b44c2c0914ee513c89668af718b7"
+    ],
+    "source": "multi",
+    "report_sha256": "cc7c3644a663f49296317797e097129eacbd771ee3031e0d335882feffdbae53",
+    "test": 1.4609630839151355,
+    "runs": [
+      [
+        {
+          "family": "boost",
+          "description": "B0",
+          "score": 1.4295210379114187,
+          "hypothesis": "Boosted trees capture nonlinear response."
+        },
+        {
+          "family": "kernel",
+          "description": "K1",
+          "score": 1.365381648025584,
+          "hypothesis": "RBF SVR with C=10 and gamma=scale may capture smooth nonlinear measurement relationships, reducing validation MAE below 1.42952 and absolute high-quartile bias below 0.98864."
+        },
+        {
+          "family": "forest",
+          "description": "F2",
+          "score": 1.421140113226079,
+          "hypothesis": "ExtraTrees with minimum leaf 4 and 80% feature sampling may capture local measurement interactions, reducing validation MAE below 1.36538 and absolute high-quartile bias below 1.40750 while keeping absolute low-quartile bias below 0.74852."
+        },
+        {
+          "family": "kernel",
+          "description": "K3",
+          "score": 1.382130275665684,
+          "hypothesis": "Increasing RBF SVR C from 10 to 30 with gamma unchanged may improve the fit enough to reduce validation MAE below 1.36538."
+        }
+      ]
+    ]
+  },
+  {
+    "dataset": "uci:291",
+    "name": "airfoil",
+    "train": 890,
+    "features": 5,
+    "scheme": "group",
+    "metric": "mae",
+    "direction": "min",
+    "fingerprints": [
+      "bc5eba66243525dc97251f25daa67e276f7d4f588e4fed40b6de26d9bdc17b7a"
+    ],
+    "source": "multi",
+    "report_sha256": "cc7c3644a663f49296317797e097129eacbd771ee3031e0d335882feffdbae53",
+    "test": 2.134394833104884,
+    "runs": [
+      [
+        {
+          "family": "boost",
+          "description": "B0",
+          "score": 2.077227765076284,
+          "hypothesis": "Boosted trees capture nonlinear response."
+        },
+        {
+          "family": "forest",
+          "description": "F1",
+          "score": 2.187900040322587,
+          "hypothesis": "ExtraTrees with minimum leaf 1 may capture localized frequency interactions, reducing validation MAE below 2.07723 dB and absolute high-quartile bias below 2.44751 dB."
+        },
+        {
+          "family": "kernel",
+          "description": "K1",
+          "score": 2.44883790900345,
+          "hypothesis": "RBF SVR with C=10 and gamma=scale may reduce validation MAE below 2.07723 dB and outperform B0 in at least 11 of 21 validation groups."
+        },
+        {
+          "family": "boost",
+          "description": "B1",
+          "score": 2.282345192058725,
+          "hypothesis": "Increasing boosting iterations to 180 and reducing minimum leaf size to 8 may capture finer interactions, lowering validation MAE below 2.07723 dB and absolute high-quartile bias below 2.44751 dB."
+        }
+      ]
+    ]
+  },
+  {
+    "dataset": "uci:165",
+    "name": "concrete",
+    "train": 603,
+    "features": 8,
+    "scheme": "group",
+    "metric": "mae",
+    "direction": "min",
+    "fingerprints": [
+      "4ef94a46ffabbbf72dcbd0a99860c9c2a29edbff6fe8b1b946c67bb0e2dadeec"
+    ],
+    "source": "multi",
+    "report_sha256": "cc7c3644a663f49296317797e097129eacbd771ee3031e0d335882feffdbae53",
+    "test": 3.436996071850547,
+    "runs": [
+      [
+        {
+          "family": "boost",
+          "description": "B0",
+          "score": 4.426246114829722,
+          "hypothesis": "Boosted trees capture nonlinear response."
+        },
+        {
+          "family": "forest",
+          "description": "F1",
+          "score": 3.8855016836890828,
+          "hypothesis": "Fully grown ExtraTrees may capture localized age, cement and water interactions, reducing validation MAE below 4.42625 MPa and absolute high_bias below 3.15945 MPa."
+        },
+        {
+          "family": "kernel",
+          "description": "K1",
+          "score": 5.078483148854768,
+          "hypothesis": "RBF SVR with C=10 and gamma=scale may reduce validation MAE below 3.88550 MPa by capturing smooth nonlinear mixture and age interactions. Check whether absolute low_bias and high_bias also fall below 1.66671 and 2.24379 MPa, respectively."
+        },
+        {
+          "family": "boost",
+          "description": "B1",
+          "score": 4.4905239869694995,
+          "hypothesis": "Reducing the minimum leaf size to 8 and increasing boosting iterations to 180 may capture localized mixture and age interactions, lowering validation MAE below 3.88550 MPa and absolute high_bias below 2.24379 MPa."
+        }
+      ]
+    ]
+  },
+  {
+    "dataset": "uci:9",
+    "name": "mpg",
+    "train": 244,
+    "features": 7,
+    "scheme": "time",
+    "metric": "mae",
+    "direction": "min",
+    "fingerprints": [
+      "c08beabb7e148a46db6f94778ff991076be6a2b5c719cd3054f8393fb74ca5cc"
+    ],
+    "source": "multi",
+    "report_sha256": "cc7c3644a663f49296317797e097129eacbd771ee3031e0d335882feffdbae53",
+    "test": 4.733246272832439,
+    "runs": [
+      [
+        {
+          "family": "boost",
+          "description": "B0",
+          "score": 2.765979550076664,
+          "hypothesis": "Boosted trees capture nonlinear response."
+        },
+        {
+          "family": "quadratic",
+          "description": "P1",
+          "score": 2.73626008945212,
+          "hypothesis": "Quadratic year and weight interactions with ridge alpha=10 may reduce later-year underprediction, lowering validation MAE below 2.766 and absolute high_bias below 4.423 mpg."
+        },
+        {
+          "family": "kernel",
+          "description": "K2",
+          "score": 2.5039159215948548,
+          "hypothesis": "A broad RBF kernel with C=3 may capture smooth nonlinear vehicle-specification effects while limiting overfitting, reducing validation MAE below 2.73626 mpg and absolute overall bias below 0.59264 mpg."
+        },
+        {
+          "family": "quadratic",
+          "description": "P2",
+          "score": 2.6889280154154855,
+          "hypothesis": "Increasing quadratic ridge alpha from 10 to 100 may reduce P1\u2019s overfitting while preserving its high-mpg advantage, lowering validation MAE below 2.50392 mpg."
+        }
+      ]
+    ]
+  },
+  {
+    "dataset": "uci:186",
+    "name": "wine",
+    "train": 815,
+    "features": 11,
+    "scheme": "group",
+    "metric": "mae",
+    "direction": "min",
+    "fingerprints": [
+      "03c760a00f43fdf87148028a76d7bff24c1f90a5eaafd7dfa0533fa4fab8e85f"
+    ],
+    "source": "multi",
+    "report_sha256": "cc7c3644a663f49296317797e097129eacbd771ee3031e0d335882feffdbae53",
+    "test": 0.4633731617647059,
+    "runs": [
+      [
+        {
+          "family": "boost",
+          "description": "B0",
+          "score": 0.4957762643846273,
+          "hypothesis": "Boosted trees capture nonlinear response."
+        },
+        {
+          "family": "forest",
+          "description": "F1",
+          "score": 0.49319852941176473,
+          "hypothesis": "ExtraTrees with single-sample leaves may capture local feature interactions that B0 smooths over, reducing validation MAE below 0.49578 and decreasing absolute bias in both extreme quartiles."
+        },
+        {
+          "family": "kernel",
+          "description": "K1",
+          "score": 0.5341000943962904,
+          "hypothesis": "RBF SVR with C=10 and gamma=scale may capture smoother nonlinear relationships, reducing validation MAE below 0.49320 and absolute overall bias below 0.05368."
+        },
+        {
+          "family": "boost",
+          "description": "B2",
+          "score": 0.5073532661486333,
+          "hypothesis": "Absolute-error boosting with a minimum leaf size of 10 may better estimate conditional median quality and reduce validation MAE below 0.49320."
+        }
+      ]
+    ]
+  },
+  {
+    "dataset": "uci:243",
+    "name": "yacht",
+    "train": 182,
+    "features": 6,
+    "scheme": "group",
+    "metric": "mae",
+    "direction": "min",
+    "fingerprints": [
+      "87066854892e07337e5d2809a86e3657adfdceb6e8a39306e2848f0d5ba78dc3"
+    ],
+    "source": "prototype",
+    "report_sha256": "7ee4e9b17a1813ab9861ccd39980044be859028c5067e185fa20bc2686066248",
+    "test": 0.4316789823212397,
+    "runs": [
+      [
+        {
+          "family": "boost",
+          "description": "B0",
+          "score": 1.6006255934124207,
+          "hypothesis": "Boosted trees capture nonlinear response."
+        },
+        {
+          "family": "quadratic",
+          "description": "P1",
+          "score": 3.356965945952731,
+          "hypothesis": "Quadratic Froude and hull\u2013speed interactions will reduce validation MAE below 1.60063, improve MAE on at least three of four validation hulls, and reduce absolute high_bias below 0.08011."
+        },
+        {
+          "family": "kernel",
+          "description": "K1",
+          "score": 5.639941011868126,
+          "hypothesis": "RBF SVR will capture nonlinear speed effects beyond quadratic curvature, reducing validation MAE below 1.60063 and absolute high_bias below 0.08011 while improving MAE on at least three of four validation hulls."
+        },
+        {
+          "family": "boost",
+          "description": "B1",
+          "score": 0.7648192654689375,
+          "hypothesis": "Reducing the minimum leaf size to 8 and increasing boosting iterations to 180 will resolve finer Froude effects and lower validation MAE below 1.60063."
+        }
+      ],
+      [
+        {
+          "family": "boost",
+          "description": "B0",
+          "score": 1.6006255934124207,
+          "hypothesis": "Boosted trees capture nonlinear response."
+        },
+        {
+          "family": "forest",
+          "description": "F1",
+          "score": 0.7818303571428572,
+          "hypothesis": "Fine-grained ExtraTrees splits may capture localized changes in resistance with Froude number, reducing validation MAE below 1.60063 while keeping absolute high-target bias below 0.08011."
+        },
+        {
+          "family": "kernel",
+          "description": "K1",
+          "score": 5.639941011868126,
+          "hypothesis": "Moderately regularized RBF SVR may improve generalization across unseen hulls, reducing validation MAE below 0.78183 and beating F1 on at least three of four validation hulls."
+        },
+        {
+          "family": "forest",
+          "description": "F3",
+          "score": 0.9067853528911554,
+          "hypothesis": "Optimized RandomForest splits with a minimum leaf size of two may reduce sensitivity to individual training observations while preserving sharp Froude-dependent changes, lowering validation MAE below 0.78183."
+        }
+      ],
+      [
+        {
+          "family": "boost",
+          "description": "B0",
+          "score": 1.6006255934124207,
+          "hypothesis": "Boosted trees capture nonlinear response."
+        },
+        {
+          "family": "forest",
+          "description": "F1",
+          "score": 0.7580312499999999,
+          "hypothesis": "Single-observation leaves may capture sharper resistance changes with Froude number, lowering validation MAE below 1.60063 and absolute high-quartile bias below 0.08011."
+        },
+        {
+          "family": "kernel",
+          "description": "K3",
+          "score": 6.903551369380032,
+          "hypothesis": "K3's narrower RBF kernel and higher C may better capture steep resistance changes with Froude number, reducing validation MAE below 0.75803 and absolute high-quartile bias below 0.36767. Check MAE separately for all four validation hulls."
+        },
+        {
+          "family": "forest",
+          "description": "F3",
+          "score": 0.913592412646877,
+          "hypothesis": "RandomForest with optimized splits and two-observation minimum leaves may reduce sensitivity to individual hulls while preserving sharp Froude effects, lowering validation MAE below 0.75803."
+        }
+      ]
+    ]
+  },
+  {
+    "dataset": "uci:29",
+    "name": "cpu",
+    "train": 125,
+    "features": 6,
+    "scheme": "group",
+    "metric": "mae",
+    "direction": "min",
+    "fingerprints": [
+      "d36297fc70738e2fb20f1f31f784a14bab07e1e3787736ac873f7dcf217954dd"
+    ],
+    "source": "prototype",
+    "report_sha256": "7ee4e9b17a1813ab9861ccd39980044be859028c5067e185fa20bc2686066248",
+    "test": 38.8001099387775,
+    "runs": [
+      [
+        {
+          "family": "boost",
+          "description": "B0",
+          "score": 77.00841065312633,
+          "hypothesis": "Boosted trees capture nonlinear response."
+        },
+        {
+          "family": "quadratic",
+          "description": "P1",
+          "score": 24.742465092455706,
+          "hypothesis": "Quadratic memory and channel interactions will reduce absolute upper-quartile bias below 104.07 and validation MAE below 77.01, improving MAE over B0 for at least two of three held-out manufacturers."
+        },
+        {
+          "family": "forest",
+          "description": "F1",
+          "score": 28.44764957264957,
+          "hypothesis": "ExtraTrees with single-observation leaves will capture local hardware thresholds, reducing validation MAE below 24.74247 and absolute high_bias below 12.51829 while keeping absolute low_bias at or below 17.01490."
+        },
+        {
+          "family": "quadratic",
+          "description": "P2",
+          "score": 33.22811807039848,
+          "hypothesis": "Increasing quadratic ridge alpha from 10 to 100 will reduce sensitivity to hardware interaction coefficients and lower validation MAE below 24.74247."
+        }
+      ],
+      [
+        {
+          "family": "boost",
+          "description": "B0",
+          "score": 77.00841065312633,
+          "hypothesis": "Boosted trees capture nonlinear response."
+        },
+        {
+          "family": "quadratic",
+          "description": "P1",
+          "score": 24.742465092455706,
+          "hypothesis": "Quadratic memory and channel interactions with ridge alpha=10 may reduce validation MAE below 77.00841 and absolute high_bias below 104.06989."
+        },
+        {
+          "family": "forest",
+          "description": "F1",
+          "score": 28.68306623931624,
+          "hypothesis": "ExtraTrees with single-sample leaves may capture local memory and channel interactions. Test whether validation MAE falls below 24.74247 and absolute low_bias and high_bias fall below 17.01490 and 12.51829, respectively."
+        },
+        {
+          "family": "quadratic",
+          "description": "P2",
+          "score": 33.22811807039848,
+          "hypothesis": "Increasing quadratic ridge alpha from 10 to 100 may reduce overfitting to hardware interactions and lower validation MAE below 24.74247."
+        }
+      ],
+      [
+        {
+          "family": "boost",
+          "description": "B0",
+          "score": 77.00841065312633,
+          "hypothesis": "Boosted trees capture nonlinear response."
+        },
+        {
+          "family": "forest",
+          "description": "F2",
+          "score": 29.39194434212158,
+          "hypothesis": "ExtraTrees with four-observation minimum leaves and 80% feature sampling may reduce sensitivity to manufacturer-specific patterns, lowering validation MAE below 77.0084 and absolute high-quartile bias below 104.0699."
+        },
+        {
+          "family": "quadratic",
+          "description": "P1",
+          "score": 24.742465092455706,
+          "hypothesis": "Quadratic ridge with alpha=10 may capture memory and channel interactions, reducing validation MAE below 29.39194 and both absolute quartile biases below F2's levels."
+        },
+        {
+          "family": "kernel",
+          "description": "K2",
+          "score": 26.163424635343652,
+          "hypothesis": "A wider RBF kernel with C=3 may capture smooth nonlinear relationships beyond quadratic interactions and lower validation MAE below 24.74247."
+        }
+      ]
+    ]
+  },
+  {
+    "dataset": "uci:477",
+    "name": "estate",
+    "train": 257,
+    "features": 6,
+    "scheme": "time",
+    "metric": "mae",
+    "direction": "min",
+    "fingerprints": [
+      "bf5807e66005f15280618dfed6d094efbcab426984b2ce1e67b35dc72050b6a6"
+    ],
+    "source": "prototype",
+    "report_sha256": "7ee4e9b17a1813ab9861ccd39980044be859028c5067e185fa20bc2686066248",
+    "test": 6.06704517621517,
+    "runs": [
+      [
+        {
+          "family": "boost",
+          "description": "B0",
+          "score": 5.5580632681500255,
+          "hypothesis": "Boosted trees capture nonlinear response."
+        },
+        {
+          "family": "forest",
+          "description": "F1",
+          "score": 5.475114942528734,
+          "hypothesis": "ExtraTrees with single-observation leaves may capture local price variation, reducing validation MAE below 5.55806 and absolute high-quartile bias below 6.29852."
+        },
+        {
+          "family": "kernel",
+          "description": "K1",
+          "score": 7.116194386579265,
+          "hypothesis": "RBF SVR with C=10 may capture smooth spatial interactions, lowering validation MAE below 5.47511 and absolute bottom- and top-quartile biases below 1.75869 and 5.69673, respectively."
+        },
+        {
+          "family": "boost",
+          "description": "B2",
+          "score": 5.215403162950697,
+          "hypothesis": "Absolute-error boosting with a minimum leaf size of 10 may reduce sensitivity to large residuals and capture local price variation, lowering validation MAE below 5.47511."
+        }
+      ],
+      [
+        {
+          "family": "boost",
+          "description": "B0",
+          "score": 5.5580632681500255,
+          "hypothesis": "Boosted trees capture nonlinear response."
+        },
+        {
+          "family": "forest",
+          "description": "F2",
+          "score": 5.333282052566752,
+          "hypothesis": "ExtraTrees with minimum leaf 4 and 80% feature sampling may capture local price interactions while limiting variance, lowering validation MAE below 5.55806 and reducing absolute bias in both outer quartiles."
+        },
+        {
+          "family": "kernel",
+          "description": "K1",
+          "score": 7.116194386579265,
+          "hypothesis": "RBF SVR with C=10 may capture smooth nonlinear spatial and distance effects, lowering validation MAE below 5.33328 while reducing absolute overall bias below 1.012 and absolute upper-quartile bias below 9.285."
+        },
+        {
+          "family": "boost",
+          "description": "B2",
+          "score": 5.215403162950697,
+          "hypothesis": "Absolute-error boosting with minimum leaf 10 may reduce the influence of large residuals while capturing local price variation, lowering validation MAE below 5.33328."
+        }
+      ],
+      [
+        {
+          "family": "boost",
+          "description": "B0",
+          "score": 5.5580632681500255,
+          "hypothesis": "Boosted trees capture nonlinear response."
+        },
+        {
+          "family": "forest",
+          "description": "F2",
+          "score": 5.31223837021708,
+          "hypothesis": "ExtraTrees with minimum leaf 4 may capture finer distance and location interactions, reducing validation MAE below 5.55806 and absolute high-quartile bias below 6.29852."
+        },
+        {
+          "family": "kernel",
+          "description": "K1",
+          "score": 7.116194386579265,
+          "hypothesis": "RBF SVR with C=10 and gamma=scale may capture smooth distance and location effects, reducing validation MAE below 5.31224 and absolute low- and high-quartile biases below 2.71877 and 9.39257, respectively."
+        },
+        {
+          "family": "boost",
+          "description": "B2",
+          "score": 5.215403162950697,
+          "hypothesis": "Absolute-error boosting with minimum leaf 10 may reduce sensitivity to large residuals while capturing finer location effects, lowering validation MAE below 5.31224."
+        }
+      ]
+    ]
+  },
+  {
+    "dataset": "uci:10",
+    "name": "cars",
+    "train": 115,
+    "features": 22,
+    "scheme": "group",
+    "metric": "mae",
+    "direction": "min",
+    "fingerprints": [
+      "5d03479b0eb74e09f5be4d6a87a70d7ed7cc05db468ffb2ef5d184bee7b48aa0"
+    ],
+    "source": "selection",
+    "report_sha256": "a010891f2cdfc4a0f4daf6081e861cc6cc93e11255aa52151f32784c54176213",
+    "test": 2531.8399305555554,
+    "runs": [
+      [
+        {
+          "family": "boost",
+          "description": "B0",
+          "score": 4132.00326373064,
+          "hypothesis": "Boosted trees capture nonlinear response."
+        },
+        {
+          "family": "forest",
+          "description": "F1",
+          "score": 2443.3475852272722,
+          "hypothesis": "ExtraTrees with single-sample leaves will better distinguish expensive vehicles by engine size and curb weight, reducing validation MAE below $4,132.00 and absolute high_bias below $10,816.14."
+        },
+        {
+          "family": "quadratic",
+          "description": "P2",
+          "score": 2840.6665192335336,
+          "hypothesis": "Quadratic ridge with alpha=100 will reduce validation MAE below $2,443.35 and absolute high-quartile bias below $5,831.39 while keeping absolute low-quartile bias below $768.49."
+        },
+        {
+          "family": "forest",
+          "description": "F3",
+          "score": 2548.5556811417755,
+          "hypothesis": "RandomForest with optimized splits and two-sample leaves will reduce validation MAE below $2,443.35 and absolute high-quartile bias below $5,831.39."
+        }
+      ],
+      [
+        {
+          "family": "boost",
+          "description": "B0",
+          "score": 4132.00326373064,
+          "hypothesis": "Boosted trees capture nonlinear response."
+        },
+        {
+          "family": "forest",
+          "description": "F1",
+          "score": 2518.4669034090907,
+          "hypothesis": "ExtraTrees with minimum leaf size 1 may capture finer price differences among expensive vehicles, reducing validation MAE below $4,132 and absolute high_bias below $10,816."
+        },
+        {
+          "family": "kernel",
+          "description": "K1",
+          "score": 4950.771717058445,
+          "hypothesis": "RBF SVR with C=10 and gamma=scale may generalize better across unseen makes, reducing validation MAE below $2,518.47 and absolute low- and high-quartile biases below $727.48 and $6,469.60, respectively."
+        },
+        {
+          "family": "quadratic",
+          "description": "P1",
+          "score": 2632.332782928114,
+          "hypothesis": "Quadratic ridge with alpha=10 may capture nonlinear effects of engine size and horsepower, reducing absolute high-quartile bias below $6,469.60 and validation MAE below $2,518.47."
+        }
+      ],
+      [
+        {
+          "family": "boost",
+          "description": "B0",
+          "score": 4132.00326373064,
+          "hypothesis": "Boosted trees capture nonlinear response."
+        },
+        {
+          "family": "forest",
+          "description": "F1",
+          "score": 2335.0451704545453,
+          "hypothesis": "ExtraTrees with minimum leaf size 1 may capture high-price interactions that B0's minimum leaf size 20 smooths over, reducing validation MAE below $4,132 and absolute upper-quartile bias below $10,816."
+        },
+        {
+          "family": "quadratic",
+          "description": "P2",
+          "score": 2840.6665192335336,
+          "hypothesis": "Quadratic ridge with alpha=100 may generalize price interactions across unseen makes better than F1. Test whether validation MAE falls below $2,335.05 and absolute lower- and upper-quartile biases fall below $679.10 and $6,491.36, respectively."
+        },
+        {
+          "family": "forest",
+          "description": "F3",
+          "score": 2630.8276873647187,
+          "hypothesis": "RandomForest with minimum leaf size 2 may improve generalization across unseen makes while preserving local price interactions. Test whether validation MAE falls below $2,335.05 and absolute upper-quartile bias falls below $6,491.36."
+        }
+      ]
+    ]
+  },
+  {
+    "dataset": "uci:182",
+    "name": "slump",
+    "train": 61,
+    "features": 7,
+    "scheme": "group",
+    "metric": "mae",
+    "direction": "min",
+    "fingerprints": [
+      "0a03970ed9763483f19581df57bdd20cbb227d122c9aff51fd71640a658a271d"
+    ],
+    "source": "selection",
+    "report_sha256": "a010891f2cdfc4a0f4daf6081e861cc6cc93e11255aa52151f32784c54176213",
+    "test": 6.495100097015535,
+    "runs": [
+      [
+        {
+          "family": "boost",
+          "description": "B0",
+          "score": 5.0195310749756095,
+          "hypothesis": "Boosted trees capture nonlinear response."
+        },
+        {
+          "family": "forest",
+          "description": "F1",
+          "score": 4.534672619047619,
+          "hypothesis": "Fully grown ExtraTrees may capture recipe thresholds that B0 smooths over, reducing validation MAE below 5.01953 cm and absolute low_bias below 6.49275 cm."
+        },
+        {
+          "family": "kernel",
+          "description": "K1",
+          "score": 5.23046906777695,
+          "hypothesis": "RBF SVR with C=10 may capture smooth ingredient interactions and reduce validation MAE below 4.53467 cm while lowering absolute high_bias below 3.35104 cm."
+        },
+        {
+          "family": "boost",
+          "description": "B2",
+          "score": 4.482393967947243,
+          "hypothesis": "Absolute-error boosting with minimum leaf size 10 may capture thresholds missed by B0 and reduce validation MAE below F1\u2019s 4.53467 cm."
+        }
+      ],
+      [
+        {
+          "family": "boost",
+          "description": "B0",
+          "score": 5.0195310749756095,
+          "hypothesis": "Boosted trees capture nonlinear response."
+        },
+        {
+          "family": "kernel",
+          "description": "K2",
+          "score": 5.04380327542233,
+          "hypothesis": "K2's broad RBF kernel may capture smooth recipe interactions missed by B0, reducing validation MAE below 5.01953 cm and absolute low-quartile bias below 6.49275 cm."
+        },
+        {
+          "family": "forest",
+          "description": "F1",
+          "score": 4.984970238095237,
+          "hypothesis": "Fully grown ExtraTrees may capture localized recipe thresholds, reducing validation MAE below 5.01953 cm and absolute low-quartile bias below 6.49275 cm without increasing absolute high-quartile bias above 4.93957 cm."
+        },
+        {
+          "family": "forest",
+          "description": "F2",
+          "score": 4.768397176153874,
+          "hypothesis": "Increasing the ExtraTrees minimum leaf size to 4 and sampling 80% of features may reduce sensitivity to individual training recipes and lower validation MAE below 4.98497 cm."
+        }
+      ],
+      [
+        {
+          "family": "boost",
+          "description": "B0",
+          "score": 5.0195310749756095,
+          "hypothesis": "Boosted trees capture nonlinear response."
+        },
+        {
+          "family": "kernel",
+          "description": "K1",
+          "score": 5.23046906777695,
+          "hypothesis": "RBF SVR with C=10 and gamma=scale may capture smooth ingredient interactions, lowering validation MAE below 5.01953 cm and reducing absolute bias in both extreme quartiles."
+        },
+        {
+          "family": "forest",
+          "description": "F1",
+          "score": 4.555059523809524,
+          "hypothesis": "ExtraTrees with minimum leaf 1 may capture abrupt changes in slump, reducing bottom-quartile MAE relative to B0 and lowering overall validation MAE below 5.01953 cm."
+        },
+        {
+          "family": "forest",
+          "description": "F3",
+          "score": 4.002902848639457,
+          "hypothesis": "RandomForest with minimum leaf 2 may reduce sensitivity to individual recipes while preserving local ingredient interactions, lowering validation MAE below 4.55506 cm."
+        }
+      ]
+    ]
+  },
+  {
+    "dataset": "uci:162",
+    "name": "fire",
+    "train": 280,
+    "features": 10,
+    "scheme": "group",
+    "metric": "mae",
+    "direction": "min",
+    "fingerprints": [
+      "d5fd1731fce85f8689372f0b5add0dd25024a454efc4dd1f0813d058a4e4bf55"
+    ],
+    "source": "selection",
+    "report_sha256": "a010891f2cdfc4a0f4daf6081e861cc6cc93e11255aa52151f32784c54176213",
+    "test": 11.284345442461118,
+    "runs": [
+      [
+        {
+          "family": "boost",
+          "description": "B0",
+          "score": 19.483882955531495,
+          "hypothesis": "Boosted trees capture nonlinear response."
+        },
+        {
+          "family": "kernel",
+          "description": "K2",
+          "score": 10.284623385138898,
+          "hypothesis": "The smoother RBF SVR may reduce absolute low-quartile bias below 16.5035 hectares and validation MAE below 19.4839 hectares."
+        },
+        {
+          "family": "forest",
+          "description": "F2",
+          "score": 16.816207625521194,
+          "hypothesis": "ExtraTrees with minimum leaf 4 and 80% feature sampling may capture weather interactions that reduce absolute upper-quartile bias below 16.8284 hectares and validation MAE below 10.2846 hectares."
+        },
+        {
+          "family": "boost",
+          "description": "B2",
+          "score": 7.18508752296833,
+          "hypothesis": "Absolute-error boosting may reduce low-quartile overprediction below 8.6097 hectares and validation MAE below 10.2846 hectares by targeting conditional medians."
+        }
+      ],
+      [
+        {
+          "family": "boost",
+          "description": "B0",
+          "score": 19.483882955531495,
+          "hypothesis": "Boosted trees capture nonlinear response."
+        },
+        {
+          "family": "kernel",
+          "description": "K2",
+          "score": 10.284623385138898,
+          "hypothesis": "The smoother RBF SVR will reduce absolute low_bias below 16.50349 and validation MAE below 19.48388."
+        },
+        {
+          "family": "forest",
+          "description": "F2",
+          "score": 17.275322292651346,
+          "hypothesis": "ExtraTrees with minimum leaf 4 and 80% feature sampling will reduce absolute high_bias below 16.82839 hectares and validation MAE below 10.28462 hectares."
+        },
+        {
+          "family": "boost",
+          "description": "B2",
+          "score": 7.18508752296833,
+          "hypothesis": "Conditional-median boosting will reduce low_bias below K2\u2019s 8.60969 hectares and validation MAE below 10.28462 hectares."
+        }
+      ],
+      [
+        {
+          "family": "boost",
+          "description": "B0",
+          "score": 19.483882955531495,
+          "hypothesis": "Boosted trees capture nonlinear response."
+        },
+        {
+          "family": "kernel",
+          "description": "K2",
+          "score": 10.284623385138898,
+          "hypothesis": "With 48.6% zero targets in training, smoother RBF SVR may reduce overprediction. Test whether validation MAE falls below 19.48388 and absolute low_bias below 16.50349."
+        },
+        {
+          "family": "forest",
+          "description": "F2",
+          "score": 17.05424899211697,
+          "hypothesis": "ExtraTrees with minimum leaf 4 may capture weather interactions that reduce upper-quartile underprediction. Test whether validation MAE falls below 10.28462 and MAE improves over K2 in at least 6 of 11 held-out grid cells."
+        },
+        {
+          "family": "boost",
+          "description": "B2",
+          "score": 7.18508752296833,
+          "hypothesis": "Absolute-error boosting will reduce small-area overprediction enough to lower validation MAE below 10.28462 and absolute low_bias below 8.60969."
+        }
+      ]
+    ]
+  },
+  {
+    "dataset": "uci:560",
+    "name": "seoul",
+    "train": 5256,
+    "features": 6,
+    "scheme": "time",
+    "metric": "mae",
+    "direction": "min",
+    "fingerprints": [
+      "337582885a06caec54fe4edd0dfc57931c357d14a6009ece579f88db1d0560a5"
+    ],
+    "source": "selection",
+    "report_sha256": "a010891f2cdfc4a0f4daf6081e861cc6cc93e11255aa52151f32784c54176213",
+    "test": 480.79020055658196,
+    "runs": [
+      [
+        {
+          "family": "boost",
+          "description": "B0",
+          "score": 367.05344117579756,
+          "hypothesis": "Boosted trees capture nonlinear response."
+        },
+        {
+          "family": "forest",
+          "description": "F2",
+          "score": 324.88003285585734,
+          "hypothesis": "ExtraTrees with minimum leaf 4 and 80% feature sampling may capture sharper hour\u2013workday interactions, reducing validation MAE below 367.05 and absolute high_bias below 214.62."
+        },
+        {
+          "family": "kernel",
+          "description": "K1",
+          "score": 409.92188903911324,
+          "hypothesis": "RBF SVR with C=10 may smooth calendar-dependent demand patterns, reducing validation MAE below 324.88 while lowering absolute high_bias below 445.07 and absolute low_bias below 208.01."
+        },
+        {
+          "family": "forest",
+          "description": "F1",
+          "score": 435.5227805127473,
+          "hypothesis": "ExtraTrees with minimum leaf 1 and all features may capture finer hour\u2013workday interactions and reduce validation MAE below 324.88 rentals."
+        }
+      ],
+      [
+        {
+          "family": "boost",
+          "description": "B0",
+          "score": 367.05344117579756,
+          "hypothesis": "Boosted trees capture nonlinear response."
+        },
+        {
+          "family": "forest",
+          "description": "F2",
+          "score": 331.1431715619889,
+          "hypothesis": "ExtraTrees with minimum leaf size 4 and 80% feature sampling will reduce validation MAE below 367.05 and absolute high-quartile bias below 214.62."
+        },
+        {
+          "family": "kernel",
+          "description": "K1",
+          "score": 409.92188903911324,
+          "hypothesis": "RBF SVR with C=10 and gamma=scale will capture nonlinear hour-by-workday effects and reduce validation MAE below 331.14 and absolute low-quartile bias below 200.39."
+        },
+        {
+          "family": "forest",
+          "description": "F1",
+          "score": 440.3042847460046,
+          "hypothesis": "ExtraTrees with minimum leaf size 1 and all features will capture sharper hourly demand peaks, reducing validation MAE below 331.14 and absolute high-quartile bias below 422.66."
+        }
+      ],
+      [
+        {
+          "family": "boost",
+          "description": "B0",
+          "score": 367.05344117579756,
+          "hypothesis": "Boosted trees capture nonlinear response."
+        },
+        {
+          "family": "forest",
+          "description": "F2",
+          "score": 339.837990501499,
+          "hypothesis": "ExtraTrees with minimum leaf 4 and 80% feature sampling will better capture hour-by-workday effects, reducing validation MAE below 367.05344 and absolute high-quartile bias below 214.61740."
+        },
+        {
+          "family": "kernel",
+          "description": "K1",
+          "score": 409.92188903911324,
+          "hypothesis": "RBF SVR with C=10 and gamma=scale will smooth calendar effects, reducing validation MAE below 339.83799 and absolute low-quartile bias below 183.92518."
+        },
+        {
+          "family": "boost",
+          "description": "B2",
+          "score": 287.2449787372368,
+          "hypothesis": "Absolute-error boosting with minimum leaf 10 will reduce low-quartile overprediction below 183.93 rentals and validation MAE below 339.83799."
+        }
+      ]
+    ]
+  }
+]

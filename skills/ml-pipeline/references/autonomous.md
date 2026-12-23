@@ -154,3 +154,16 @@ Do not launch other agents from a worker.
     deploy, publish, contact others, or start another study. Never rerun step 14.
 16. Write monitoring.md covering drift, alerts, retraining thresholds, a new
     study protocol and a plain-language conclusion. Never rerun step 14.
+
+## Scientific memory in meta mode
+
+When strategy is meta, use a stable family name in the plan and every validation
+record. For boosted trees use `boost`, for randomized forests use `forest`, for kernel
+SVR use `kernel` and for regularized degree-two expansions use `quadratic`. Other
+families are valid. Include the positive integer feature_count for eligible input
+columns in contract.json. The controller adjusts a candidate's rank using historical
+relative validation loss against the same opening family. Preserve raw scores.
+The historical prior is observational. Test a hypothesis against current development
+evidence and retain the controller's choice. Never read or modify the study archive,
+the workflow file or held-out outcomes to plan a trial. The controller alone records
+a completed study after Gate D.
