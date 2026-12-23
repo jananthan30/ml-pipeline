@@ -1,0 +1,24 @@
+name: Container smoke test
+on:
+  push:
+    branches: [main, release/v1.2.0]
+    paths: [deploy/**, lib/**, pyproject.toml, .github/workflows/container.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: docker build -f deploy/Dockerfile -t ml-pipeline:smoke .
+      - name: Exercise training, receipt verification, drift checks and authenticated HTTP
+        run: |
+          docker run --rm --read-only --tmpfs /tmp:rw,nosuid,size=512m \
+            --network none --cap-drop ALL --security-opt no-new-privileges \
+            -v "$PWD/tests/test_release.py:/smoke/test_release.py:ro" \
+            --entrypoint python ml-pipeline:smoke -c \
+            "import sys, pathlib, ml_pipeline_cli.lib.launch as launch, unittest; sys.path[:0] = [str(pathlib.Path(launch.__file__).parent), '/smoke']; unittest.main(module='test_release',verbosity=2)"

@@ -39,7 +39,7 @@ from sklearn.linear_model import LogisticRegression, Ridge
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 FAMILIES = ("linear", "boosting", "extra trees")
 EXTRA = ("shallower boosting", "larger leaves")
 PLANS = dict(
@@ -124,8 +124,8 @@ def columns(path, target, group, clock, drop):
 
 def load(args):
     columns(args.csv, args.target, args.group, args.time, args.drop)
-    frame = pd.read_csv(args.csv, encoding="utf-8-sig")
-    require(len(frame) > 0 and frame[args.target].nunique() >= 2, "need at least two observed target values")
+    frame = pd.read_csv(args.csv, encoding="utf-8-sig", dtype=str)
+    require(len(frame) > 0, "need at least two observed target values")
     dates = [
         s
         for s in frame
@@ -135,7 +135,12 @@ def load(args):
             re.search(r"(^|_)(date|datetime|timestamp|time|.*_at)$", s, re.I)
             or (
                 not pd.api.types.is_numeric_dtype(frame[s])
-                and frame[s].dropna().astype(str).head(100).str.match(r"^\d{4}[-/]\d{1,2}[-/]\d{1,2}").any()
+                and frame[s]
+                .dropna()
+                .astype(str)
+                .head(100)
+                .str.match(r"^\d{4}[-/]\d{1,2}[-/]\d{1,2}")
+                .any()
             )
         )
     ]
@@ -144,10 +149,12 @@ def load(args):
         args.time = dates[0]
     if args.time:
         col = frame[args.time]
-        require(not pd.api.types.is_numeric_dtype(col), "use ISO dates or timestamps for --time")
+        require(
+            not pd.to_numeric(col, errors="coerce").notna().all(), "use ISO dates or timestamps for --time"
+        )
         frame[args.time] = pd.to_datetime(col, errors="raise", utc=True).dt.tz_localize(None)
         require(not frame[args.time].isna().any(), "resolve missing timestamps")
-    return frame
+    return frame.drop(columns=args.drop)
 
 
 def transform(train, features):
@@ -188,8 +195,27 @@ class Study:
         guard.fig(step, title, fig, why, self.root)
 
     def inspect_data(self):
-        self.raw = load(self.args)
         a = self.args
+        self.source = load(a)
+        # A suffix alone is ambiguous ("malic_acid" is a measurement, not an ID).
+        self.ids = [
+            c
+            for c in self.source
+            if re.search(
+                r"(?:^|[_ -])id$|(?:user|person|customer|patient|account|device|subject|site|student|session|member|client)id$",
+                c,
+                re.I,
+            )
+            or c.endswith(("ID", "Id"))
+        ]
+        groups = [
+            c for c in self.ids if c not in [self.y, a.time, *a.drop] and self.source[c].duplicated().any()
+        ]
+        require(a.group or len(groups) <= 1, "specify --group for repeated entities")
+        if groups and not a.group:
+            a.group = groups[0]
+        self.raw = guard.blind_parts(self.source, self.y, a.time, a.group, training_only=True)[1][0]
+        require(self.raw[self.y].nunique() >= 2, "need at least two observed target values in training")
         guard.profile(self.raw, target=self.y, time_col=a.time, group_col=a.group, state_dir=self.root)
         p = self.profile = read(self.root, "data_profile.json")
         self.reg = p["traits"]["task"] == "regression"
@@ -212,7 +238,7 @@ class Study:
             group=a.group,
             kinds={k: v["kind"] for k, v in p["columns"].items()},
         )
-        return "Profiled the read-only CSV. " + json.dumps(self.summary)
+        return "Profiled only reserved training rows. " + json.dumps(self.summary)
 
     def explore(self):
         guard.eda_figures(self.raw, target=self.y, time_col=self.args.time, state_dir=self.root)
@@ -222,30 +248,11 @@ class Study:
             {"labeled": self.raw[self.y].count(), "missing": self.raw[self.y].isna().sum()},
             "Rows without a target cannot contribute supervised examples.",
         )
-        return (
-            "Reviewed missingness, target distribution and feature ranges. Compare a linear fit with trees."
-        )
+        return "Reviewed missingness, target distribution and feature ranges. Compare a linear fit with trees."
 
     def contract(self):
         p, a = self.profile, self.args
-        # A suffix alone is ambiguous ("malic_acid" is a measurement, not an ID).
-        ids = [
-            c
-            for c in p["entity_candidates"]
-            if re.search(
-                r"(?:^|[_ -])id$|(?:user|person|customer|patient|account|device|subject|site|student|session|member|client)id$",
-                c,
-                re.I,
-            )
-            or c.endswith(("ID", "Id"))
-        ]
-        groups = [c for c in ids if c not in [self.y, a.time, *a.drop] and self.raw[c].duplicated().any()]
-        require(a.group or len(groups) <= 1, "specify --group for repeated entities")
-        if groups and not a.group:
-            a.group = groups[0]
-            guard.profile(self.raw, target=self.y, time_col=a.time, group_col=a.group, state_dir=self.root)
-            self.profile = p = read(self.root, "data_profile.json")
-            self.summary["group"] = a.group
+        ids = self.ids
         suspects = {s["column"]: "Excluded from predictors" for s in p["leakage_suspects"]}
         exclude = {
             self.y,
@@ -283,32 +290,37 @@ class Study:
             "Only inputs assumed available at prediction time enter the model.",
         )
         return (
-            f"Predict {self.y} per record using {self.features}. Optimize {self.metric}. " + contract["unit"]
+            f"Predict {self.y} per record using {self.features}. Optimize {self.metric}. "
+            + contract["unit"]
         )
 
     def prepare(self, step):
         if step == 4:
             labels = self.raw.dropna(subset=[self.y])
-            self.clean = labels.drop_duplicates().reset_index(drop=True)
+            self.clean = self.source.dropna(subset=[self.y]).reset_index(drop=True)
+            total = len(self.source)
+            eligible = len(self.clean)
             self.chart(
                 4,
                 "Cleaning",
-                {"raw": len(self.raw), "labeled": len(labels), "unique": len(self.clean)},
-                "Remove missing labels and exact duplicates before partitioning.",
+                {"rows": total, "labeled": eligible, "unique training": len(labels)},
+                "Exclude missing outcomes and deduplicate within each reserved partition.",
             )
-            return f"Rows {len(self.raw)} → {len(labels)} with labels → {len(self.clean)} unique. Impute features in training."
+            return f"Rows {total} → {eligible} labeled. Training preview has {len(labels)} unique rows. Impute features in training."
         if step == 5:
-            require(not self.clean.duplicated().any(), "duplicate rows")
+            require(not self.raw.duplicated().any(), "duplicate rows")
             self.chart(
                 5,
                 "Row integrity",
-                {"unique": len(self.clean), "duplicates": 0},
+                {"unique": len(self.raw), "duplicates": 0},
                 "One row is one example. No joins or future aggregates enter this study.",
             )
             return "Verified one row per observation. No joins."
         if step == 6:
             self.train, self.val, hidden = self.partition()
+            require(self.raw.equals(self.train), "training preview changed")
             require(hidden is None, "premature test exposure")
+            del self.source, self.clean
             state = read(self.root, checks.GUARD)
             self.summary["split"] = {k: state[k] for k in ("split", "n_train", "n_val", "n_test")}
             self.chart(
@@ -349,8 +361,9 @@ class Study:
         self.note(
             "\nModel rationale:\n- traits: "
             + json.dumps(self.profile["traits"])
-            + "\n- baseline: dummy and regularized linear fit\n- candidates: shallow boosting and Extra Trees"
-            "\n- ruled out: neural nets and broad tuning exceed this fixed budget\n- metric: " + self.metric
+            + "\n- baseline: dummy and regularized linear fit\n- candidates: shallow boosting and a bounded tree portfolio with fold-local transformations"
+            "\n- ruled out: neural nets and broad tuning exceed this fixed budget\n- metric: "
+            + self.metric
         )
         return self.summary["preprocessing"]
 
@@ -362,6 +375,7 @@ class Study:
             group_col=self.args.group,
             state_dir=self.root,
             seed=17,
+            blind=True,
         )
 
     def metric_fn(self, truth, pred):
@@ -378,6 +392,13 @@ class Study:
         return model.predict_proba(X)[:, -1] if self.metric == "average_precision" else model.predict(X)
 
     def fit(self, family):
+        if family == "portfolio":
+            from mlpipeline_search import search
+
+            pipeline, info = search(self)
+            self.summary["search"] = info
+            self.write("search.json", info)
+            return pipeline, self.metric_fn(self.val[self.y], self.predict(pipeline, self.val))
         if family == "dummy":
             model = DummyRegressor(strategy="median") if self.reg else DummyClassifier(strategy="prior")
         elif family == "linear":
@@ -413,7 +434,9 @@ class Study:
             return json.dumps(self.summary["baseline"])
         if step == 10:
             self.family = FAMILIES[len(self.trials)] if len(self.trials) < 3 else self.next_trial
-            require(self.family in (*FAMILIES, *EXTRA), "invalid experiment")
+            if self.family == "extra trees" and self.args.mode != "fast":
+                self.family = "portfolio"
+            require(self.family in (*FAMILIES, *EXTRA, "portfolio"), "invalid experiment")
             if self.family == "linear":
                 self.model, self.score = self.linear, self.summary["baseline"]["simple"]
             else:
@@ -424,8 +447,25 @@ class Study:
                 {"train": len(self.train), "validation": len(self.val)},
                 f"{self.family} used training rows only. Validation supplies the comparison.",
             )
-            return f"{self.family} scored {self.score:.6g} on validation. " + str(self.model.steps[-1][1])
+            return f"{self.family} scored {self.score:.6g} on validation. " + (
+                str(self.summary["search"]["selected"])
+                if self.family == "portfolio"
+                else str(self.model.steps[-1][1])
+            )
         if step == 11:
+            if self.family == "portfolio":
+                info = self.summary["search"]
+                self.chart(
+                    11,
+                    "Training fold search",
+                    {
+                        "folds": info["fold_count"],
+                        "complete trials": len(info["trials"]),
+                        "stops": len(info["stops"]),
+                    },
+                    "Only training folds determine tree settings, blend and calibration.",
+                )
+                return f"Training-fold selection {info['selected']}, temperature {info['temperature']}. See search.json."
             self.chart(
                 11,
                 "Budget " + self.family,
@@ -433,7 +473,14 @@ class Study:
                 "Settings are fixed in advance. Only a reviewed fourth trial can change tree complexity.",
             )
             return "Fixed hyperparameters. No holdout tuning."
-        result = dict(**base, family=self.family, score=self.score, description=str(self.model.steps[-1][1]))
+        result = dict(
+            **base,
+            family=self.family,
+            score=self.score,
+            description=str(self.summary["search"]["selected"])
+            if self.family == "portfolio"
+            else str(self.model.steps[-1][1]),
+        )
         self.write("validation.json", result)
         joblib.dump(self.model, self.root / "candidate.bin", compress=3)
         self.trials.append(result)
@@ -477,7 +524,10 @@ class Study:
             if self.reg:
                 err = pred - y
                 top = y >= np.quantile(y, 0.75)
-                bars = {"overall": float(np.mean(abs(err))), "upper quarter": float(np.mean(abs(err[top])))}
+                bars = {
+                    "overall": float(np.mean(abs(err))),
+                    "upper quarter": float(np.mean(abs(err[top]))),
+                }
                 report = (
                     f"Worst absolute error {max(abs(err)):.4g}. Mean signed error {err.mean():.4g}, "
                     f"upper-quarter bias {err[top].mean():.4g}. Check shrinkage at the extremes."
@@ -491,13 +541,21 @@ class Study:
                     f"Confidence minus accuracy {probs.max(axis=1).mean() - 1 + misses.mean():.4g}. "
                     "Check minority-class overlap on new examples."
                 )
+            if (run["best"]["score"] - self.summary["baseline"]["dummy"]) * (1 if self.reg else -1) >= 0:
+                report += " No improvement over the dummy baseline on validation. Investigate before use."
             self.chart(13, "Validation errors", bars, report)
+            from mlpipeline_search import uncertainty
+
+            self.summary["uncertainty"] = uncertainty(self)
+            self.write("uncertainty.json", self.summary["uncertainty"])
             self.summary.update(selected=run["best"]["family"], errors=report, slices=bars)
             (self.root / "errors.md").write_text(report + "\n" + str(bars))
             return report
         if step == 14:
             require(digest(self.args.csv) == self.source_hash, "input changed during the study")
+            self.clean = load(self.args).dropna(subset=[self.y]).reset_index(drop=True)
             _, _, test = self.partition()
+            del self.clean
 
             def metric(y, pred):
                 return self.metric_fn(y, pred)
@@ -513,6 +571,9 @@ class Study:
             )
             return f"Final {self.metric} {self.summary['holdout']:.6g}. One locked evaluation."
         if step == 15:
+            from mlpipeline_ops import reference
+
+            self.write("reference.json", reference(self))
             require(
                 np.array_equal(
                     self.predict(joblib.load(self.retained), self.val), self.predict(self.best, self.val)
@@ -572,7 +633,17 @@ class Study:
     def __call__(self, project, role, ctx, timeout):
         step = ctx["step"]
         if role == "planner":
-            return PLANS
+            if self.args.mode == "fast":
+                return PLANS
+            return {
+                **PLANS,
+                "alternative": dict(
+                    family="portfolio",
+                    action="portfolio",
+                    hypothesis="Training-fold screening may identify better boosters or a useful blend.",
+                    check="Compare the contracted validation metric.",
+                ),
+            }
         if role == "scientist":
             end = next(n for n in GATES if n >= step)
             if end not in self.apps:
@@ -623,7 +694,9 @@ class Study:
         def esc(value):
             return html.escape(str(value))
 
-        bars = "".join(f"<tr><td>{esc(t['family'])}</td><td>{t['score']:.5g}</td></tr>" for t in self.trials)
+        bars = "".join(
+            f"<tr><td>{esc(t['family'])}</td><td>{t['score']:.5g}</td></tr>" for t in self.trials
+        )
         reviews = "".join(
             f"<p><b>{esc(GATES.get(c['step'], c['step']))} · {esc(c['decision'])}</b> {esc(c['reason'])}</p>"
             for c in self.calls
@@ -640,6 +713,8 @@ Gates {esc(", ".join(data["gates"]))}</p>
 <h2>Validation · {esc(getattr(self, "metric", ""))}</h2><table>{bars}</table>
 <h2>Selected model · {esc(data.get("selected", "pending"))}</h2><p>{esc(data.get("errors", ""))}</p>
 <p>Held-out score <b>{esc(data.get("holdout", "locked"))}</b></p>
+<details><summary>Search and uncertainty</summary><p>{esc(data.get("uncertainty", "Pending"))}</p>
+<p>{esc(data.get("search", {}).get("selected", "Fixed candidates"))}</p></details>
 <h2>AI review</h2>{reviews}<details><summary>Monitoring</summary>{esc(data.get("monitoring", "Pending"))}</details>
 <p><a href="REPORT.md">History</a> · <a href="PIPELINE.md">Ledger</a> · <a href="figures/">Figures</a></p></article></html>"""
         (self.root / "index.html").write_text(page)
@@ -696,6 +771,9 @@ def parse(argv=None):
     p = argparse.ArgumentParser(
         prog="ml-pipeline", description="Autonomous CSV study with four independent AI gate reviews."
     )
+    p.epilog = (
+        "For completed, trusted studies see ml-pipeline monitor --help and ml-pipeline serve --help."
+    )
     p.add_argument("--version", action="version", version=VERSION)
     p.add_argument("action", choices=["run"])
     p.add_argument("csv", type=Path)
@@ -706,16 +784,35 @@ def parse(argv=None):
     p.add_argument("--objective", help="describe the prediction unit and observation context")
     p.add_argument("--output", type=Path, help="new study directory (default beside the CSV)")
     p.add_argument(
-        "--experiments", type=int, choices=(3, 4), default=3, help="allow a fourth AI-directed trial with 4"
+        "--experiments",
+        type=int,
+        choices=(3, 4),
+        default=3,
+        help="allow a fourth AI-directed trial with 4",
     )
+    p.add_argument(
+        "--mode",
+        choices=("fast", "balanced", "best"),
+        default="balanced",
+        help="fixed, 3-fold, or 5-fold search",
+    )
+    p.add_argument("--threads", type=int, default=1, help="portfolio threads per fit")
+    p.add_argument("--seconds", type=float, help="soft portfolio search budget, checked between fits")
     p.add_argument("--max-calls", type=int, default=5, help="hard AI call cap")
     p.add_argument("--timeout", type=int, default=180, help="seconds per AI call")
-    return p.parse_args(argv)
+    args = p.parse_args(argv)
+    if not 1 <= args.threads <= 64 or (args.seconds is not None and not 0 < args.seconds <= 86400):
+        p.error("threads must be 1..64, seconds must be positive and at most 86400")
+    return args
 
 
 def main():
-    args = parse()
     try:
+        if sys.argv[1:2] in (["monitor"], ["serve"]):
+            from mlpipeline_ops import main as ops
+
+            return ops(sys.argv[1:])
+        args = parse()
         require(shutil.which("codex"), "install Codex CLI and run codex login first")
         return run_study(args)
     except (ValueError, OSError) as exc:

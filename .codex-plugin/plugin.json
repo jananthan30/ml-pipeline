@@ -1,6 +1,6 @@
 {
   "name": "ml-pipeline",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Data-first ML in 16 steps with marimo notebooks and leakage checks. Choose a one-command CSV study with four AI gates or a full supervised or autonomous Codex workflow.",
   "author": {
     "name": "Jananthan Paramsothy"

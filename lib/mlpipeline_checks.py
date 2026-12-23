@@ -177,6 +177,8 @@ def verify(root, run):
     names = {3: ["contract.json", "data_profile.json"], 8: [GUARD],
              12: ["baseline.json", "validation.json", "candidate.bin"],
              16: [RECEIPT, "monitoring.md"]}[step]
+    if step == 16 and run.get("worker")=="csv":
+        names.extend(["reference.json","inference.json","uncertainty.json"])
     if step == 8 and run.get("selection") == "uncertainty":
         names.append("selection.json")
     start = {3: 1, 8: 4, 12: 9, 16: 13}[step]

@@ -231,7 +231,8 @@ class Workflow(unittest.TestCase):
 
     def test_codex_transport_with_local_executable(self):
         command = self.root.parent / "codex"
-        command.write_text(f"""#!{sys.executable}
+        # An interpreter path containing spaces can bypass this stub and invoke the real CLI.
+        command.write_text("""#!/usr/bin/env python3
 import json, sys, pathlib
 args = sys.argv
 prompt = sys.stdin.read()

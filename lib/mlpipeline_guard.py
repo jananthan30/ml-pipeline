@@ -164,6 +164,45 @@ def _stratified_indices(df, target, test_size, val_size, rng):
     return np.array(train, dtype=int), np.array(val, dtype=int), np.array(test, dtype=int)
 
 
+def blind_parts(frame, target, time_col=None, group_col=None, seed=17, test_size=.2, val_size=.2, training_only=False):
+    """Reserve rows without using observed label values. Infer types on the training partition."""
+    df = frame.dropna(subset=[target]).reset_index(drop=True)
+    n = len(df)
+    nt, nv = round(n * test_size), round(n * val_size)
+    rng = np.random.default_rng(seed)
+    if group_col and df[group_col].isna().any():
+        raise LeakageError("resolve missing group IDs before splitting")
+    if time_col:
+        kind = "time+group" if group_col else "time"
+        indices = _time_indices(df, time_col, n - nt - nv, nv, group_col)
+    elif group_col:
+        kind = "group"
+        indices = _group_indices(df, group_col, nt, nv, rng)
+    else:
+        # Treat equal observations as a unit even if their outcomes disagree.
+        keys = pd.util.hash_pandas_object(df.drop(columns=target), index=False)
+        if keys.duplicated().any():
+            kind = "group"
+            indices = _group_indices(keys.to_frame("key"), "key", nt, nv, rng)
+        else:
+            perm = rng.permutation(n)
+            kind = "random"
+            indices = perm[nt+nv:], perm[nt:nt+nv], perm[:nt]
+    if training_only:
+        indices = indices[:1]
+    parts = [df.iloc[np.sort(i)].copy() for i in indices]
+    if not len(parts[0]):
+        raise LeakageError("empty training partition")
+    for col in df:
+        if col in (group_col, time_col) or df[col].dtype != object:
+            continue
+        train = parts[0][col].dropna()
+        if len(train) and pd.to_numeric(train, errors="coerce").notna().all():
+            for part in parts:
+                part[col] = pd.to_numeric(part[col], errors="coerce").astype(float)
+    return kind, [part.drop_duplicates().reset_index(drop=True) for part in parts]
+
+
 def split(
     df: pd.DataFrame,
     *,
@@ -173,6 +212,7 @@ def split(
     test_size: float = 0.2,
     val_size: float = 0.2,
     seed: int = 0,
+    blind: bool = False,
     state_dir: str | Path = "ml_pipeline",
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame | None]:
     """Split into (train, val, test) the way the pipeline's step 6 requires, and freeze the test set."""
@@ -190,25 +230,29 @@ def split(
         )
 
     before = len(df)
-    df = df.drop_duplicates().reset_index(drop=True)
-    dropped = before - len(df)
-    n = len(df)
-    n_test, n_val = int(round(n * test_size)), int(round(n * val_size))
-    n_train = n - n_val - n_test
-    rng = np.random.default_rng(seed)
-
-    if time_col is not None:
-        kind = "time+group" if group_col is not None else "time"
-        parts = _time_indices(df, time_col, n_train, n_val, group_col)
-    elif group_col is not None:
-        kind, parts = "group", _group_indices(df, group_col, n_test, n_val, rng)
-    elif df[target].nunique() <= STRATIFY_MAX_CLASSES:
-        kind, parts = "stratified", _stratified_indices(df, target, test_size, val_size, rng)
+    if blind:
+        kind, (train, val, test) = blind_parts(df, target, time_col, group_col, seed, test_size, val_size)
+        dropped = before - len(train) - len(val) - len(test)
     else:
-        perm = rng.permutation(n)
-        kind, parts = "random", (perm[n_test + n_val:], perm[n_test:n_test + n_val], perm[:n_test])
+        df = df.drop_duplicates().reset_index(drop=True)
+        dropped = before - len(df)
+        n = len(df)
+        n_test, n_val = int(round(n * test_size)), int(round(n * val_size))
+        n_train = n - n_val - n_test
+        rng = np.random.default_rng(seed)
 
-    train, val, test = (df.iloc[np.sort(idx)].reset_index(drop=True) for idx in parts)
+        if time_col is not None:
+            kind = "time+group" if group_col is not None else "time"
+            parts = _time_indices(df, time_col, n_train, n_val, group_col)
+        elif group_col is not None:
+            kind, parts = "group", _group_indices(df, group_col, n_test, n_val, rng)
+        elif df[target].nunique() <= STRATIFY_MAX_CLASSES:
+            kind, parts = "stratified", _stratified_indices(df, target, test_size, val_size, rng)
+        else:
+            perm = rng.permutation(n)
+            kind, parts = "random", (perm[n_test + n_val:], perm[n_test:n_test + n_val], perm[:n_test])
+
+        train, val, test = (df.iloc[np.sort(idx)].reset_index(drop=True) for idx in parts)
     if not len(train) or not len(test) or (val_size and not len(val)):
         raise LeakageError("empty split, review sample counts and split strategy")
     check_no_overlap(train, val, test)
