@@ -6,6 +6,7 @@ import argparse
 import fcntl
 import json
 import os
+import secrets
 import shutil
 import sys
 import tempfile
@@ -15,6 +16,7 @@ from pathlib import Path
 import mlpipeline_checks as checks
 from mlpipeline_checks import GATES, GUARD, RECEIPT, artifact, digest, read, require, snapshot, text
 from mlpipeline_codex import invoke
+from mlpipeline_selection import evidence
 from mlpipeline_planning import SLOTS, search_context, validate_plan
 
 LIB = Path(__file__).resolve().parent
@@ -36,17 +38,23 @@ def save(root, run):
     os.replace(stream.name, root / WORKFLOW)
 
 
-def start(root, objective, mode, max_calls=120, experiments=10, patience=3, strategy="reflection"):
+def start(root, objective, mode, max_calls=120, experiments=10, patience=3, strategy="reflection",
+          selection="validation", challenger=False):
     require(text(objective) and mode in ("supervised", "autonomous"), "specify an objective and mode")
     require(min(max_calls, experiments, patience) >= 1, "budgets must be positive")
     require(strategy in ("reflection", "planned"), "unknown search strategy")
+    require(selection in ("uncertainty", "validation"), "unknown selection method")
+    if challenger:
+        require(experiments > (len(SLOTS) if strategy == "planned" else 1),
+                "challenger needs room for an adaptive experiment")
     if strategy == "planned":
         require(experiments >= len(SLOTS), "planned search requires at least three experiments")
     root.mkdir(exist_ok=True)
     require(not any(root.iterdir()), "use a fresh ml_pipeline/ or resume the existing study")
     shutil.copyfile(LIB / "mlpipeline_guard.py", root / "guard.py")
     (root / "PIPELINE.md").write_text(f"# ML study\n\n{objective}\n\nMode: {mode}\n")
-    run = dict(mode=mode, strategy=strategy, objective=objective, step=1, status="running", gates={}, history=[],
+    run = dict(mode=mode, strategy=strategy, objective=objective, selection=selection,
+               challenger=challenger, step=1, status="running", gates={}, history=[],
                insights=[], attempts={}, experiments=[], best=None, stale=0, frozen=None, calls=0,
                max_calls=max_calls, max_experiments=experiments, patience=patience, reason="",
                guard_hash=digest(root / "guard.py"))
@@ -124,15 +132,23 @@ def resolutions(run, work):
     return by_id
 
 
+def improves(best, ranking, direction):
+    if best is None:
+        return True
+    previous = best.get("selection_score", best["score"])
+    current = ranking["selection_score"]
+    return current > previous if direction == "max" else current < previous
+
+
 def retain(root, run):
     """Keep an immutable copy of the best *valid* proposal on this preparation."""
     require(len(run["experiments"]) < run["max_experiments"], "experiment budget exhausted")
     result = read(root, "validation.json")
     best = run["best"]
     direction = read(root, "contract.json")["direction"]
-    sign = 1 if direction == "max" else -1
-    improved = best is None or sign * (result["score"] - best["score"]) > 0
-    trial = dict(score=result["score"], description=result["description"], improved=improved,
+    ranking = evidence(root, run, result, direction)
+    improved = improves(best, ranking, direction)
+    trial = dict(**ranking, score=result["score"], description=result["description"], improved=improved,
                  digest=digest(root / "candidate.bin"), number=len(run["experiments"]) + 1)
     if run.get("strategy") == "planned" and run.get("plan"):
         family = result.get("family")
@@ -233,6 +249,7 @@ def context(run):
     step = run["step"]
     search = search_context(run) if run.get("strategy") == "planned" else None
     return dict(objective=run["objective"], mode=run["mode"], step=step, task=TITLES[step], search=search,
+                selection=run.get("selection", "validation"), challenger=run.get("challenger", False),
                 gate=GATES.get(step), passed=list(run["gates"]), feedback=run["reason"],
                 due_insights=due(run), previous_decisions=run["history"][-8:],
                 experiments=run["experiments"], selected=run["best"], frozen=run["frozen"],
@@ -250,6 +267,48 @@ def call(root, run, backend, role, payload, timeout):
     require(digest(root / "guard.py") == run["guard_hash"], "guard library changed")
     require(isinstance(result, dict), "invalid agent response")
     return result
+
+
+def challenge(root, run, backend, review, timeout):
+    """Challenge an eligible adaptive trial without revealing the primary proposal."""
+    if (not run.get("challenger") or run["step"] != 12 or run["frozen"]
+            or review.get("decision") != "EXPERIMENT"):
+        return review
+    proposed = review["insight"]
+    idea_valid(proposed)
+    require(proposed and proposed["target_step"] == 10 and text(review["reason"]), "invalid experiment")
+    completed = len(run["experiments"]) + 1
+    if (completed >= run["max_experiments"] or
+            (run.get("plan") and completed - run["plan_start"] < len(SLOTS))):
+        return review
+
+    contract = read(root, "contract.json")
+    result = read(root, "validation.json")
+    ranking = evidence(root, run, result, contract["direction"])
+    if (not improves(run["best"], ranking, contract["direction"])
+            and run["stale"] + 1 >= run["patience"]):
+        return review
+    # No previous_decisions, due insights, reviewer text, or access to the study directory.
+    summary = dict(contract=contract, baselines=read(root, "baseline.json"),
+                   selection=run.get("selection", "validation"),
+                   trials=run["experiments"][run.get("plan_start", 0):],
+                   current=dict(score=result["score"], description=result["description"], **ranking))
+    alternative = call(root, run, backend, "challenger", summary, timeout)
+    idea_valid(alternative)
+    require(alternative["target_step"] == 10, "challenger must propose a training experiment")
+    if alternative == proposed:
+        event(run, "challenge", reason="Independent proposals agreed", adopted=False)
+        return review
+    options = [proposed, alternative]
+    if secrets.randbelow(2):
+        options.reverse()
+    decision = call(root, run, backend, "judge", dict(summary, options=options), timeout)
+    require(decision.get("winner") in ("A", "B") and text(decision.get("reason")), "invalid judgment")
+    chosen = options[0 if decision["winner"] == "A" else 1]
+    event(run, "challenge", proposed=proposed, alternative=alternative,
+          reason=decision["reason"], adopted=chosen == alternative)
+    record_idea(run, proposed if chosen == alternative else alternative, "deferred")
+    return dict(review, insight=chosen, reason=decision["reason"])
 
 
 def tick(root, run, backend, timeout):
@@ -297,6 +356,7 @@ def tick(root, run, backend, timeout):
             raise
         return rewind(run, step, f"Verifier rejected step {step}: {exc}")
     review = call(root, run, backend, "reviewer", dict(payload, work=work), timeout)
+    review = challenge(root, run, backend, review, timeout)
     require(checks.verify(root, run) == hashes, "evidence changed during review")
     if step == 14:
         run["receipt_hash"] = digest(root / RECEIPT)
@@ -332,9 +392,13 @@ def report(root, run):
             item = run["plan"][slot]
             lines.extend([f"### {slot.title()} · {item['family']}", item["action"], "",
                           item["hypothesis"], "", item["check"], ""])
-    lines += ["## Validation history", ""]
+    lines += ["## Validation history", "", f"Selection method · {run.get('selection', 'validation')}", ""]
     for trial in run["experiments"]:
-        lines.append(f"- Trial {trial['number']} · {trial['score']} · {trial['description']}")
+        lines.append(f"- Trial {trial['number']} · validation {trial['score']} · {trial['description']}")
+        if "fold_scores" in trial:
+            lines.append(f"  - Selection score {trial['selection_score']:.6g} · folds {trial['fold_scores']}"
+                         f" · standard error {trial['standard_error']:.6g}"
+                         f" · validation weight {trial['validation_weight']:.0%}")
     if run["best"]:
         lines.append(f"\nSelected trial {run['best']['number']} · {run['best']['path']}")
     if run["status"] == "complete":
@@ -343,6 +407,8 @@ def report(root, run):
     lines += ["", "## Decision history", ""]
     for e in run["history"]:
         detail = e.get("reason") or e.get("summary") or e.get("gate") or ""
+        if e["kind"] == "challenge":
+            detail = ("Challenger selected. " if e["adopted"] else "Original proposal kept. ") + detail
         lines.append(f"- Step {e['step']} · {e.get('decision', e['kind'])} · {detail}")
     (root / "REPORT.md").write_text("\n".join(lines) + "\n")
 
@@ -377,6 +443,10 @@ def main(argv=None):
     new.add_argument("--mode", choices=("autonomous", "supervised"), required=True)
     new.add_argument("--strategy", choices=("reflection", "planned"), default="reflection",
                      help="planned reserves the first three trials for distinct approaches")
+    new.add_argument("--selection", choices=("uncertainty", "validation"), default="validation",
+                     help="validation alone (default), or combine with three training folds")
+    new.add_argument("--challenger", action="store_true",
+                     help="invite a blind alternative before a requested adaptive experiment")
     new.add_argument("--max-calls", type=int, default=120)
     new.add_argument("--experiments", type=int, default=10)
     new.add_argument("--patience", type=int, default=3)
@@ -394,7 +464,8 @@ def main(argv=None):
         with (root.parent / ".ml-pipeline.lock").open("a") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             if args.action == "run":
-                run = start(root, args.objective, args.mode, args.max_calls, args.experiments, args.patience, args.strategy)
+                run = start(root, args.objective, args.mode, args.max_calls, args.experiments, args.patience,
+                            args.strategy, args.selection, args.challenger)
             else:
                 run = read(root, WORKFLOW)
                 resume(root, run, args.approve, args.feedback)

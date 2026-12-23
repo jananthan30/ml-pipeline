@@ -76,6 +76,10 @@ class Scripted:
                                     time_col=None, train_fingerprint="train", val_fingerprint="val",
                                     test_fingerprint="test", test_touches=0))
         if step == 8:
+            if context.get("selection") == "uncertainty":
+                write("selection.json", dict(scheme="group", train_order="ordered",
+                      train_fingerprint="train", val_fingerprint="val", shift={"x": .1},
+                      blocks=[i % 3 for i in range(20)]))
             log("Model rationale:\n- traits: small\n- baseline: dummy and simple\n- candidates: trees\n"
                 "- ruled out: large nets\n- metric: auc")
         if step == 9:
@@ -83,7 +87,10 @@ class Scripted:
         if step == 12:
             fig(12, "e")
             value = next(self.values)
-            write("validation.json", dict(split="validation", metric="auc", score=value, description="fixture"))
+            record = dict(split="validation", metric="auc", score=value, description="fixture")
+            if context.get("selection") == "uncertainty":
+                record.update(fold_scores=[value]*3, selection_hash=agent.digest(root/"selection.json"))
+            write("validation.json", record)
             (root / "candidate.bin").write_text(f"fixture {value}")
         if step == 13:
             fig(13, "f")
@@ -232,11 +239,14 @@ schema = json.loads(pathlib.Path(args[args.index('--output-schema')+1]).read_tex
 mode = args[args.index('--sandbox')+1]
 assert '--ephemeral' in args and 'Do not deploy' not in args
 assert 'test topic' in prompt
-assert ('decision' in schema['required'] or 'opening' in schema['required']) == (mode == 'read-only')
+assert ('status' in schema['required']) == (mode == 'workspace-write')
+if 'winner' in schema['required'] or 'target_step' in schema['required']:
+    assert pathlib.Path.cwd().resolve() != pathlib.Path(__file__).resolve().parent
 pathlib.Path(args[args.index('--output-last-message')+1]).write_text(json.dumps(dict(mode=mode)))
 """)
         command.chmod(0o755)
         with patch.dict(os.environ, PATH=str(self.root.parent) + os.pathsep + os.environ["PATH"]):
-            for role, mode in (("scientist", "workspace-write"), ("reviewer", "read-only"), ("planner", "read-only")):
+            for role, mode in (("scientist", "workspace-write"), ("reviewer", "read-only"), ("planner", "read-only"),
+                               ("challenger", "read-only"), ("judge", "read-only")):
                 result = codex.invoke(self.root.parent, role, {"objective": "test topic"}, 10)
                 self.assertEqual(result, dict(mode=mode))

@@ -18,6 +18,12 @@ to raw records or prove that an arbitrary callback loaded the selected model. Fo
 evaluation use a separately controlled holdout service. Never load serialized models from untrusted
 sources. A deployment requires a separate decision and is outside the managed workflow.
 
+With `--challenger`, independent proposal and judging calls use temporary working directories
+and the read-only sandbox. The controller withholds the reviewer's proposal from the challenger.
+It sends the task contract, baseline scores, trial summaries and current candidate description.
+Keep identifying or sensitive data out of these records. The temporary working directory keeps the contexts separate.
+The same access limits still apply. The judge receives both proposals in random order.
+
 ## Reporting a Vulnerability
 
 If you find a security issue (for example, a way this plugin's instructions could be abused

@@ -20,6 +20,8 @@ APPROACH = obj(family=STRING, action=STRING, hypothesis=STRING, check=STRING)
 PLAN = obj(opening=APPROACH, explore=APPROACH, alternative=APPROACH)
 INSIGHT = {"anyOf": [obj(hypothesis=STRING, evidence=STRING, check=STRING, target_step={"type": "integer"}),
                      {"type": "null"}]}
+CHALLENGE = obj(hypothesis=STRING, evidence=STRING, check=STRING, target_step={"type": "integer", "enum": [10]})
+JUDGMENT = obj(winner=choice("A", "B"), reason=STRING)
 WORK = obj(status=choice("DONE", "BLOCKED"), summary=STRING, evidence=STRING, insight=INSIGHT,
            resolutions={"type": "array", "items": obj(id={"type": "integer"},
                         outcome=choice("supported", "rejected", "inconclusive"), evidence=STRING)})
@@ -34,6 +36,15 @@ sensitive data out of summaries. Return the requested JSON only. Never invent re
 An insight is a testable hypothesis with the observed evidence, a falsifiable check and target_step
 (1..13). Look for insights at EVERY step. Use null when there is no useful new hypothesis.
 After the freeze, ideas are for a future study only. Do not tune on the final test.
+"""
+BLIND = """Use only the supplied development observations. No tools, files or external data.
+Independently propose one feasible experiment at training step 10. Challenge the incumbent's assumptions,
+account for variation across training folds, and state a falsifiable comparison. Preserve all gates.
+"""
+JUDGE = """Use only these development observations. No tools, files or external data.
+Compare the two proposals in options. A is first and B is second. Identify a weakness in each and
+choose the most informative, feasible next experiment for the contracted metric. Return the winner
+and a short evidence-based reason. Preserve the budget and all gates.
 """
 PLANNER = """Act as a read-only experimental planner. Inspect only development evidence and the contract.
 Use the data profile, approved features, baselines and insight memory. Plan three materially different,
@@ -66,6 +77,7 @@ Give a concise reason citing specific evidence, including why a proposed idea wa
 
 def invoke(project, role, context, timeout):
     instructions, response = {"planner": (PLANNER, PLAN), "scientist": (WRITER, WORK),
+                              "challenger": (BLIND, CHALLENGE), "judge": (JUDGE, JUDGMENT),
                               "reviewer": (CRITIC, REVIEW)}[role]
     prompt = RULES + instructions + "\n" + json.dumps(context, ensure_ascii=False)
     with tempfile.TemporaryDirectory(prefix="ml-review-") as tmp:
@@ -76,7 +88,8 @@ def invoke(project, role, context, timeout):
                    "--output-schema", str(schema), "--output-last-message", str(last), "-"]
         # No model-generated command strings and no shell interpolation.
         with (Path(tmp) / "stderr").open("w+") as errors:
-            result = subprocess.run(command, input=prompt, text=True, cwd=project, timeout=timeout,
+            cwd = tmp if role in ("challenger", "judge") else project
+            result = subprocess.run(command, input=prompt, text=True, cwd=cwd, timeout=timeout,
                                     stdout=subprocess.DEVNULL, stderr=errors)
             if result.returncode:
                 errors.seek(0)

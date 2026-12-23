@@ -105,3 +105,17 @@ class PlanningTests(unittest.TestCase):
         self.assertEqual(run["insights"][0]["resolution"]["outcome"], "rejected")
         agent.rewind(run, 6, "Change split")
         self.assertEqual(run["insights"][0]["status"], "pending")
+
+    def test_planned_uncertainty_challenges_only_adaptive_slot(self):
+        self.fake.reviews[12] = [review("EXPERIMENT", 10)]*3 + [review()]
+        def backend(project, role, payload, timeout):
+            if role == "challenger":
+                self.assertEqual(len(payload["trials"]), 2)
+                self.assertEqual(len(payload["current"]["fold_scores"]), 3)
+                return review("EXPERIMENT", 10)["insight"]
+            return self.backend(project, role, payload, timeout)
+        run = self.study(backend=backend, experiments=4, selection="uncertainty", challenger=True)
+        self.assertEqual(run["status"], "complete", run["reason"])
+        self.assertEqual(len(run["experiments"]), 4)
+        self.assertEqual(len([e for e in run["history"] if e["kind"] == "challenge"]), 1)
+        self.assertEqual(self.fake.test_calls, 1)

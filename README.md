@@ -2,7 +2,7 @@
 
 **Give a coding agent a prediction problem and a way to check its own work.** The scientist runs experiments, an independent reviewer can challenge the next decision, and Python checks the evidence before the workflow advances.
 
-[Five-dataset experiment](#does-planning-improve-reflection) · [Bike forecast](#does-reflection-help) · [Run a study](#start-an-autonomous-study) · [Install the skill](#install) · [Inspect the safeguards](#hook-and-runtime-checks)
+[New model selection results](#does-uncertainty-aware-selection-help) · [Planning study](#does-planning-improve-reflection) · [Bike forecast](#does-reflection-help) · [Run a study](#start-an-autonomous-study) · [Install the skill](#install) · [Inspect the safeguards](#hook-and-runtime-checks)
 
 ```mermaid
 flowchart LR
@@ -17,6 +17,52 @@ flowchart LR
 ```
 
 The full workflow has [16 steps](skills/ml-pipeline/references/autonomous.md). An idea can arise at any step. The agent records the evidence, proposes a check and schedules it for the right time. After the final freeze, new ideas belong to a future study.
+
+## Does uncertainty-aware selection help?
+
+**The new controller can check whether a candidate performs consistently across three training folds.** Enable it with `--selection uncertainty`. The separate `--challenger` flag invites an independent alternative when the reviewer requests an eligible follow-up experiment. Both options work with autonomous gates.
+
+[Explore all 12 paired runs](benchmarks/selection/explore.html) · [Study design and sources](benchmarks/selection/README.md) · [Download scores](benchmarks/selection/scores.csv)
+
+Download the explorer and open it in a browser. Choose a task and seed, then move the validation weight slider. Watch which model ranks first and compare the recorded decisions. The slider uses development scores only. No AI calls, training or new test evaluations are needed.
+
+**Validation alone remains the default.** In four fresh UCI studies the uncertainty rule increased mean error by **2.09%** with equal weight per task. It changed four of twelve model selections. All four changes increased error on unseen data.
+
+| Test MAE ↓ · average of three runs | Validation alone | Uncertainty | Uncertainty + challenger |
+| --- | ---: | ---: | ---: |
+| Car price · USD | **2,531.84** | 2,719.56 | 2,719.56 |
+| Concrete slump · cm | **6.495** | 6.556 | 6.556 |
+| Forest fire area · hectares | 11.284 | 11.284 | 11.284 |
+| Seoul bike rentals · per hour | **480.79** | **480.79** | 572.88 |
+
+<details>
+<summary><strong>What did the challenger change?</strong></summary>
+
+The challenger disagreed with eight of twelve proposals for the last trial. The judge accepted four alternatives. Only two changed the final model, both in Seoul. In the first run, switching from randomized trees to absolute-error boosting reduced validation error from 324.88 to 287.24 rentals per hour. On later dates, the miss grew from 422.78 to 572.88. The example shows why the final test stays sealed until selection is complete.
+
+</details>
+
+<details>
+<summary><strong>How does the ranking work?</strong></summary>
+
+The controller combines the ordinary validation metric with the mean of three training-only folds, adjusted by one quarter of their standard error. For error metrics, variability raises the ranking score. For metrics being maximized, variability lowers it. Validation gets 50% weight, rising to 75% when a specified numeric predictor's mean shifts by more than one training standard deviation. This is a ranking heuristic. The original metric remains the final evaluation measure.
+
+Each candidate uses the same frozen fold plan. Whole groups stay together, and temporal folds fit on earlier records. Each candidate needs three extra fits. The final artifact still comes from full training. See the [agent instructions](skills/ml-pipeline/references/autonomous.md#selection-protocol).
+
+</details>
+
+<details>
+<summary><strong>How can I verify the comparison?</strong></summary>
+
+Run this command from the repository root with Python and NumPy. It checks the 48 recorded selections and test scores and recomputes the paired intervals from saved error totals.
+
+```bash
+python3 benchmarks/selection/verify.py
+```
+
+[Open the evidence](benchmarks/selection/results.json) · [Inspect the ranking implementation](lib/mlpipeline_selection.py)
+
+</details>
 
 ## Does planning improve reflection?
 
@@ -133,6 +179,8 @@ python3 lib/mlpipeline_agent.py --project /path/to/study run \
   --objective "Use events.csv to predict next-week cancellations for unseen accounts. Use only signup-time features. Maximize average precision."
 ```
 
+Choose the model selection rule before starting. The example above uses the default `--selection validation`. Add `--selection uncertainty` to enable the three additional training folds per candidate. Add `--challenger` independently to request a blind alternative when the reviewer proposes an eligible adaptive trial. The challenger adds one call and a separate judge adds another when proposals differ. Neither can extend the experiment budget. Planned search requires at least four slots with the challenger enabled.
+
 The objective should name the data, outcome, population and prediction time. A new run uses an
 empty or absent `ml_pipeline/` in the project. Each step invokes a workspace-writing scientist and
 a fresh read-only reviewer. The default reflection strategy uses 32 calls on a clean single pass. Planned exploration needs at least three experiments and 45 calls for its three initial trials. The example allows a fourth reviewed trial if requested by the reviewer. Usage and charges follow
@@ -162,8 +210,8 @@ The scientist records whether the hypothesis was supported, rejected or inconclu
 checks that result. A finding from inspection can also be scheduled for a later step without a rewind.
 
 At step 12 the reviewer can request another experiment with a concrete hypothesis. The controller
-retains the best reviewed validation score for the current preparation, preferring the earlier
-candidate on ties. It compares only the contracted metric in the specified direction.
+retains the best candidate under the chosen selection rule, preferring the earlier candidate on ties.
+The original validation metric and the ranking score are both preserved.
 The scientist must account for uncertainty and compare with both baselines before proposing a winner.
 After validation error analysis, the controller freezes the retained artifact and holdout. Subsequent
 insights go to the next study. A completed score can be reviewed after interruption. An incomplete

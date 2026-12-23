@@ -623,3 +623,113 @@ def eda_figures(df: pd.DataFrame, *, target: str, time_col: str | None = None,
                          f"{tcol} spans {str(df[tcol].min())[:10]} to {str(df[tcol].max())[:10]} over {len(counts)} months; "
                          "a chronological split must hold out the latest period.", state_dir))
     return paths
+
+
+def _fold_blocks(train, state, seed, stratify):
+    """Return one block number per row. Time block zero is initial history."""
+    time_col, group = state["time_col"], state["group_col"]
+    n = len(train)
+    rng = np.random.default_rng(seed)
+    if time_col is not None:
+        times = train[time_col]
+        if not pd.api.types.is_numeric_dtype(times):
+            times = pd.to_datetime(times, utc=True, errors="raise")
+        order = np.argsort(times.to_numpy(), kind="stable")
+        ordered = times.iloc[order].reset_index(drop=True)
+        legal = ordered.ne(ordered.shift(-1)).to_numpy()
+        if group is not None:
+            ids = train[group].iloc[order].reset_index(drop=True)
+            last = pd.Series(np.arange(n)).groupby(ids, observed=True).transform("max")
+            legal &= last.cummax().to_numpy() == np.arange(n)
+        cuts = np.flatnonzero(legal[:-1]) + 1
+        if len(cuts) < 3:
+            raise LeakageError("three rolling folds require four independent time blocks")
+        blocks = np.empty(n, dtype=int)
+        boundaries = []
+        for i in range(1, 4):
+            choices = cuts[:len(cuts) - (3-i)]
+            cut = choices[np.argmin(abs(choices - n*i/4))]
+            boundaries.append(cut)
+            cuts = cuts[cuts > cut]
+        blocks[order] = np.searchsorted(boundaries, np.arange(n), side="right")
+        return "rolling", blocks
+    if group is not None:
+        counts = train[group].value_counts(sort=False)
+        weights = np.zeros(3, dtype=int)
+        mapping = {}
+        for key, count in counts.sort_values(ascending=False, kind="stable").items():
+            bucket = int(weights.argmin())
+            mapping[key] = bucket
+            weights[bucket] += count
+        return "group", train[group].map(mapping).to_numpy(dtype=int)
+    if stratify:
+        labels = train[state["target"]]
+        if labels.value_counts().min() < 3:
+            raise LeakageError("too few instances per class for three stratified folds")
+        blocks = np.empty(n, dtype=int)
+        for idx in labels.groupby(labels, observed=True).indices.values():
+            blocks[rng.permutation(idx)] = np.arange(len(idx)) % 3
+        return "stratified", blocks
+    return "random", rng.permutation(n) % 3
+
+
+def _ordered_hash(frame):
+    return hashlib.sha256(_row_hashes(frame).tobytes()).hexdigest()
+
+
+def selection_plan(train, val, *, numeric_features, stratify=False, seed=42, state_dir="ml_pipeline"):
+    """Freeze three training-only folds and pre-model input shift for uncertainty selection."""
+    root = Path(state_dir)
+    state = json.loads((root / STATE_FILE).read_text())
+    run = _workflow(root)
+    if state["test_touches"] or (run and run["step"] != 8):
+        raise LeakageError("create the selection plan during preprocessing, before fitting")
+    if any(_fingerprint(frame) != state[key + "_fingerprint"]
+           for key, frame in (("train", train), ("val", val))):
+        raise LeakageError("selection requires the frozen training and validation frames")
+    forbidden = {state["target"], state["group_col"], state["time_col"]}
+    shift = {}
+    for col in numeric_features:
+        if col in forbidden or col not in train or not pd.api.types.is_numeric_dtype(train[col]):
+            raise LeakageError("shift inputs must be eligible numeric predictors")
+        a, b = train[col].dropna(), val[col].dropna()
+        if len(a) and len(b) and a.std(ddof=0) > 0:
+            shift[col] = float(abs(a.mean() - b.mean()) / a.std(ddof=0))
+            if not math.isfinite(shift[col]):
+                raise LeakageError("non-finite feature shift")
+    scheme, blocks = _fold_blocks(train, state, seed, stratify)
+    if set(blocks) != set(range(4 if scheme == "rolling" else 3)):
+        raise LeakageError("insufficient independent units for three folds")
+    plan = dict(scheme=scheme, blocks=blocks.tolist(), train_order=_ordered_hash(train),
+                train_fingerprint=state["train_fingerprint"], val_fingerprint=state["val_fingerprint"],
+                shift=shift)
+    _save(root / "selection.json", plan)
+    return plan
+
+
+def selection_folds(train, *, state_dir="ml_pipeline"):
+    """Yield (fit, assessment) training subsets in the order expected by validation.json."""
+    root = Path(state_dir)
+    plan = json.loads((root / "selection.json").read_text())
+    state = json.loads((root / STATE_FILE).read_text())
+    if (_ordered_hash(train) != plan["train_order"] or
+            _fingerprint(train) != state["train_fingerprint"]):
+        raise LeakageError("use the original training frame in its original order")
+    blocks = np.asarray(plan["blocks"])
+    rolling = plan["scheme"] == "rolling"
+    for i in (range(1, 4) if rolling else range(3)):
+        fit = train.iloc[blocks < i if rolling else blocks != i]
+        check = train.iloc[blocks == i]
+        if fit.empty or check.empty:
+            raise LeakageError("empty selection fold")
+        key = state["group_col"]
+        if key is not None and set(fit[key]) & set(check[key]):
+            raise LeakageError("group overlap inside selection fold")
+        key = state["time_col"]
+        if key is not None:
+            times = train[key]
+            if not pd.api.types.is_numeric_dtype(times):
+                times = pd.to_datetime(times, utc=True, errors="raise")
+            if times.loc[fit.index].max() >= times.loc[check.index].min():
+                raise LeakageError("non-chronological selection fold")
+        yield fit.copy(), check.copy()

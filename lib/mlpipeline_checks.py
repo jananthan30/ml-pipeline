@@ -135,12 +135,18 @@ def verify(root, run):
         contract = verify_contract(root, profile)
     if step >= 6:
         verify_split(root, contract, tested=step >= 14)
+    if step == 8 and run.get("selection") == "uncertainty":
+        from mlpipeline_selection import verify_plan
+        verify_plan(root)
     if step >= 9:
         scores(root, "baseline.json", contract, ("dummy", "simple"))
     if step >= 12:
         result = scores(root, "validation.json", contract, ("score",))
         require(text(result["description"]), "describe the evaluated candidate")
         artifact(root, "candidate.bin")
+        if run.get("selection") == "uncertainty":
+            from mlpipeline_selection import evidence
+            evidence(root, run, result, contract["direction"])
     if step >= 14:
         verify_receipt(root, run)
     if step not in GATES:
@@ -165,6 +171,8 @@ def verify(root, run):
     names = {3: ["contract.json", "data_profile.json"], 8: [GUARD],
              12: ["baseline.json", "validation.json", "candidate.bin"],
              16: [RECEIPT, "monitoring.md"]}[step]
+    if step == 8 and run.get("selection") == "uncertainty":
+        names.append("selection.json")
     start = {3: 1, 8: 4, 12: 9, 16: 13}[step]
     for fig in (root / "figures").glob("*.png"):
         if fig.name[:2].isdigit() and start <= int(fig.name[:2]) <= step:

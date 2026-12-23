@@ -46,6 +46,52 @@ remaining reserved approach. An EXPERIMENT request outside the reserved plan is
 deferred while required slots remain. Once those are complete, request another
 trial only for a concrete improvement supported by the accumulated evidence.
 
+## Selection protocol
+
+Read the controller's selection field. For validation, use the original single validation metric.
+For uncertainty, follow this protocol for both search strategies. Never pick the policy from scores.
+
+At step 8, before any candidate is fitted, call the supplied guard once. Use the original split
+frames and list only eligible raw numeric predictors. Exclude labels, identifiers, split keys and
+unavailable inputs. List no columns if none qualify. Use stratify=True for ordinary classification.
+The guard prioritizes time and group constraints over stratification.
+
+```python
+guard.selection_plan(train, val, numeric_features=numeric_columns,
+                     stratify=is_classification, state_dir="ml_pipeline")
+```
+
+Review selection.json and its three training-only folds. Confirm that each fold supports the
+contracted metric. If not, report BLOCKED with the data constraint. Do not relax the split,
+invent scores or silently fall back to validation alone. Keep this plan unchanged after Gate B.
+
+At steps 10 through 12 compare each candidate using the contracted metric in its original units.
+Fit the full training pipeline and measure validation normally. For each pair yielded by
+guard.selection_folds(train, state_dir="ml_pipeline"), build a fresh pipeline including any
+learned feature engineering, preprocessing and calibration. Fit only on the first frame and
+score the second frame. Keep the full training artifact as candidate.bin. Never serialize a fold
+model as the candidate. Log all three measured scores in order. At step 12 add these fields
+to validation.json in addition to the raw validation score and other required fields.
+
+```python
+import hashlib
+from pathlib import Path
+result.update(fold_scores=fold_scores,
+              selection_hash=hashlib.sha256(Path("ml_pipeline/selection.json").read_bytes()).hexdigest())
+```
+
+The controller computes the selection score. Its validation weight is 0.5, increasing to 0.75
+when the largest standardized mean shift exceeds 1. The remaining weight goes to the three-fold
+mean adjusted conservatively by 0.25 times its standard error. The adjustment increases an
+error and decreases a metric being maximized. Verify each reported fold against the notebook
+and the plan. Report validation score, selection score and holdout metric separately. The
+selection score ranks candidates only. Preserve the original metric for the final test.
+
+When challenger is enabled, a reviewer request for another eligible adaptive experiment can
+trigger an independent proposal and adjudication. The controller supplies the chosen hypothesis
+on returning to step 10. Retain the existing budget and the planned search's reserved trials.
+Do not launch other agents from a worker.
+
 ## Steps and machine-readable outputs
 
 1. In 01_eda.py inspect the data and call guard.profile with the proposed target
