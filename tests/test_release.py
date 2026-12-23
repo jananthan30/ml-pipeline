@@ -86,7 +86,17 @@ class Release(unittest.TestCase):
     def test_serve_and_monitor_only_completed_untampered_studies(self):
         args = csv.parse(["run", str(self.path), "--target", "y", "--seconds", "0.001"])
 
-        def review(*args):
+        def review(payload, *_):
+            if payload["gate"] == "B":
+                data = payload["evidence"]
+                self.assertNotIn("shape", data)
+                self.assertEqual(data["source_rows"], len(self.frame))
+                parts = data["split"]
+                self.assertEqual(data["training_profile"]["shape"][0], parts["n_train"])
+                self.assertEqual(
+                    sum(parts[k] for k in ("n_train", "n_val", "n_test", "duplicates_dropped"))
+                    + data["unlabeled_rows_removed"], len(self.frame)
+                )
             return {"decision": "PASS", "reason": "Offline integration test"}
 
         status = csv.run_study(args, lambda a, r: csv.Study(a, r, review))

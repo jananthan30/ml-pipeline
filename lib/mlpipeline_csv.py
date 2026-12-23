@@ -228,6 +228,8 @@ class Study:
         )
         self.direction = "min" if self.reg else "max"
         self.summary.update(
+            source_rows=len(self.source),
+            profile_scope="training partition only",
             shape=list(self.raw.shape),
             target=self.y,
             task=p["traits"]["task"],
@@ -300,6 +302,7 @@ class Study:
             self.clean = self.source.dropna(subset=[self.y]).reset_index(drop=True)
             total = len(self.source)
             eligible = len(self.clean)
+            self.summary["unlabeled_rows_removed"] = total - eligible
             self.chart(
                 4,
                 "Cleaning",
@@ -322,7 +325,15 @@ class Study:
             require(hidden is None, "premature test exposure")
             del self.source, self.clean
             state = read(self.root, checks.GUARD)
-            self.summary["split"] = {k: state[k] for k in ("split", "n_train", "n_val", "n_test")}
+            assigned = sum(state[k] for k in ("n_train", "n_val", "n_test"))
+            require(
+                assigned + state["duplicates_dropped"] + self.summary["unlabeled_rows_removed"]
+                == self.summary["source_rows"],
+                "partition counts do not reconcile with the source",
+            )
+            self.summary["split"] = {
+                k: state[k] for k in ("split", "n_train", "n_val", "n_test", "duplicates_dropped")
+            }
             self.chart(
                 6,
                 "Partition sizes",
@@ -612,11 +623,16 @@ class Study:
 
     def ask(self, role, step, actions, timeout):
         require(len(self.calls) < self.args.max_calls, "AI call budget exhausted")
+        evidence = dict(self.summary)
+        # Keep the original study.json schema, but never present training shape as the full CSV.
+        evidence["training_profile"] = {
+            key: evidence.pop(key) for key in ("shape", "nulls", "duplicates", "kinds", "suspects")
+        }
         data = dict(
             role=role,
             step=step,
             gate=GATES.get(step),
-            evidence=self.summary,
+            evidence=evidence,
             recent=self.steps[-4:],
             options=list(actions),
         )
