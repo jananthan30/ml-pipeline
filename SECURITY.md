@@ -24,6 +24,23 @@ It sends the task contract, baseline scores, trial summaries and current candida
 Keep identifying or sensitive data out of these records. The temporary working directory keeps the contexts separate.
 The same access limits still apply. The judge receives both proposals in random order.
 
+## One-command CSV studies
+
+Running the CSV launcher explicitly delegates the four gate decisions to Codex.
+Use trusted, local inputs with a clear prediction boundary. The native worker runs
+fixed Python operations, including model fitting. It sends field names, the objective,
+diagnostics and summaries to Codex in a read-only temporary workspace. It does not
+include the CSV file in the prompt. A read-only sandbox and tool-event checks do
+not guarantee isolation from all host capabilities. Codex uses existing login
+credentials and ignores the user configuration for these compact reviews. Verify
+provider authorization first, particularly for organizations with custom routing.
+
+Keep the output directory private. It can contain class names, example categories,
+statistics, model artifacts and plots. The automatic feature screen cannot establish
+what was knowable at a past prediction time. Supply the correct time and group keys,
+remove post-outcome columns and inspect the final contract. A failed audit stops the
+run. Preserve the audit trail and choose a fresh test cohort if a test was consumed.
+
 ## Reporting a Vulnerability
 
 If you find a security issue (for example, a way this plugin's instructions could be abused

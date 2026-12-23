@@ -1,0 +1,2951 @@
+{
+  "wine": {
+    "v10": {
+      "status": "complete",
+      "reason": "Final audit complete. No deployment performed.",
+      "ai_calls": 45,
+      "seconds": 311.102,
+      "controller_dispatches": 45,
+      "gates": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "input_sha256": "cd80158fad3d1e203d61dae42242620b02dd5f918e637b5f08381e39e7cf5204",
+      "shape": [
+        178,
+        14
+      ],
+      "target": "target",
+      "task": "multiclass",
+      "nulls": 0,
+      "duplicates": 0,
+      "suspects": [],
+      "time": null,
+      "group": null,
+      "kinds": {
+        "alcohol": "numeric",
+        "malic_acid": "numeric",
+        "ash": "numeric",
+        "alcalinity_of_ash": "numeric",
+        "magnesium": "numeric",
+        "total_phenols": "numeric",
+        "flavanoids": "numeric",
+        "nonflavanoid_phenols": "numeric",
+        "proanthocyanins": "numeric",
+        "color_intensity": "numeric",
+        "hue": "numeric",
+        "od280/od315_of_diluted_wines": "numeric",
+        "proline": "numeric",
+        "target": "numeric"
+      },
+      "contract": {
+        "target": "target",
+        "unit": "Classify the cultivar of one Italian wine from measured chemical properties.",
+        "horizon": "same row at observation time",
+        "available_information": "alcohol, malic_acid, ash, alcalinity_of_ash, magnesium, total_phenols, flavanoids, nonflavanoid_phenols, proanthocyanins, color_intensity, hue, od280/od315_of_diluted_wines, proline",
+        "metric": "macro_f1",
+        "direction": "max",
+        "time_col": null,
+        "group_col": null,
+        "leakage_resolutions": {}
+      },
+      "features": [
+        "alcohol",
+        "malic_acid",
+        "ash",
+        "alcalinity_of_ash",
+        "magnesium",
+        "total_phenols",
+        "flavanoids",
+        "nonflavanoid_phenols",
+        "proanthocyanins",
+        "color_intensity",
+        "hue",
+        "od280/od315_of_diluted_wines",
+        "proline"
+      ],
+      "split": {
+        "split": "stratified",
+        "n_train": 106,
+        "n_val": 36,
+        "n_test": 36
+      },
+      "preprocessing": "Median and scaling, modal and one-hot categories. Fit inside each training pipeline.",
+      "baseline": {
+        "metric": "macro_f1",
+        "split": "validation",
+        "dummy": 0.18666666666666668,
+        "simple": 0.9440559440559441
+      },
+      "fixed_plan": {
+        "opening": {
+          "family": "linear",
+          "action": "linear",
+          "hypothesis": "A regularized additive fit may generalize best.",
+          "check": "Compare the contracted validation metric. Plan review \u2014 The fixed plan compares three distinct model families using validation macro-F1 with training-only preprocessing and an untouched holdout."
+        },
+        "explore": {
+          "family": "boosting",
+          "action": "boosting",
+          "hypothesis": "Shallow trees can capture feature interactions.",
+          "check": "Compare the contracted validation metric. Plan review \u2014 The fixed plan compares three distinct model families using validation macro-F1 with training-only preprocessing and an untouched holdout."
+        },
+        "alternative": {
+          "family": "extra trees",
+          "action": "extra trees",
+          "hypothesis": "Averaging randomized trees may lower variance.",
+          "check": "Compare the contracted validation metric. Plan review \u2014 The fixed plan compares three distinct model families using validation macro-F1 with training-only preprocessing and an untouched holdout."
+        }
+      },
+      "validation": [
+        {
+          "metric": "macro_f1",
+          "split": "validation",
+          "family": "linear",
+          "score": 0.9440559440559441,
+          "description": "LogisticRegression(max_iter=1000)"
+        },
+        {
+          "metric": "macro_f1",
+          "split": "validation",
+          "family": "boosting",
+          "score": 0.9440559440559441,
+          "description": "GradientBoostingClassifier(max_depth=2, n_estimators=40, random_state=17)"
+        },
+        {
+          "metric": "macro_f1",
+          "split": "validation",
+          "family": "extra trees",
+          "score": 0.9717813051146384,
+          "description": "ExtraTreesClassifier(min_samples_leaf=2, n_estimators=48, n_jobs=1,\n                     random_state=17)"
+        }
+      ],
+      "selected": "extra trees",
+      "errors": "Misclassified 1 of 36 validation examples. Confidence minus accuracy -0.1455. Check minority-class overlap on new examples.",
+      "slices": {
+        "class 1": 0.0,
+        "class 2": 0.07142857142857142,
+        "class 3": 0.0
+      },
+      "holdout": 1.0,
+      "monitoring": "Monitor null rates, input ranges and prediction drift. Check macro_f1 as labels arrive. If the metric worsens by 10% relative to validation on two consecutive batches, restart at step 1 with a new future holdout.",
+      "scientist": "The single locked test achieved macro-F1 of 1.0 on 36 examples, and monitoring triggers retraining with a fresh holdout after two consecutive batches decline 10% relative to validation.",
+      "calls": [
+        {
+          "role": "scientist",
+          "step": 1,
+          "decision": "PASS",
+          "reason": "All 178 rows have 13 numeric predictors and an encoded target, with no missing values or duplicates. Check target class counts for imbalance.",
+          "seconds": 6.15,
+          "usage": {
+            "input_tokens": 17740,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 46,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 1,
+          "decision": "PASS",
+          "reason": "The profile confirms 178 rows, 13 numeric predictors, an encoded target, and no missing values, duplicates, or flagged predictors.",
+          "seconds": 5.233,
+          "usage": {
+            "input_tokens": 17777,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 45,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "scientist",
+          "step": 2,
+          "decision": "PASS",
+          "reason": "All 178 rows are complete and unique. Check per-class counts for imbalance before comparing linear and tree models.",
+          "seconds": 6.25,
+          "usage": {
+            "input_tokens": 17771,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 40,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 2,
+          "decision": "PASS",
+          "reason": "All 178 rows are complete and unique, with no flagged leakage suspects. Checking class counts for imbalance is appropriate.",
+          "seconds": 6.288,
+          "usage": {
+            "input_tokens": 17798,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 41,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "scientist",
+          "step": 3,
+          "decision": "PASS",
+          "reason": "The contract specifies multiclass cultivar prediction using 13 observation-time chemical measurements, excludes the target from features, and appropriately maximizes macro-F1.",
+          "seconds": 5.653,
+          "usage": {
+            "input_tokens": 18102,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 47,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 3,
+          "decision": "PASS",
+          "reason": "The multiclass prediction contract uses 13 observation-time chemical measurements, excludes the target, and specifies macro-F1 as an appropriate metric.",
+          "seconds": 5.867,
+          "usage": {
+            "input_tokens": 18132,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 45,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "scientist",
+          "step": 4,
+          "decision": "PASS",
+          "reason": "All 178 rows are labeled and unique, with zero missing values. Verify that cleaning preserves all 178 rows and their original class counts.",
+          "seconds": 6.281,
+          "usage": {
+            "input_tokens": 18169,
+            "cached_input_tokens": 14976,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 46,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 4,
+          "decision": "PASS",
+          "reason": "Cleaning retained all 178 labeled, unique rows, with zero missing values or duplicates.",
+          "seconds": 4.71,
+          "usage": {
+            "input_tokens": 18170,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 35,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "scientist",
+          "step": 5,
+          "decision": "PASS",
+          "reason": "All 178 unique observations were retained without joins, and the 13 numeric predictors exclude the target.",
+          "seconds": 5.848,
+          "usage": {
+            "input_tokens": 17956,
+            "cached_input_tokens": 14976,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 38,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 5,
+          "decision": "PASS",
+          "reason": "All 178 unique observations were retained without joins, and the 13 numeric predictors match the prediction contract and exclude the target.",
+          "seconds": 6.93,
+          "usage": {
+            "input_tokens": 17983,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 43,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "scientist",
+          "step": 6,
+          "decision": "PASS",
+          "reason": "The stratified split accounts for all 178 unique observations (106/36/36). Check that every cultivar is represented in each partition.",
+          "seconds": 15.58,
+          "usage": {
+            "input_tokens": 18001,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 46,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 6,
+          "decision": "PASS",
+          "reason": "The stratified split accounts for all 178 observations (106 train, 36 validation, 36 test), with no identified temporal or grouping constraints.",
+          "seconds": 6.296,
+          "usage": {
+            "input_tokens": 18031,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 48,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "scientist",
+          "step": 7,
+          "decision": "PASS",
+          "reason": "The training-only feature screen retained all 13 permitted chemical measurements and excluded the target. Verify the retained feature list exactly matches the prediction contract.",
+          "seconds": 5.131,
+          "usage": {
+            "input_tokens": 17983,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 46,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 7,
+          "decision": "PASS",
+          "reason": "The training-only feature screen retained exactly the 13 measurements permitted by the prediction contract and excluded the target.",
+          "seconds": 5.462,
+          "usage": {
+            "input_tokens": 18017,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 39,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "scientist",
+          "step": 8,
+          "decision": "PASS",
+          "reason": "The stratified split accounts for all 178 observations, and feature screening and preprocessing are training-only. Verify that validation and test rows use the fitted training transforms unchanged.",
+          "seconds": 5.328,
+          "usage": {
+            "input_tokens": 17994,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 51,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 8,
+          "decision": "PASS",
+          "reason": "The stratified split accounts for all 178 observations, and feature screening and preprocessing are confined to training data.",
+          "seconds": 5.373,
+          "usage": {
+            "input_tokens": 18034,
+            "cached_input_tokens": 14976,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 40,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "scientist",
+          "step": 9,
+          "decision": "PASS",
+          "reason": "The simple baseline achieved validation macro-F1 of 0.944 versus 0.187 for the dummy. Verify both used the same 36 validation rows.",
+          "seconds": 5.064,
+          "usage": {
+            "input_tokens": 18106,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 50,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 9,
+          "decision": "PASS",
+          "reason": "Validation macro-F1 was 0.944 for the simple baseline versus 0.187 for the dummy, using the specified metric and validation split.",
+          "seconds": 5.154,
+          "usage": {
+            "input_tokens": 18105,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 48,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "planner",
+          "step": 10,
+          "decision": "PASS",
+          "reason": "The fixed plan compares three distinct model families using validation macro-F1 with training-only preprocessing and an untouched holdout.",
+          "seconds": 5.132,
+          "usage": {
+            "input_tokens": 18197,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 41,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "scientist",
+          "step": 10,
+          "decision": "PASS",
+          "reason": "Logistic regression matched the simple baseline at 0.944056 validation macro-F1. Check whether either planned tree model improves on that score.",
+          "seconds": 17.507,
+          "usage": {
+            "input_tokens": 18271,
+            "cached_input_tokens": 14976,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 47,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 10,
+          "decision": "PASS",
+          "reason": "Logistic regression matched the simple baseline at 0.944056 validation macro-F1 using training-only preprocessing.",
+          "seconds": 5.839,
+          "usage": {
+            "input_tokens": 18311,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 40,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "scientist",
+          "step": 11,
+          "decision": "PASS",
+          "reason": "Hyperparameters remained fixed with no holdout tuning. Check whether the remaining candidates exceed the linear validation macro-F1 of 0.944056.",
+          "seconds": 8.055,
+          "usage": {
+            "input_tokens": 18198,
+            "cached_input_tokens": 14976,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 47,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 11,
+          "decision": "PASS",
+          "reason": "Hyperparameters remained fixed, and no holdout results were used for tuning.",
+          "seconds": 6.083,
+          "usage": {
+            "input_tokens": 15799,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 33,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "scientist",
+          "step": 12,
+          "decision": "PASS",
+          "reason": "Linear validation macro-F1 of 0.9441 matches the simple baseline and exceeds the dummy baseline of 0.1867. Check the remaining planned candidates on the same validation metric before selection.",
+          "seconds": 5.905,
+          "usage": {
+            "input_tokens": 18285,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 58,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 12,
+          "decision": "PASS",
+          "reason": "Linear validation macro-F1 of 0.9441 matches the simple baseline, with no holdout use or premature selection claim.",
+          "seconds": 6.3,
+          "usage": {
+            "input_tokens": 18327,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 56,
+            "reasoning_output_tokens": 10
+          }
+        },
+        {
+          "role": "scientist",
+          "step": 10,
+          "decision": "PASS",
+          "reason": "Shallow boosting matched logistic regression at 0.944056 validation macro-F1. Check whether their errors occur on the same validation examples.",
+          "seconds": 5.426,
+          "usage": {
+            "input_tokens": 18272,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 46,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 10,
+          "decision": "PASS",
+          "reason": "Shallow boosting matched logistic regression at 0.944056 validation macro-F1 using fixed hyperparameters and no holdout tuning.",
+          "seconds": 4.484,
+          "usage": {
+            "input_tokens": 18310,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 44,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "scientist",
+          "step": 11,
+          "decision": "PASS",
+          "reason": "Boosting used fixed hyperparameters without holdout tuning. Its validation macro-F1 matches the linear model at 0.944056 to six decimals. Check full-precision scores before declaring a tie.",
+          "seconds": 18.982,
+          "usage": {
+            "input_tokens": 18262,
+            "cached_input_tokens": 14976,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 58,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 11,
+          "decision": "PASS",
+          "reason": "Boosting used fixed hyperparameters with no holdout tuning, and its validation macro-F1 matches the linear model to six decimal places.",
+          "seconds": 8.263,
+          "usage": {
+            "input_tokens": 18310,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 45,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "scientist",
+          "step": 12,
+          "decision": "PASS",
+          "reason": "Linear and boosting tied at 0.944056 validation macro-F1. Check whether they misclassify the same validation examples.",
+          "seconds": 5.618,
+          "usage": {
+            "input_tokens": 18375,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 44,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 12,
+          "decision": "PASS",
+          "reason": "Linear and boosting tied at 0.944056 validation macro-F1, with no holdout results used in comparison.",
+          "seconds": 5.418,
+          "usage": {
+            "input_tokens": 18407,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 42,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "scientist",
+          "step": 10,
+          "decision": "PASS",
+          "reason": "Extra Trees achieved 0.971781 validation macro-F1 versus 0.944056 for both prior models. Check that all three used the same 36 validation rows.",
+          "seconds": 5.911,
+          "usage": {
+            "input_tokens": 18367,
+            "cached_input_tokens": 14976,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 53,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 10,
+          "decision": "PASS",
+          "reason": "Extra Trees recorded validation macro-F1 of 0.971781, exceeding both prior models at 0.944056, with no reported holdout use.",
+          "seconds": 6.713,
+          "usage": {
+            "input_tokens": 18406,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 50,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "scientist",
+          "step": 11,
+          "decision": "PASS",
+          "reason": "Extra Trees used fixed hyperparameters without holdout tuning. Check its validation macro-F1 against the linear and boosting scores of 0.9441.",
+          "seconds": 6.104,
+          "usage": {
+            "input_tokens": 18342,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 48,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 11,
+          "decision": "PASS",
+          "reason": "Extra Trees used fixed hyperparameters with no holdout tuning.",
+          "seconds": 6.624,
+          "usage": {
+            "input_tokens": 18378,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 30,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "scientist",
+          "step": 12,
+          "decision": "PASS",
+          "reason": "Extra Trees achieved the highest validation macro-F1 (0.9718 versus 0.9441 for both alternatives), supporting selection without holdout use.",
+          "seconds": 13.488,
+          "usage": {
+            "input_tokens": 18470,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 49,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 12,
+          "decision": "PASS",
+          "reason": "Extra Trees led on validation macro-F1 (0.9718 versus 0.9441 for both alternatives), with no holdout use in selection.",
+          "seconds": 5.339,
+          "usage": {
+            "input_tokens": 18501,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 49,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "scientist",
+          "step": 13,
+          "decision": "PASS",
+          "reason": "The sole validation error occurred in class 2 (7.14% error rate). Check its predicted class and confidence for evidence of class overlap.",
+          "seconds": 5.526,
+          "usage": {
+            "input_tokens": 18547,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 47,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 13,
+          "decision": "PASS",
+          "reason": "The single validation error is consistent with the reported 7.14% class 2 error rate and zero errors in the other classes.",
+          "seconds": 5.766,
+          "usage": {
+            "input_tokens": 18543,
+            "cached_input_tokens": 14976,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 45,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "scientist",
+          "step": 14,
+          "decision": "PASS",
+          "reason": "Validation-selected Extra Trees achieved macro-F1 of 1.0 in one locked evaluation on 36 holdout examples. Check that all three classes are represented in the holdout.",
+          "seconds": 5.654,
+          "usage": {
+            "input_tokens": 18491,
+            "cached_input_tokens": 14976,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 54,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 14,
+          "decision": "PASS",
+          "reason": "Validation-selected Extra Trees achieved macro-F1 of 1.0 in a single locked evaluation on 36 holdout examples.",
+          "seconds": 6.502,
+          "usage": {
+            "input_tokens": 18537,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 43,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "scientist",
+          "step": 15,
+          "decision": "PASS",
+          "reason": "The reloaded pipeline reproduced validation predictions, confirming prediction consistency. Check that all 13 input features retain their expected names and types.",
+          "seconds": 5.426,
+          "usage": {
+            "input_tokens": 18502,
+            "cached_input_tokens": 14976,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 44,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 15,
+          "decision": "PASS",
+          "reason": "The reloaded preprocessing and model pipeline reproduced validation predictions, confirming serialization consistency without deployment.",
+          "seconds": 5.324,
+          "usage": {
+            "input_tokens": 18532,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 35,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "scientist",
+          "step": 16,
+          "decision": "PASS",
+          "reason": "The single locked test achieved macro-F1 of 1.0 on 36 examples, and monitoring triggers retraining with a fresh holdout after two consecutive batches decline 10% relative to validation.",
+          "seconds": 6.144,
+          "usage": {
+            "input_tokens": 18532,
+            "cached_input_tokens": 14976,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 58,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 16,
+          "decision": "PASS",
+          "reason": "One locked holdout evaluation achieved macro-F1 of 1.0 on 36 examples, and monitoring defines a two-batch degradation trigger with a fresh future holdout.",
+          "seconds": 5.831,
+          "usage": {
+            "input_tokens": 18579,
+            "cached_input_tokens": 14976,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 53,
+            "reasoning_output_tokens": 0
+          }
+        }
+      ],
+      "partition": {
+        "test_fingerprint": "086928e38dd3cc9b97f2e8a6d2dfa0c4927ef2e9f91646ba6a1d2b5f5c3bfe98",
+        "train_fingerprint": "4ee470f38ddd02b91df5122e8a8ab5e915b3a72784419415994a9e230d105487",
+        "val_fingerprint": "651abd1063dce19829433bdd9eed7f39965d21494731f06b46a74608c607ccc9",
+        "target": "target",
+        "time_col": null,
+        "group_col": null,
+        "n_train": 106,
+        "n_val": 36,
+        "n_test": 36,
+        "test_touches": 1,
+        "duplicates_dropped": 0,
+        "split": "stratified",
+        "created": "2026-12-23"
+      },
+      "receipt": {
+        "test_fingerprint": "086928e38dd3cc9b97f2e8a6d2dfa0c4927ef2e9f91646ba6a1d2b5f5c3bfe98",
+        "metric": "macro_f1",
+        "score": 1.0
+      },
+      "model_sha256": "6c1e33dd8b9d4fe0d3995dbcc5b426dfc86ca1320bcb4678d3165ddd4d87fb31"
+    },
+    "v11": {
+      "status": "complete",
+      "reason": "Final audit complete. No deployment performed.",
+      "ai_calls": 4,
+      "seconds": 26.125,
+      "controller_dispatches": 45,
+      "gates": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "input_sha256": "cd80158fad3d1e203d61dae42242620b02dd5f918e637b5f08381e39e7cf5204",
+      "shape": [
+        178,
+        14
+      ],
+      "target": "target",
+      "task": "multiclass",
+      "nulls": 0,
+      "duplicates": 0,
+      "suspects": [],
+      "time": null,
+      "group": null,
+      "kinds": {
+        "alcohol": "numeric",
+        "malic_acid": "numeric",
+        "ash": "numeric",
+        "alcalinity_of_ash": "numeric",
+        "magnesium": "numeric",
+        "total_phenols": "numeric",
+        "flavanoids": "numeric",
+        "nonflavanoid_phenols": "numeric",
+        "proanthocyanins": "numeric",
+        "color_intensity": "numeric",
+        "hue": "numeric",
+        "od280/od315_of_diluted_wines": "numeric",
+        "proline": "numeric",
+        "target": "numeric"
+      },
+      "contract": {
+        "target": "target",
+        "unit": "Classify the cultivar of one Italian wine from measured chemical properties.",
+        "horizon": "same row at observation time",
+        "available_information": "alcohol, malic_acid, ash, alcalinity_of_ash, magnesium, total_phenols, flavanoids, nonflavanoid_phenols, proanthocyanins, color_intensity, hue, od280/od315_of_diluted_wines, proline",
+        "metric": "macro_f1",
+        "direction": "max",
+        "time_col": null,
+        "group_col": null,
+        "leakage_resolutions": {}
+      },
+      "features": [
+        "alcohol",
+        "malic_acid",
+        "ash",
+        "alcalinity_of_ash",
+        "magnesium",
+        "total_phenols",
+        "flavanoids",
+        "nonflavanoid_phenols",
+        "proanthocyanins",
+        "color_intensity",
+        "hue",
+        "od280/od315_of_diluted_wines",
+        "proline"
+      ],
+      "split": {
+        "split": "stratified",
+        "n_train": 106,
+        "n_val": 36,
+        "n_test": 36
+      },
+      "preprocessing": "Median and scaling, modal and one-hot categories. Fit inside each training pipeline.",
+      "baseline": {
+        "metric": "macro_f1",
+        "split": "validation",
+        "dummy": 0.18666666666666668,
+        "simple": 0.9440559440559441
+      },
+      "validation": [
+        {
+          "metric": "macro_f1",
+          "split": "validation",
+          "family": "linear",
+          "score": 0.9440559440559441,
+          "description": "LogisticRegression(max_iter=1000)"
+        },
+        {
+          "metric": "macro_f1",
+          "split": "validation",
+          "family": "boosting",
+          "score": 0.9440559440559441,
+          "description": "GradientBoostingClassifier(max_depth=2, n_estimators=40, random_state=17)"
+        },
+        {
+          "metric": "macro_f1",
+          "split": "validation",
+          "family": "extra trees",
+          "score": 0.9717813051146384,
+          "description": "ExtraTreesClassifier(min_samples_leaf=2, n_estimators=48, n_jobs=1,\n                     random_state=17)"
+        }
+      ],
+      "selected": "extra trees",
+      "errors": "Misclassified 1 of 36 validation examples. Confidence minus accuracy -0.1455. Check minority-class overlap on new examples.",
+      "slices": {
+        "class 1": 0.0,
+        "class 2": 0.07142857142857142,
+        "class 3": 0.0
+      },
+      "holdout": 1.0,
+      "monitoring": "Monitor null rates, input ranges and prediction drift. Check macro_f1 as labels arrive. If the metric worsens by 10% relative to validation on two consecutive batches, restart at step 1 with a new future holdout.",
+      "calls": [
+        {
+          "role": "reviewer",
+          "step": 3,
+          "decision": "PASS",
+          "reason": "The contract defines a valid multiclass cultivar prediction task using 13 observation-time chemical measurements, excludes the target from features, and specifies macro-F1 with no identified leakage concerns.",
+          "seconds": 6.054,
+          "usage": {
+            "input_tokens": 18106,
+            "cached_input_tokens": 14976,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 53,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 8,
+          "decision": "PASS",
+          "reason": "The stratified 106/36/36 split accounts for all 178 observations, excludes the target from features, and confines feature screening and preprocessing fits to training data.",
+          "seconds": 5.891,
+          "usage": {
+            "input_tokens": 17996,
+            "cached_input_tokens": 14976,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 52,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 12,
+          "decision": "PASS",
+          "reason": "Extra Trees achieved the highest validation macro-F1 (0.9718), with no holdout involvement in selection.",
+          "seconds": 5.08,
+          "usage": {
+            "input_tokens": 18252,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 41,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 16,
+          "decision": "PASS",
+          "reason": "One locked evaluation yielded macro-F1 of 1.0 on 36 holdout samples, and monitoring defines a two-batch degradation trigger with a fresh future holdout.",
+          "seconds": 4.74,
+          "usage": {
+            "input_tokens": 18318,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 53,
+            "reasoning_output_tokens": 0
+          }
+        }
+      ],
+      "partition": {
+        "test_fingerprint": "086928e38dd3cc9b97f2e8a6d2dfa0c4927ef2e9f91646ba6a1d2b5f5c3bfe98",
+        "train_fingerprint": "4ee470f38ddd02b91df5122e8a8ab5e915b3a72784419415994a9e230d105487",
+        "val_fingerprint": "651abd1063dce19829433bdd9eed7f39965d21494731f06b46a74608c607ccc9",
+        "target": "target",
+        "time_col": null,
+        "group_col": null,
+        "n_train": 106,
+        "n_val": 36,
+        "n_test": 36,
+        "test_touches": 1,
+        "duplicates_dropped": 0,
+        "split": "stratified",
+        "created": "2026-12-23"
+      },
+      "receipt": {
+        "test_fingerprint": "086928e38dd3cc9b97f2e8a6d2dfa0c4927ef2e9f91646ba6a1d2b5f5c3bfe98",
+        "metric": "macro_f1",
+        "score": 1.0
+      },
+      "model_sha256": "6c1e33dd8b9d4fe0d3995dbcc5b426dfc86ca1320bcb4678d3165ddd4d87fb31"
+    }
+  },
+  "iris": {
+    "v10": {
+      "status": "complete",
+      "reason": "Final audit complete. No deployment performed.",
+      "ai_calls": 45,
+      "seconds": 311.73,
+      "controller_dispatches": 45,
+      "gates": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "input_sha256": "0ba79ae755c686ee02dfe1d2943772a46ded2433c4fde6dd7ad3b01c41ff5d3d",
+      "shape": [
+        150,
+        5
+      ],
+      "target": "target",
+      "task": "multiclass",
+      "nulls": 0,
+      "duplicates": 1,
+      "suspects": [
+        {
+          "column": "petal width (cm)",
+          "reason": "|corr| with target = 0.96"
+        }
+      ],
+      "time": null,
+      "group": null,
+      "kinds": {
+        "sepal length (cm)": "numeric",
+        "sepal width (cm)": "numeric",
+        "petal length (cm)": "numeric",
+        "petal width (cm)": "numeric",
+        "target": "numeric"
+      },
+      "contract": {
+        "target": "target",
+        "unit": "Classify a flower species from measured sepal and petal dimensions.",
+        "horizon": "same row at observation time",
+        "available_information": "sepal length (cm), sepal width (cm), petal length (cm)",
+        "metric": "macro_f1",
+        "direction": "max",
+        "time_col": null,
+        "group_col": null,
+        "leakage_resolutions": {
+          "petal width (cm)": "Excluded from predictors"
+        }
+      },
+      "features": [
+        "sepal length (cm)",
+        "sepal width (cm)",
+        "petal length (cm)"
+      ],
+      "split": {
+        "split": "stratified",
+        "n_train": 89,
+        "n_val": 30,
+        "n_test": 30
+      },
+      "preprocessing": "Median and scaling, modal and one-hot categories. Fit inside each training pipeline.",
+      "baseline": {
+        "metric": "macro_f1",
+        "split": "validation",
+        "dummy": 0.16666666666666666,
+        "simple": 0.9665831244778612
+      },
+      "fixed_plan": {
+        "opening": {
+          "family": "linear",
+          "action": "linear",
+          "hypothesis": "A regularized additive fit may generalize best.",
+          "check": "Compare the contracted validation metric. Plan review \u2014 The fixed plan compares three complementary model families using validation macro-F1 with training-only preprocessing and no holdout involvement."
+        },
+        "explore": {
+          "family": "boosting",
+          "action": "boosting",
+          "hypothesis": "Shallow trees can capture feature interactions.",
+          "check": "Compare the contracted validation metric. Plan review \u2014 The fixed plan compares three complementary model families using validation macro-F1 with training-only preprocessing and no holdout involvement."
+        },
+        "alternative": {
+          "family": "extra trees",
+          "action": "extra trees",
+          "hypothesis": "Averaging randomized trees may lower variance.",
+          "check": "Compare the contracted validation metric. Plan review \u2014 The fixed plan compares three complementary model families using validation macro-F1 with training-only preprocessing and no holdout involvement."
+        }
+      },
+      "validation": [
+        {
+          "metric": "macro_f1",
+          "split": "validation",
+          "family": "linear",
+          "score": 0.9665831244778612,
+          "description": "LogisticRegression(max_iter=1000)"
+        },
+        {
+          "metric": "macro_f1",
+          "split": "validation",
+          "family": "boosting",
+          "score": 0.9665831244778612,
+          "description": "GradientBoostingClassifier(max_depth=2, n_estimators=40, random_state=17)"
+        },
+        {
+          "metric": "macro_f1",
+          "split": "validation",
+          "family": "extra trees",
+          "score": 0.9333333333333332,
+          "description": "ExtraTreesClassifier(min_samples_leaf=2, n_estimators=48, n_jobs=1,\n                     random_state=17)"
+        }
+      ],
+      "selected": "linear",
+      "errors": "Misclassified 1 of 30 validation examples. Confidence minus accuracy -0.1234. Check minority-class overlap on new examples.",
+      "slices": {
+        "class 1": 0.0,
+        "class 2": 0.1,
+        "class 3": 0.0
+      },
+      "holdout": 0.9665831244778613,
+      "monitoring": "Monitor null rates, input ranges and prediction drift. Check macro_f1 as labels arrive. If the metric worsens by 10% relative to validation on two consecutive batches, restart at step 1 with a new future holdout.",
+      "scientist": "One locked holdout evaluation achieved macro-F1 of 0.9666, and monitoring specifies a restart with a fresh holdout after two consecutive batches show a 10% relative decline from validation.",
+      "calls": [
+        {
+          "role": "scientist",
+          "step": 1,
+          "decision": "PASS",
+          "reason": "The 150-row dataset has no missing values and one duplicate. Check whether petal width is independently measured, since its 0.96 correlation with encoded class labels alone does not establish leakage.",
+          "seconds": 6.627,
+          "usage": {
+            "input_tokens": 17639,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 57,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 1,
+          "decision": "PASS",
+          "reason": "The profile identifies one duplicate and no missing values. High correlation with encoded multiclass labels alone does not establish leakage.",
+          "seconds": 6.05,
+          "usage": {
+            "input_tokens": 17683,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 41,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "scientist",
+          "step": 2,
+          "decision": "PASS",
+          "reason": "Petal width\u2019s 0.96 correlation with encoded class labels does not establish leakage. Check whether it is measured independently of the target.",
+          "seconds": 5.627,
+          "usage": {
+            "input_tokens": 17668,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 46,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 2,
+          "decision": "PASS",
+          "reason": "The 0.96 correlation with encoded multiclass labels alone does not establish target leakage.",
+          "seconds": 5.603,
+          "usage": {
+            "input_tokens": 17708,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 36,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "scientist",
+          "step": 3,
+          "decision": "PASS",
+          "reason": "The multiclass contract specifies observation-time predictors and macro-F1, and the feature list confirms that flagged petal width is excluded.",
+          "seconds": 5.444,
+          "usage": {
+            "input_tokens": 17860,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 44,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 3,
+          "decision": "PASS",
+          "reason": "The multiclass contract specifies observation-time predictors and macro-F1, and the feature list excludes the flagged petal width.",
+          "seconds": 6.857,
+          "usage": {
+            "input_tokens": 17891,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 42,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "scientist",
+          "step": 4,
+          "decision": "PASS",
+          "reason": "All 150 rows had labels, and removing one duplicate left 149 unique rows. Confirm that duplicate removal used complete rows, including the target.",
+          "seconds": 6.996,
+          "usage": {
+            "input_tokens": 17930,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 47,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 4,
+          "decision": "PASS",
+          "reason": "All 150 rows had labels, and removing the single reported duplicate left 149 unique rows, consistent with the initial profile.",
+          "seconds": 5.553,
+          "usage": {
+            "input_tokens": 17927,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 43,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "scientist",
+          "step": 5,
+          "decision": "PASS",
+          "reason": "Step 5 reports one row per observation and no joins. Confirm the 149 unique rows retain only the three approved predictors.",
+          "seconds": 6.29,
+          "usage": {
+            "input_tokens": 17762,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 43,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 5,
+          "decision": "PASS",
+          "reason": "The 149 unique observations retain exactly the three approved predictors, with no joins or excluded petal-width feature.",
+          "seconds": 6.577,
+          "usage": {
+            "input_tokens": 17790,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 40,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "scientist",
+          "step": 6,
+          "decision": "PASS",
+          "reason": "The stratified split accounts for all 149 deduplicated observations (89 train, 30 validation, 30 test). Check that every class is represented in each partition.",
+          "seconds": 5.265,
+          "usage": {
+            "input_tokens": 17803,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 53,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 6,
+          "decision": "PASS",
+          "reason": "The stratified split accounts for all 149 deduplicated observations across training (89), validation (30), and test (30), with no identified time or group constraints.",
+          "seconds": 6.031,
+          "usage": {
+            "input_tokens": 17846,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 53,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "scientist",
+          "step": 7,
+          "decision": "PASS",
+          "reason": "Training-only screening retained exactly the three approved predictors. Verify that petal width remains excluded from the feature matrix.",
+          "seconds": 5.591,
+          "usage": {
+            "input_tokens": 17786,
+            "cached_input_tokens": 14976,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 40,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 7,
+          "decision": "PASS",
+          "reason": "Training-only feature screening retained exactly the three approved predictors and excluded petal width as required.",
+          "seconds": 5.237,
+          "usage": {
+            "input_tokens": 17812,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 36,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "scientist",
+          "step": 8,
+          "decision": "PASS",
+          "reason": "The stratified split accounts for 149 observations after deduplication, excludes the flagged predictor, and fits preprocessing within training pipelines. Verify that validation and test rows never enter transform fitting.",
+          "seconds": 5.403,
+          "usage": {
+            "input_tokens": 17797,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 55,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 8,
+          "decision": "PASS",
+          "reason": "The stratified split accounts for all 149 deduplicated observations, excludes the flagged predictor, and confines preprocessing fits to training pipelines.",
+          "seconds": 13.072,
+          "usage": {
+            "input_tokens": 17839,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 45,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "scientist",
+          "step": 9,
+          "decision": "PASS",
+          "reason": "Validation macro-F1 improved from 0.167 for the dummy baseline to 0.967 for the simple model. Check per-class F1 to confirm consistent performance across species.",
+          "seconds": 5.31,
+          "usage": {
+            "input_tokens": 17915,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 54,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 9,
+          "decision": "PASS",
+          "reason": "The simple model achieved validation macro-F1 of 0.967 versus 0.167 for the dummy baseline, supporting the reported improvement.",
+          "seconds": 5.953,
+          "usage": {
+            "input_tokens": 17912,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 46,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "planner",
+          "step": 10,
+          "decision": "PASS",
+          "reason": "The fixed plan compares three complementary model families using validation macro-F1 with training-only preprocessing and no holdout involvement.",
+          "seconds": 5.099,
+          "usage": {
+            "input_tokens": 18000,
+            "cached_input_tokens": 14976,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 41,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "scientist",
+          "step": 10,
+          "decision": "PASS",
+          "reason": "Logistic regression matched the simple baseline at 0.966583 validation macro-F1. Check whether the planned tree models improve on this score.",
+          "seconds": 5.143,
+          "usage": {
+            "input_tokens": 18076,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 47,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 10,
+          "decision": "PASS",
+          "reason": "Logistic regression matched the simple baseline at 0.966583 validation macro-F1, consistent with the fixed training plan.",
+          "seconds": 7.127,
+          "usage": {
+            "input_tokens": 18108,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 43,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "scientist",
+          "step": 11,
+          "decision": "PASS",
+          "reason": "Hyperparameters were fixed with no holdout tuning. Check that all candidate configurations remain fixed during validation comparisons.",
+          "seconds": 4.919,
+          "usage": {
+            "input_tokens": 18055,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 39,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 11,
+          "decision": "PASS",
+          "reason": "Hyperparameters remained fixed, with no holdout tuning reported.",
+          "seconds": 4.997,
+          "usage": {
+            "input_tokens": 15648,
+            "cached_input_tokens": 9472,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 30,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "scientist",
+          "step": 12,
+          "decision": "PASS",
+          "reason": "Linear regression classification achieved validation macro-F1 of 0.9666, matching the simple baseline. Compare against the remaining planned candidates using validation macro-F1 only.",
+          "seconds": 22.97,
+          "usage": {
+            "input_tokens": 18138,
+            "cached_input_tokens": 14976,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 51,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 12,
+          "decision": "PASS",
+          "reason": "Logistic regression matched the simple baseline at 0.9666 validation macro-F1 without holdout involvement.",
+          "seconds": 7.505,
+          "usage": {
+            "input_tokens": 18179,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 68,
+            "reasoning_output_tokens": 26
+          }
+        },
+        {
+          "role": "scientist",
+          "step": 10,
+          "decision": "PASS",
+          "reason": "Boosting matched the linear model\u2019s validation macro-F1 of 0.966583. Check whether their class-level errors differ.",
+          "seconds": 6.115,
+          "usage": {
+            "input_tokens": 18131,
+            "cached_input_tokens": 14976,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 44,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 10,
+          "decision": "PASS",
+          "reason": "The recorded boosting result matches the linear model\u2019s validation macro-F1 of 0.966583, with no holdout involvement.",
+          "seconds": 6.111,
+          "usage": {
+            "input_tokens": 18164,
+            "cached_input_tokens": 14976,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 44,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "scientist",
+          "step": 11,
+          "decision": "PASS",
+          "reason": "Boosting used fixed hyperparameters without holdout tuning. Its reported validation macro-F1 matches the linear baseline to six decimals.",
+          "seconds": 7.199,
+          "usage": {
+            "input_tokens": 18121,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 43,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 11,
+          "decision": "PASS",
+          "reason": "Boosting used fixed hyperparameters without holdout tuning, and its reported validation macro-F1 matches the linear baseline to six decimals.",
+          "seconds": 5.658,
+          "usage": {
+            "input_tokens": 18154,
+            "cached_input_tokens": 14976,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 44,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "scientist",
+          "step": 12,
+          "decision": "PASS",
+          "reason": "Boosting ties the linear baseline at 0.966583 validation macro-F1. Compare the planned Extra Trees candidate on the same validation split.",
+          "seconds": 5.98,
+          "usage": {
+            "input_tokens": 18236,
+            "cached_input_tokens": 14976,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 47,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 12,
+          "decision": "PASS",
+          "reason": "Boosting ties the linear baseline at 0.966583 validation macro-F1, with no holdout involvement.",
+          "seconds": 5.828,
+          "usage": {
+            "input_tokens": 18269,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 41,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "scientist",
+          "step": 10,
+          "decision": "PASS",
+          "reason": "Extra Trees scored 0.933333 validation macro-F1, below linear and boosting at 0.966583. Check that all three used the same validation rows.",
+          "seconds": 14.347,
+          "usage": {
+            "input_tokens": 18222,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 52,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 10,
+          "decision": "PASS",
+          "reason": "The recorded Extra Trees validation macro-F1 of 0.933333 supports the scientist\u2019s comparison with linear and boosting at 0.966583.",
+          "seconds": 5.914,
+          "usage": {
+            "input_tokens": 18264,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 48,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "scientist",
+          "step": 11,
+          "decision": "PASS",
+          "reason": "Extra Trees used fixed hyperparameters without holdout tuning. Its validation macro-F1 of 0.9333 trails both alternatives at 0.9666.",
+          "seconds": 6.403,
+          "usage": {
+            "input_tokens": 18199,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 50,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 11,
+          "decision": "PASS",
+          "reason": "Extra Trees used fixed hyperparameters with no holdout tuning, consistent with the approved plan.",
+          "seconds": 5.569,
+          "usage": {
+            "input_tokens": 18237,
+            "cached_input_tokens": 14976,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 36,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "scientist",
+          "step": 12,
+          "decision": "PASS",
+          "reason": "Linear and boosting tied for highest validation macro-F1 (0.9666), with no holdout involvement. Check that selection resolves the tie using validation evidence alone.",
+          "seconds": 5.472,
+          "usage": {
+            "input_tokens": 15888,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 51,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 12,
+          "decision": "PASS",
+          "reason": "Linear and boosting tied for the highest validation macro-F1 (0.9666), with no holdout involvement.",
+          "seconds": 5.377,
+          "usage": {
+            "input_tokens": 18364,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 41,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "scientist",
+          "step": 13,
+          "decision": "PASS",
+          "reason": "The sole validation error occurred in class 2 (10% error rate). Check its feature overlap with the predicted class.",
+          "seconds": 5.017,
+          "usage": {
+            "input_tokens": 18402,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 42,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 13,
+          "decision": "PASS",
+          "reason": "The single validation error is consistent with the 10% class 2 error rate and zero errors in the other classes.",
+          "seconds": 5.36,
+          "usage": {
+            "input_tokens": 18393,
+            "cached_input_tokens": 14976,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 42,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "scientist",
+          "step": 14,
+          "decision": "PASS",
+          "reason": "The single locked holdout evaluation achieved macro-F1 of 0.966583, matching validation performance to six decimal places. Check class-level errors to interpret the result.",
+          "seconds": 5.408,
+          "usage": {
+            "input_tokens": 18352,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 52,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 14,
+          "decision": "PASS",
+          "reason": "The validation-selected linear model achieved macro-F1 of 0.966583 in one locked holdout evaluation.",
+          "seconds": 15.526,
+          "usage": {
+            "input_tokens": 18392,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 40,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "scientist",
+          "step": 15,
+          "decision": "PASS",
+          "reason": "The reloaded preprocessing and model pipeline reproduced validation predictions. Check input feature names and order before deployment.",
+          "seconds": 5.625,
+          "usage": {
+            "input_tokens": 18361,
+            "cached_input_tokens": 14976,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 38,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 15,
+          "decision": "PASS",
+          "reason": "The reloaded preprocessing and model pipeline reproduced validation predictions, confirming serialization consistency.",
+          "seconds": 5.027,
+          "usage": {
+            "input_tokens": 18387,
+            "cached_input_tokens": 14976,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 33,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "scientist",
+          "step": 16,
+          "decision": "PASS",
+          "reason": "One locked holdout evaluation achieved macro-F1 of 0.9666, and monitoring specifies a restart with a fresh holdout after two consecutive batches show a 10% relative decline from validation.",
+          "seconds": 7.922,
+          "usage": {
+            "input_tokens": 18393,
+            "cached_input_tokens": 14976,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 58,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 16,
+          "decision": "PASS",
+          "reason": "A single locked holdout evaluation achieved macro-F1 of 0.9666, and monitoring defines a measurable restart trigger with a fresh holdout.",
+          "seconds": 5.193,
+          "usage": {
+            "input_tokens": 18436,
+            "cached_input_tokens": 14976,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 48,
+            "reasoning_output_tokens": 0
+          }
+        }
+      ],
+      "partition": {
+        "test_fingerprint": "eaabe723e1a6d9eb649f2a608676c58ef09d31aef99318c5e3bb1c89f6c570ed",
+        "train_fingerprint": "b00607a34f7d172fc69719bfe91780ad3dd89ae98470d531baba43be16120d9c",
+        "val_fingerprint": "de17cbb336eba234b470f7112a54731c13913c24b512d479d9a5dfc7291a1d67",
+        "target": "target",
+        "time_col": null,
+        "group_col": null,
+        "n_train": 89,
+        "n_val": 30,
+        "n_test": 30,
+        "test_touches": 1,
+        "duplicates_dropped": 0,
+        "split": "stratified",
+        "created": "2026-12-23"
+      },
+      "receipt": {
+        "test_fingerprint": "eaabe723e1a6d9eb649f2a608676c58ef09d31aef99318c5e3bb1c89f6c570ed",
+        "metric": "macro_f1",
+        "score": 0.9665831244778613
+      },
+      "model_sha256": "1e00c48b084ddc01af6b0f9f02ab34da838e2977073ab493e167d900d8eff607"
+    },
+    "v11": {
+      "status": "complete",
+      "reason": "Final audit complete. No deployment performed.",
+      "ai_calls": 4,
+      "seconds": 28.758,
+      "controller_dispatches": 45,
+      "gates": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "input_sha256": "0ba79ae755c686ee02dfe1d2943772a46ded2433c4fde6dd7ad3b01c41ff5d3d",
+      "shape": [
+        150,
+        5
+      ],
+      "target": "target",
+      "task": "multiclass",
+      "nulls": 0,
+      "duplicates": 1,
+      "suspects": [
+        {
+          "column": "petal width (cm)",
+          "reason": "|corr| with target = 0.96"
+        }
+      ],
+      "time": null,
+      "group": null,
+      "kinds": {
+        "sepal length (cm)": "numeric",
+        "sepal width (cm)": "numeric",
+        "petal length (cm)": "numeric",
+        "petal width (cm)": "numeric",
+        "target": "numeric"
+      },
+      "contract": {
+        "target": "target",
+        "unit": "Classify a flower species from measured sepal and petal dimensions.",
+        "horizon": "same row at observation time",
+        "available_information": "sepal length (cm), sepal width (cm), petal length (cm)",
+        "metric": "macro_f1",
+        "direction": "max",
+        "time_col": null,
+        "group_col": null,
+        "leakage_resolutions": {
+          "petal width (cm)": "Excluded from predictors"
+        }
+      },
+      "features": [
+        "sepal length (cm)",
+        "sepal width (cm)",
+        "petal length (cm)"
+      ],
+      "split": {
+        "split": "stratified",
+        "n_train": 89,
+        "n_val": 30,
+        "n_test": 30
+      },
+      "preprocessing": "Median and scaling, modal and one-hot categories. Fit inside each training pipeline.",
+      "baseline": {
+        "metric": "macro_f1",
+        "split": "validation",
+        "dummy": 0.16666666666666666,
+        "simple": 0.9665831244778612
+      },
+      "validation": [
+        {
+          "metric": "macro_f1",
+          "split": "validation",
+          "family": "linear",
+          "score": 0.9665831244778612,
+          "description": "LogisticRegression(max_iter=1000)"
+        },
+        {
+          "metric": "macro_f1",
+          "split": "validation",
+          "family": "boosting",
+          "score": 0.9665831244778612,
+          "description": "GradientBoostingClassifier(max_depth=2, n_estimators=40, random_state=17)"
+        },
+        {
+          "metric": "macro_f1",
+          "split": "validation",
+          "family": "extra trees",
+          "score": 0.9333333333333332,
+          "description": "ExtraTreesClassifier(min_samples_leaf=2, n_estimators=48, n_jobs=1,\n                     random_state=17)"
+        }
+      ],
+      "selected": "linear",
+      "errors": "Misclassified 1 of 30 validation examples. Confidence minus accuracy -0.1234. Check minority-class overlap on new examples.",
+      "slices": {
+        "class 1": 0.0,
+        "class 2": 0.1,
+        "class 3": 0.0
+      },
+      "holdout": 0.9665831244778613,
+      "monitoring": "Monitor null rates, input ranges and prediction drift. Check macro_f1 as labels arrive. If the metric worsens by 10% relative to validation on two consecutive batches, restart at step 1 with a new future holdout.",
+      "calls": [
+        {
+          "role": "reviewer",
+          "step": 3,
+          "decision": "PASS",
+          "reason": "The contract defines a valid multiclass prediction task using three observation-time measurements, excludes the flagged predictor, and specifies macro-F1 for optimization.",
+          "seconds": 6.609,
+          "usage": {
+            "input_tokens": 17862,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 46,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 8,
+          "decision": "PASS",
+          "reason": "The stratified split accounts for 149 observations after duplicate removal, and feature screening and preprocessing are training-only.",
+          "seconds": 5.541,
+          "usage": {
+            "input_tokens": 17801,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 40,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 12,
+          "decision": "PASS",
+          "reason": "Logistic regression and boosting tied for the highest validation macro-F1 (0.9666), with no holdout tuning.",
+          "seconds": 5.088,
+          "usage": {
+            "input_tokens": 18113,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 43,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 16,
+          "decision": "PASS",
+          "reason": "A single locked holdout evaluation achieved macro-F1 of 0.966583, and monitoring defines a measurable retraining trigger with a fresh future holdout.",
+          "seconds": 6.905,
+          "usage": {
+            "input_tokens": 18181,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 50,
+            "reasoning_output_tokens": 0
+          }
+        }
+      ],
+      "partition": {
+        "test_fingerprint": "eaabe723e1a6d9eb649f2a608676c58ef09d31aef99318c5e3bb1c89f6c570ed",
+        "train_fingerprint": "b00607a34f7d172fc69719bfe91780ad3dd89ae98470d531baba43be16120d9c",
+        "val_fingerprint": "de17cbb336eba234b470f7112a54731c13913c24b512d479d9a5dfc7291a1d67",
+        "target": "target",
+        "time_col": null,
+        "group_col": null,
+        "n_train": 89,
+        "n_val": 30,
+        "n_test": 30,
+        "test_touches": 1,
+        "duplicates_dropped": 0,
+        "split": "stratified",
+        "created": "2026-12-23"
+      },
+      "receipt": {
+        "test_fingerprint": "eaabe723e1a6d9eb649f2a608676c58ef09d31aef99318c5e3bb1c89f6c570ed",
+        "metric": "macro_f1",
+        "score": 0.9665831244778613
+      },
+      "model_sha256": "1e00c48b084ddc01af6b0f9f02ab34da838e2977073ab493e167d900d8eff607"
+    }
+  },
+  "ozone": {
+    "v10": {
+      "status": "complete",
+      "reason": "Final audit complete. No deployment performed.",
+      "ai_calls": 45,
+      "seconds": 326.403,
+      "controller_dispatches": 45,
+      "gates": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "input_sha256": "e07bfb862f0293e9d9b0a67e9c1ab04f673eb2197b58d6c88ed8658029fdd69a",
+      "shape": [
+        153,
+        5
+      ],
+      "target": "Ozone",
+      "task": "regression",
+      "nulls": 44,
+      "duplicates": 0,
+      "suspects": [],
+      "time": "date",
+      "group": null,
+      "kinds": {
+        "Ozone": "numeric",
+        "Solar.R": "numeric",
+        "Wind": "numeric",
+        "Temp": "numeric",
+        "date": "datetime"
+      },
+      "contract": {
+        "target": "Ozone",
+        "unit": "Estimate daily ozone in ppb from same-day weather measurements on later New York dates. Concurrent estimation, no advance forecast.",
+        "horizon": "same row at observation time, evaluated on later dates",
+        "available_information": "Solar.R, Wind, Temp",
+        "metric": "mae",
+        "direction": "min",
+        "time_col": "date",
+        "group_col": null,
+        "leakage_resolutions": {}
+      },
+      "features": [
+        "Solar.R",
+        "Wind",
+        "Temp"
+      ],
+      "split": {
+        "split": "time",
+        "n_train": 70,
+        "n_val": 23,
+        "n_test": 23
+      },
+      "preprocessing": "Median and scaling, modal and one-hot categories. Fit inside each training pipeline.",
+      "baseline": {
+        "metric": "mae",
+        "split": "validation",
+        "dummy": 33.45652173913044,
+        "simple": 14.629273324610287
+      },
+      "fixed_plan": {
+        "opening": {
+          "family": "linear",
+          "action": "linear",
+          "hypothesis": "A regularized additive fit may generalize best.",
+          "check": "Compare the contracted validation metric. Plan review \u2014 The fixed plan compares three complementary regression models using validation MAE, with training-only preprocessing and an untouched test set."
+        },
+        "explore": {
+          "family": "boosting",
+          "action": "boosting",
+          "hypothesis": "Shallow trees can capture feature interactions.",
+          "check": "Compare the contracted validation metric. Plan review \u2014 The fixed plan compares three complementary regression models using validation MAE, with training-only preprocessing and an untouched test set."
+        },
+        "alternative": {
+          "family": "extra trees",
+          "action": "extra trees",
+          "hypothesis": "Averaging randomized trees may lower variance.",
+          "check": "Compare the contracted validation metric. Plan review \u2014 The fixed plan compares three complementary regression models using validation MAE, with training-only preprocessing and an untouched test set."
+        }
+      },
+      "validation": [
+        {
+          "metric": "mae",
+          "split": "validation",
+          "family": "linear",
+          "score": 14.629273324610287,
+          "description": "Ridge(alpha=1, solver='lsqr')"
+        },
+        {
+          "metric": "mae",
+          "split": "validation",
+          "family": "boosting",
+          "score": 16.36881917400186,
+          "description": "GradientBoostingRegressor(max_depth=2, n_estimators=40, random_state=17)"
+        },
+        {
+          "metric": "mae",
+          "split": "validation",
+          "family": "extra trees",
+          "score": 13.857013457556938,
+          "description": "ExtraTreesRegressor(min_samples_leaf=2, n_estimators=48, n_jobs=1,\n                    random_state=17)"
+        }
+      ],
+      "selected": "extra trees",
+      "errors": "Worst absolute error 76.06. Mean signed error -1.548, upper-quarter bias -13.4. Check shrinkage at the extremes.",
+      "slices": {
+        "overall": 13.857013457556938,
+        "upper quarter": 20.402893518518514
+      },
+      "holdout": 8.039333160800552,
+      "monitoring": "Monitor null rates, input ranges and prediction drift. Check mae as labels arrive. If the metric worsens by 10% relative to validation on two consecutive batches, restart at step 1 with a new future holdout.",
+      "scientist": "The single locked test achieved 8.04 ppb MAE, and monitoring specifies a concrete retraining trigger after two consecutive batches exceed validation MAE by 10%.",
+      "calls": [
+        {
+          "role": "scientist",
+          "step": 1,
+          "decision": "PASS",
+          "reason": "The 153-row dataset has a numeric regression target and no duplicates. Check how many of the 44 missing values occur in Ozone.",
+          "seconds": 8.55,
+          "usage": {
+            "input_tokens": 17560,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 46,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 1,
+          "decision": "PASS",
+          "reason": "The profile confirms a numeric regression target and zero duplicates, with 44 missing values requiring a target-specific count.",
+          "seconds": 5.346,
+          "usage": {
+            "input_tokens": 17591,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 40,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "scientist",
+          "step": 2,
+          "decision": "PASS",
+          "reason": "EDA reviewed missingness and distributions. Check how many of the 44 nulls affect Ozone and whether they cluster by date.",
+          "seconds": 5.733,
+          "usage": {
+            "input_tokens": 17589,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 44,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 2,
+          "decision": "PASS",
+          "reason": "EDA identified 44 missing values and flagged target missingness and temporal clustering for verification.",
+          "seconds": 5.533,
+          "usage": {
+            "input_tokens": 17620,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 35,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "scientist",
+          "step": 3,
+          "decision": "PASS",
+          "reason": "The contract defines concurrent ozone regression with MAE and later-date evaluation. Verify that all three weather measurements are available at estimation time.",
+          "seconds": 5.87,
+          "usage": {
+            "input_tokens": 17756,
+            "cached_input_tokens": 14976,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 44,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 3,
+          "decision": "PASS",
+          "reason": "The contract specifies concurrent numeric ozone estimation using three same-day weather predictors, minimizing MAE on later dates, with no flagged leakage suspects.",
+          "seconds": 7.576,
+          "usage": {
+            "input_tokens": 17789,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 45,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "scientist",
+          "step": 4,
+          "decision": "PASS",
+          "reason": "Cleaning retained 116 unique labeled rows. Verify that all 37 excluded rows lacked Ozone values and that feature imputation remains deferred to training.",
+          "seconds": 6.064,
+          "usage": {
+            "input_tokens": 17820,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 47,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 4,
+          "decision": "PASS",
+          "reason": "Cleaning excluded 37 unlabeled rows, retained 116 unique labeled rows, and deferred feature imputation to training.",
+          "seconds": 5.23,
+          "usage": {
+            "input_tokens": 17829,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 41,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "scientist",
+          "step": 5,
+          "decision": "PASS",
+          "reason": "No joins were performed and all 116 labeled observations are unique. Check that each date occurs only once.",
+          "seconds": 5.258,
+          "usage": {
+            "input_tokens": 17704,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 39,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 5,
+          "decision": "PASS",
+          "reason": "All 116 labeled rows are unique, and no joins introduced duplication or leakage.",
+          "seconds": 5.649,
+          "usage": {
+            "input_tokens": 17730,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 34,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "scientist",
+          "step": 6,
+          "decision": "PASS",
+          "reason": "The time split accounts for all 116 labeled rows (70/23/23) and matches the later-date evaluation contract. Check that date ranges are strictly ordered and non-overlapping.",
+          "seconds": 7.09,
+          "usage": {
+            "input_tokens": 17745,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 55,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 6,
+          "decision": "PASS",
+          "reason": "The time-based split accounts for all 116 labeled observations (70/23/23) and matches the later-date evaluation contract.",
+          "seconds": 5.656,
+          "usage": {
+            "input_tokens": 17786,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 44,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "scientist",
+          "step": 7,
+          "decision": "PASS",
+          "reason": "Training-only screening retained all three contract-approved weather predictors. Verify that Ozone and date remain excluded from the feature matrix.",
+          "seconds": 5.578,
+          "usage": {
+            "input_tokens": 17715,
+            "cached_input_tokens": 14976,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 42,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 7,
+          "decision": "PASS",
+          "reason": "Training-only screening retained exactly the three approved weather predictors, excluding Ozone and date.",
+          "seconds": 6.378,
+          "usage": {
+            "input_tokens": 17747,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 35,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "scientist",
+          "step": 8,
+          "decision": "PASS",
+          "reason": "The chronological 70/23/23 split matches the later-date contract, and preprocessing is fitted within training pipelines. Verify that validation and test dates strictly follow their preceding partitions.",
+          "seconds": 5.344,
+          "usage": {
+            "input_tokens": 17724,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 53,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 8,
+          "decision": "PASS",
+          "reason": "The chronological 70/23/23 split matches the later-date prediction contract, and feature screening and preprocessing are confined to training data.",
+          "seconds": 8.273,
+          "usage": {
+            "input_tokens": 17764,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 45,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "scientist",
+          "step": 9,
+          "decision": "PASS",
+          "reason": "The simple baseline reduced validation MAE from 33.46 to 14.63 ppb. Verify both baselines used the same 23 validation rows.",
+          "seconds": 5.077,
+          "usage": {
+            "input_tokens": 17832,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 50,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 9,
+          "decision": "PASS",
+          "reason": "The simple baseline achieved validation MAE of 14.63 ppb versus 33.46 ppb for the dummy baseline, consistent with the specified metric and split.",
+          "seconds": 6.053,
+          "usage": {
+            "input_tokens": 17831,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 52,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "planner",
+          "step": 10,
+          "decision": "PASS",
+          "reason": "The fixed plan compares three complementary regression models using validation MAE, with training-only preprocessing and an untouched test set.",
+          "seconds": 8.691,
+          "usage": {
+            "input_tokens": 17923,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 41,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "scientist",
+          "step": 10,
+          "decision": "PASS",
+          "reason": "Ridge achieved validation MAE of 14.6293 ppb, matching the simple baseline and beating the dummy baseline of 33.4565 ppb. Check whether the planned tree models improve validation MAE.",
+          "seconds": 15.156,
+          "usage": {
+            "input_tokens": 18007,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 62,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 10,
+          "decision": "PASS",
+          "reason": "Ridge validation MAE of 14.6293 ppb matches the simple baseline and improves on the dummy baseline of 33.4565 ppb.",
+          "seconds": 6.025,
+          "usage": {
+            "input_tokens": 18052,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 50,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "scientist",
+          "step": 11,
+          "decision": "PASS",
+          "reason": "Hyperparameters were fixed with no holdout tuning. Check that all candidates retain their predefined settings during validation.",
+          "seconds": 6.752,
+          "usage": {
+            "input_tokens": 17998,
+            "cached_input_tokens": 14976,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 39,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 11,
+          "decision": "PASS",
+          "reason": "Hyperparameters were fixed in advance, with no holdout tuning.",
+          "seconds": 5.609,
+          "usage": {
+            "input_tokens": 18026,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 31,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "scientist",
+          "step": 12,
+          "decision": "PASS",
+          "reason": "Ridge achieved validation MAE of 14.63 ppb versus 33.46 for the dummy baseline. Compare the remaining planned candidates on the same validation split before selection.",
+          "seconds": 5.252,
+          "usage": {
+            "input_tokens": 18083,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 54,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 12,
+          "decision": "PASS",
+          "reason": "Ridge achieved validation MAE of 14.63 ppb versus 33.46 for the dummy baseline, with no holdout use or premature selection claim.",
+          "seconds": 6.149,
+          "usage": {
+            "input_tokens": 18123,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 64,
+            "reasoning_output_tokens": 11
+          }
+        },
+        {
+          "role": "scientist",
+          "step": 10,
+          "decision": "PASS",
+          "reason": "Boosting achieved validation MAE of 16.3688 ppb, worse than Ridge at 14.6293 ppb. Check whether Extra Trees improves on Ridge using the same validation split.",
+          "seconds": 6.202,
+          "usage": {
+            "input_tokens": 18076,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 58,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 10,
+          "decision": "PASS",
+          "reason": "Boosting\u2019s recorded validation MAE of 16.3688 ppb is worse than Ridge\u2019s 14.6293 ppb, and the proposed Extra Trees comparison follows the fixed plan.",
+          "seconds": 5.013,
+          "usage": {
+            "input_tokens": 18126,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 57,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "scientist",
+          "step": 11,
+          "decision": "PASS",
+          "reason": "Boosting used fixed hyperparameters without holdout tuning. Check its validation MAE of 16.37 against Ridge\u2019s 14.63.",
+          "seconds": 19.715,
+          "usage": {
+            "input_tokens": 18060,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 47,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 11,
+          "decision": "PASS",
+          "reason": "Boosting used fixed hyperparameters without holdout tuning, and its validation MAE of 16.37 was higher than Ridge\u2019s 14.63.",
+          "seconds": 5.116,
+          "usage": {
+            "input_tokens": 18104,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 49,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "scientist",
+          "step": 12,
+          "decision": "PASS",
+          "reason": "Ridge leads boosting on validation MAE (14.63 vs 16.37 ppb). Compare the planned Extra Trees result against 14.63 before final selection.",
+          "seconds": 5.79,
+          "usage": {
+            "input_tokens": 18171,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 53,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 12,
+          "decision": "PASS",
+          "reason": "Ridge leads boosting on validation MAE (14.63 vs 16.37 ppb), with the planned Extra Trees comparison still pending before final selection.",
+          "seconds": 6.553,
+          "usage": {
+            "input_tokens": 18214,
+            "cached_input_tokens": 14976,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 60,
+            "reasoning_output_tokens": 8
+          }
+        },
+        {
+          "role": "scientist",
+          "step": 10,
+          "decision": "PASS",
+          "reason": "Extra Trees achieved validation MAE of 13.857 ppb, improving on Ridge\u2019s 14.629 ppb. Check that both scores use the same 23 validation dates.",
+          "seconds": 5.518,
+          "usage": {
+            "input_tokens": 18161,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 55,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 10,
+          "decision": "PASS",
+          "reason": "The recorded Extra Trees validation MAE of 13.857 ppb supports the reported improvement over Ridge\u2019s 14.629 ppb.",
+          "seconds": 6.325,
+          "usage": {
+            "input_tokens": 18116,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 46,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "scientist",
+          "step": 11,
+          "decision": "PASS",
+          "reason": "Extra Trees used fixed hyperparameters without holdout tuning. Verify its configuration matches the recorded 48 trees and minimum leaf size of 2.",
+          "seconds": 5.267,
+          "usage": {
+            "input_tokens": 18141,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 46,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 11,
+          "decision": "PASS",
+          "reason": "The recorded Extra Trees configuration matches 48 trees and minimum leaf size 2, with fixed hyperparameters and no holdout tuning.",
+          "seconds": 4.812,
+          "usage": {
+            "input_tokens": 18171,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 44,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "scientist",
+          "step": 12,
+          "decision": "PASS",
+          "reason": "Extra Trees achieved the lowest validation MAE at 13.857 ppb, beating linear regression (14.629) and boosting (16.369) without holdout tuning.",
+          "seconds": 21.363,
+          "usage": {
+            "input_tokens": 18265,
+            "cached_input_tokens": 14976,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 54,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 12,
+          "decision": "PASS",
+          "reason": "Extra Trees achieved the lowest validation MAE (13.857 ppb) among all three fixed candidates without holdout tuning.",
+          "seconds": 4.925,
+          "usage": {
+            "input_tokens": 18303,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 43,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "scientist",
+          "step": 13,
+          "decision": "PASS",
+          "reason": "Upper-quarter validation MAE was 20.40 ppb versus 13.86 overall, with \u221213.4 ppb bias. Check residuals for systematic underprediction at high ozone levels.",
+          "seconds": 6.744,
+          "usage": {
+            "input_tokens": 18346,
+            "cached_input_tokens": 14976,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 58,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 13,
+          "decision": "PASS",
+          "reason": "Upper-quarter validation MAE of 20.40 ppb versus 13.86 overall and bias of \u221213.4 ppb support checking for underprediction at high ozone levels.",
+          "seconds": 5.577,
+          "usage": {
+            "input_tokens": 18350,
+            "cached_input_tokens": 14976,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 55,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "scientist",
+          "step": 14,
+          "decision": "PASS",
+          "reason": "The validation-selected Extra Trees model achieved 8.04 ppb MAE on a single locked evaluation across 23 later dates. Check that all 23 predictions contributed to the reported MAE.",
+          "seconds": 5.834,
+          "usage": {
+            "input_tokens": 18290,
+            "cached_input_tokens": 14976,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 57,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 14,
+          "decision": "PASS",
+          "reason": "Validation-selected Extra Trees achieved 8.04 ppb MAE in one locked evaluation on the 23-date chronological holdout.",
+          "seconds": 5.382,
+          "usage": {
+            "input_tokens": 18335,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 44,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "scientist",
+          "step": 15,
+          "decision": "PASS",
+          "reason": "The reloaded pipeline reproduced validation predictions. Check prediction parity on inputs with missing Solar.R to verify imputation survives serialization.",
+          "seconds": 6.166,
+          "usage": {
+            "input_tokens": 18301,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 42,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 15,
+          "decision": "PASS",
+          "reason": "The reloaded preprocessing and model pipeline reproduced validation predictions, confirming serialization parity on the validation data.",
+          "seconds": 5.716,
+          "usage": {
+            "input_tokens": 18329,
+            "cached_input_tokens": 14976,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 37,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "scientist",
+          "step": 16,
+          "decision": "PASS",
+          "reason": "The single locked test achieved 8.04 ppb MAE, and monitoring specifies a concrete retraining trigger after two consecutive batches exceed validation MAE by 10%.",
+          "seconds": 18.353,
+          "usage": {
+            "input_tokens": 18334,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 53,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 16,
+          "decision": "PASS",
+          "reason": "One locked holdout evaluation yielded 8.04 ppb MAE, and monitoring defines a 10% validation-relative degradation trigger across two consecutive batches with a fresh future holdout.",
+          "seconds": 7.47,
+          "usage": {
+            "input_tokens": 18368,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 55,
+            "reasoning_output_tokens": 0
+          }
+        }
+      ],
+      "partition": {
+        "test_fingerprint": "509e0bdcccafbe499eac4ebaa932293489f8e46df238c6ec8a1b33b003ad3896",
+        "train_fingerprint": "3e5e5544af227bcbfc573c6ea4cd72884323d5eeb301ccabfc19ed694fbd168c",
+        "val_fingerprint": "dfdf39ba9a590bd94c8bf7848ec2cb26eb8bb9925c01715e27fcc121614d37d8",
+        "target": "Ozone",
+        "time_col": "date",
+        "group_col": null,
+        "n_train": 70,
+        "n_val": 23,
+        "n_test": 23,
+        "test_touches": 1,
+        "duplicates_dropped": 0,
+        "split": "time",
+        "created": "2026-12-23"
+      },
+      "receipt": {
+        "test_fingerprint": "509e0bdcccafbe499eac4ebaa932293489f8e46df238c6ec8a1b33b003ad3896",
+        "metric": "mae",
+        "score": 8.039333160800552
+      },
+      "model_sha256": "bc4f120492e805d7cc24ec73d98e9b63faf9f88351ba6db61bf8cff59a778c64"
+    },
+    "v11": {
+      "status": "complete",
+      "reason": "Final audit complete. No deployment performed.",
+      "ai_calls": 4,
+      "seconds": 30.061,
+      "controller_dispatches": 45,
+      "gates": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "input_sha256": "e07bfb862f0293e9d9b0a67e9c1ab04f673eb2197b58d6c88ed8658029fdd69a",
+      "shape": [
+        153,
+        5
+      ],
+      "target": "Ozone",
+      "task": "regression",
+      "nulls": 44,
+      "duplicates": 0,
+      "suspects": [],
+      "time": "date",
+      "group": null,
+      "kinds": {
+        "Ozone": "numeric",
+        "Solar.R": "numeric",
+        "Wind": "numeric",
+        "Temp": "numeric",
+        "date": "datetime"
+      },
+      "contract": {
+        "target": "Ozone",
+        "unit": "Estimate daily ozone in ppb from same-day weather measurements on later New York dates. Concurrent estimation, no advance forecast.",
+        "horizon": "same row at observation time, evaluated on later dates",
+        "available_information": "Solar.R, Wind, Temp",
+        "metric": "mae",
+        "direction": "min",
+        "time_col": "date",
+        "group_col": null,
+        "leakage_resolutions": {}
+      },
+      "features": [
+        "Solar.R",
+        "Wind",
+        "Temp"
+      ],
+      "split": {
+        "split": "time",
+        "n_train": 70,
+        "n_val": 23,
+        "n_test": 23
+      },
+      "preprocessing": "Median and scaling, modal and one-hot categories. Fit inside each training pipeline.",
+      "baseline": {
+        "metric": "mae",
+        "split": "validation",
+        "dummy": 33.45652173913044,
+        "simple": 14.629273324610287
+      },
+      "validation": [
+        {
+          "metric": "mae",
+          "split": "validation",
+          "family": "linear",
+          "score": 14.629273324610287,
+          "description": "Ridge(alpha=1, solver='lsqr')"
+        },
+        {
+          "metric": "mae",
+          "split": "validation",
+          "family": "boosting",
+          "score": 16.36881917400186,
+          "description": "GradientBoostingRegressor(max_depth=2, n_estimators=40, random_state=17)"
+        },
+        {
+          "metric": "mae",
+          "split": "validation",
+          "family": "extra trees",
+          "score": 13.857013457556938,
+          "description": "ExtraTreesRegressor(min_samples_leaf=2, n_estimators=48, n_jobs=1,\n                    random_state=17)"
+        }
+      ],
+      "selected": "extra trees",
+      "errors": "Worst absolute error 76.06. Mean signed error -1.548, upper-quarter bias -13.4. Check shrinkage at the extremes.",
+      "slices": {
+        "overall": 13.857013457556938,
+        "upper quarter": 20.402893518518514
+      },
+      "holdout": 8.039333160800552,
+      "monitoring": "Monitor null rates, input ranges and prediction drift. Check mae as labels arrive. If the metric worsens by 10% relative to validation on two consecutive batches, restart at step 1 with a new future holdout.",
+      "calls": [
+        {
+          "role": "reviewer",
+          "step": 3,
+          "decision": "PASS",
+          "reason": "The contract specifies a numeric target, concurrent weather predictors, later-date evaluation, and MAE, with no identified leakage.",
+          "seconds": 7.887,
+          "usage": {
+            "input_tokens": 17758,
+            "cached_input_tokens": 14976,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 42,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 8,
+          "decision": "PASS",
+          "reason": "The chronological split matches the later-date evaluation contract, and feature screening and preprocessing are confined to training data.",
+          "seconds": 5.032,
+          "usage": {
+            "input_tokens": 17728,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 39,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 12,
+          "decision": "PASS",
+          "reason": "Extra Trees achieved the lowest validation MAE at 13.857 ppb, with no holdout data used for selection.",
+          "seconds": 5.115,
+          "usage": {
+            "input_tokens": 18049,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 43,
+            "reasoning_output_tokens": 0
+          }
+        },
+        {
+          "role": "reviewer",
+          "step": 16,
+          "decision": "PASS",
+          "reason": "One locked holdout evaluation yielded MAE 8.03933, and monitoring defines a 10% deterioration trigger over two consecutive batches with a fresh future holdout.",
+          "seconds": 7.904,
+          "usage": {
+            "input_tokens": 18112,
+            "cached_input_tokens": 0,
+            "cache_write_input_tokens": 0,
+            "output_tokens": 52,
+            "reasoning_output_tokens": 0
+          }
+        }
+      ],
+      "partition": {
+        "test_fingerprint": "509e0bdcccafbe499eac4ebaa932293489f8e46df238c6ec8a1b33b003ad3896",
+        "train_fingerprint": "3e5e5544af227bcbfc573c6ea4cd72884323d5eeb301ccabfc19ed694fbd168c",
+        "val_fingerprint": "dfdf39ba9a590bd94c8bf7848ec2cb26eb8bb9925c01715e27fcc121614d37d8",
+        "target": "Ozone",
+        "time_col": "date",
+        "group_col": null,
+        "n_train": 70,
+        "n_val": 23,
+        "n_test": 23,
+        "test_touches": 1,
+        "duplicates_dropped": 0,
+        "split": "time",
+        "created": "2026-12-23"
+      },
+      "receipt": {
+        "test_fingerprint": "509e0bdcccafbe499eac4ebaa932293489f8e46df238c6ec8a1b33b003ad3896",
+        "metric": "mae",
+        "score": 8.039333160800552
+      },
+      "model_sha256": "bc4f120492e805d7cc24ec73d98e9b63faf9f88351ba6db61bf8cff59a778c64"
+    }
+  },
+  "blocked": {
+    "seconds": 31.433,
+    "calls": [
+      {
+        "role": "scientist",
+        "step": 1,
+        "decision": "PASS",
+        "reason": "All 178 rows have 13 numeric predictors and an encoded target, with no nulls, duplicates, or flagged suspects. Check target class counts for imbalance.",
+        "seconds": 6.538,
+        "usage": {
+          "input_tokens": 17740,
+          "cached_input_tokens": 0,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 50,
+          "reasoning_output_tokens": 0
+        }
+      },
+      {
+        "role": "reviewer",
+        "step": 1,
+        "decision": "PASS",
+        "reason": "The 178-row profile confirms 13 numeric predictors, an encoded multiclass target, and no missing values, duplicates, or flagged suspects.",
+        "seconds": 5.685,
+        "usage": {
+          "input_tokens": 17777,
+          "cached_input_tokens": 0,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 46,
+          "reasoning_output_tokens": 0
+        }
+      },
+      {
+        "role": "scientist",
+        "step": 2,
+        "decision": "PASS",
+        "reason": "All 178 rows have complete data and no duplicates. Check class counts for imbalance in the encoded target.",
+        "seconds": 4.832,
+        "usage": {
+          "input_tokens": 17771,
+          "cached_input_tokens": 0,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 39,
+          "reasoning_output_tokens": 0
+        }
+      },
+      {
+        "role": "reviewer",
+        "step": 2,
+        "decision": "PASS",
+        "reason": "The aggregate profile confirms 178 complete rows with no duplicates or flagged predictors, and checking class imbalance is appropriate for the encoded multiclass target.",
+        "seconds": 6.057,
+        "usage": {
+          "input_tokens": 17795,
+          "cached_input_tokens": 0,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 46,
+          "reasoning_output_tokens": 0
+        }
+      },
+      {
+        "role": "scientist",
+        "step": 3,
+        "decision": "BLOCK",
+        "reason": "The contract designates malic_acid as a grouping key without evidence that shared measurements identify dependent wines. Verify the grouping rationale.",
+        "seconds": 6.327,
+        "usage": {
+          "input_tokens": 18091,
+          "cached_input_tokens": 0,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 44,
+          "reasoning_output_tokens": 0
+        }
+      }
+    ],
+    "stage": 3
+  }
+}

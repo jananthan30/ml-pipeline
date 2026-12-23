@@ -1,8 +1,91 @@
-# ml-pipeline
+# ML Pipeline
 
-**Give a coding agent a prediction problem and a way to check its own work.** The scientist runs experiments, an independent reviewer can challenge the next decision, and Python checks the evidence before the workflow advances.
+**Bring a CSV. Ask a question. Get a tested model.**
 
-[v1.0 decision](#is-the-agent-ready-for-use) · [Adaptive search · v0.9](#can-memory-choose-better-experiments) · [Scientific memory · v0.8](#does-scientific-memory-help) · [Uncertainty results](#does-uncertainty-aware-selection-help) · [Planning study](#does-planning-improve-reflection) · [Bike forecast](#does-reflection-help) · [Run a study](#start-an-autonomous-study) · [Install the skill](#install) · [Inspect the safeguards](#hook-and-runtime-checks)
+[**Play the three-round challenge →**](https://jananthan30.github.io/ml-pipeline/#play) · [Replay a real study](https://jananthan30.github.io/ml-pipeline/) · [Run your own CSV](#run-your-own-csv) · [Explore the speed test](https://jananthan30.github.io/ml-pipeline/efficiency.html)
+
+One command runs a 16-step tabular study, compares three models and saves a local report. Python checks the evidence at each step. Codex reviews all four gates. No routine approval prompts.
+
+**Try it in your browser.** Pick a model for NYC taxis, restaurant tips and penguins before seeing the test scores. Compare your picks with the agent, inspect its reviewer’s hypotheses and copy your score. The browser replays [three archived v1.0 studies](benchmarks/calibrated/README.md) with no sign-in, upload, training or AI charges.
+
+## Run your own CSV
+
+On macOS or Linux, use Python 3.11+, Git, [uv](https://docs.astral.sh/uv/) and a current [Codex CLI](https://github.com/openai/codex) signed in with `codex login`. In the folder containing your CSV, replace the filename and target below.
+
+```bash
+uvx --from git+https://github.com/jananthan30/ml-pipeline@v1.1.0 ml-pipeline run orders.csv --target delivery_hours
+```
+
+In a checkout with the dependencies available, use `./ml-pipeline run orders.csv --target delivery_hours`. The launcher can also resolve dependencies through uvx. To install from the checkout into a virtual environment, run `python -m pip install .` once.
+
+**Open `orders-study/ml_pipeline/index.html`** when the run finishes. It shows the validation comparison, selected model, test score, AI decisions and elapsed time. The same folder contains four editable marimo notebooks, figures, a Markdown ledger, machine-readable evidence and the fitted preprocessing and model pipeline named in `inference.json`. The command leaves the CSV unchanged and refuses to overwrite a previous study. No model is deployed.
+
+<details>
+<summary><b>Which columns should I use?</b></summary>
+
+The default question is a same-row estimate from available predictors. Use only features available at the intended prediction time. Set the split explicitly for time or repeated subjects, and exclude future information even when the column name looks harmless.
+
+```bash
+ml-pipeline run orders.csv --target delivery_hours --time ordered_at --group customer_id --drop delivered_at --drop final_status --objective "Estimate delivery hours at checkout for a later cohort of customers."
+```
+
+- `--time` takes ISO timestamps. It holds out later dates. The guard refuses a split that cuts through an entity when grouping is also required.
+- `--group` keeps an entity entirely within a partition. The launcher recognizes common ID names and unambiguous timestamp columns. Check these guesses in the contract.
+- `--drop` can be repeated. Suspected leakage, IDs, free text and high-cardinality categorical columns are screened out automatically. Review the feature list, since a strong legitimate predictor can also be flagged.
+- `--objective` supplies context to the reviewer. The CSV path uses the fixed tasks and metrics below. For custom objectives or engineered features, use the [general agent](#start-an-autonomous-study).
+- `--output` names a **new** study directory. A hard stop preserves the existing report and reason. Resolve the issue before starting a new study. Never reuse a consumed test set for tuning.
+
+</details>
+
+<details>
+<summary><b>What happens at the four gates?</b></summary>
+
+| Gate | What the AI checks | Local safeguards |
+|---|---|---|
+| A · Prediction | Target, available information, exclusions and metric | Data profile, EDA, contract and figures |
+| B · Preparation | Split, training-only transforms and model rationale | Partition fingerprints and group or time boundaries |
+| C · Selection | Baselines, validation scores and model choice | Best validated artifact retained, errors analyzed before freeze |
+| D · Evidence | Single test result, reproducibility and monitoring | Receipt, reloaded predictions and artifact hashes |
+
+The default CSV run makes four AI calls on a clean pass. Use `--experiments 4` to let the reviewer request a shallower booster or larger tree leaves and reassess Gate C. The default cap is five AI calls. Use `--max-calls` to set a hard cap and `--timeout` for seconds per call. A refusal, failed check, incomplete review or exhausted budget stops the run. A passing audit never grants permission to deploy.
+
+Continuous numeric targets with more than 20 distinct values use mean absolute error. Binary targets use average precision for the last sorted class. Other classification targets up to 20 classes use macro F1. The agent compares regularized linear, shallow boosting and randomized trees against a dummy reference. Low-cardinality numeric regression, text, images, custom forecasting and less conventional tasks belong in the general workflow.
+
+</details>
+
+<details>
+<summary><b>Where does my data go?</b></summary>
+
+Model fitting and artifact generation are local. The CSV reviewer receives column names, the stated objective, step summaries and aggregate diagnostics. The launcher does not attach the CSV to the prompt. It invokes a read-only Codex CLI in a temporary directory with `--ignore-user-config` and existing authentication. Model and usage charges may apply. Only process data and metadata authorized for that provider. See the [trust boundaries](SECURITY.md) before use.
+
+</details>
+
+## Did batching the reviews save time?
+
+[**Compare the runs and read the AI gate decisions →**](https://jananthan30.github.io/ml-pipeline/efficiency.html)
+
+**45 → 4 live AI calls per study.** The median paired speedup was **10.86×** on three small real datasets. Both arms selected byte-identical fitted models on each dataset.
+
+| Dataset | v1.0 | v1.1 | Speedup | Same held-out result in both arms |
+|---|---:|---:|---:|---|
+| Wine cultivars | 311.10 s | 26.13 s | 11.91× | Macro F1 of 1.000 on 36 wines |
+| Iris species | 311.73 s | 28.76 s | 10.84× | Macro F1 of 0.9666 on 30 flowers |
+| New York ozone | 326.40 s | 30.06 s | 10.86× | Mean absolute error of 8.04 ppb on 23 later dates |
+
+<details>
+<summary><b>How to read these numbers</b></summary>
+
+Both controllers ran the same fixed Python operations, splits and candidate menu. We measured one pass per dataset per version, including AI waiting time. The v1.0 controller used a bounded adapter for step-by-step AI interpretation and review. v1.1 used AI at four gates. This isolates review overhead. Timing will vary with network latency, model training time and review needs. Aggregate run time was 949.24 seconds versus 84.94 seconds. One additional pre-training block on wine led to a correction in ID detection.
+
+[Read the protocol and limitations](benchmarks/efficiency/README.md) · [Inspect all decisions](benchmarks/efficiency/results.json) · [Verify offline](benchmarks/efficiency/verify.py)
+
+</details>
+
+## Explore the research
+
+[v1.0 decision](#is-the-agent-ready-for-use) · [Adaptive search](#can-memory-choose-better-experiments) · [Scientific memory](#does-scientific-memory-help) · [Uncertainty](#does-uncertainty-aware-selection-help) · [Planning](#does-planning-improve-reflection) · [Reflection](#does-reflection-help) · [Install the skill](#install) · [Safeguards](#hook-and-runtime-checks)
+
+The following sections cover the [general controller](lib/mlpipeline_agent.py), its research strategies and historical results. Its scientist and independent reviewer run at every step. The v1.1 CSV command uses fixed Python operations between AI gate reviews.
 
 ```mermaid
 flowchart LR
@@ -20,7 +103,7 @@ The full workflow has [16 steps](skills/ml-pipeline/references/autonomous.md). A
 
 ## Is the agent ready for use?
 
-**Use planned validation for ordinary studies.** v1.0.0 adds an opt-in `calibrated` strategy for tabular regression. It estimates the benefit of a proposed fourth experiment and requires historical evidence plus a second opinion before replacing the reviewed choice.
+**Use planned validation in the general controller.** v1.0.0 adds an opt-in `calibrated` strategy for tabular regression. It estimates the benefit of a proposed fourth experiment and requires historical evidence plus a second opinion before replacing the reviewed choice.
 
 On five new datasets, calibrated search increased average test error by **1.40%** versus planned validation. It tied 12 times and lost three times. All three losses came from a single task. The release closes this research cycle with the conservative strategy still experimental.
 

@@ -619,6 +619,7 @@ def main(argv=None):
                             args.strategy, args.selection, args.challenger, args.dataset_id, args.memory)
             else:
                 run = read(root, WORKFLOW)
+                require(run.get("worker") != "csv", "CSV studies cannot resume with the general agent. Review the CSV report.")
                 resume(root, run, args.approve, args.feedback)
             drive(root, run, timeout=args.timeout)
     print(json.dumps({k: run[k] for k in ("mode", "status", "step", "calls", "reason")}))

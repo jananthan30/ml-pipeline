@@ -7,6 +7,13 @@ description: Use for any ML training, fine-tuning, tuning or evaluation task. Fo
 
 ## Choose the requested workflow
 
+For an explicitly requested one-command CSV study in a repository checkout,
+use `./ml-pipeline run DATA.csv --target COLUMN` with the correct time, grouping
+and exclusion flags. It delegates all four gates to AI, uses fixed local operations
+between reviews, and writes a new study beside the input. Read the CSV section of
+the repository README and SECURITY.md first. Respect existing manual requirements
+unless the operator explicitly delegates the gates for that study.
+
 Use the manual rules below for ordinary tasks. When asked to start an autonomous
 or supervised study, use the Python controller in `lib/mlpipeline_agent.py` at
 the plugin root (in standalone installs, under this skill). Read
