@@ -1,6 +1,6 @@
 # Four strategies on five real datasets
 
-[Main walkthrough](../../README.md#does-planning-improve-reflection) · [Interactive results](explore.html) · [Frozen protocol](protocol.md) · [Recorded evidence](results.json) · [Error totals](absolute-errors.csv)
+[Main walkthrough](../../GUIDE.md#does-planning-improve-reflection) · [Interactive results](explore.html) · [Frozen protocol](protocol.md) · [Recorded evidence](results.json) · [Error totals](absolute-errors.csv)
 
 **Planned reflection tied on four tasks and won one.** The equal-weight average reduction in mean absolute error (MAE) was 0.7467% against each comparator. The median was 0%. Each strategy ran once per dataset. The evidence supports keeping planned exploration available as an option.
 
@@ -63,6 +63,6 @@ The primary comparison is planned minus reflection. The paired 95% interval for 
 
 ## Study code
 
-[Inspection](01_eda.py), [preparation](02_prep.py), [experiments](03_model.py) and [evaluation](04_eval.py) are the Marimo notebook templates used in per-dataset study directories. They depend on local state, input archives and reviewed gate receipts. For an offline view use [explore.html](explore.html). For your own data start the [managed controller](../../README.md#start-an-autonomous-study).
+[Inspection](01_eda.py), [preparation](02_prep.py), [experiments](03_model.py) and [evaluation](04_eval.py) are the Marimo notebook templates used in per-dataset study directories. They depend on local state, input archives and reviewed gate receipts. For an offline view use [explore.html](explore.html). For your own data start the [managed controller](../../GUIDE.md#start-an-autonomous-study).
 
 The experiment used Python 3.11, NumPy 1.26.4, pandas 2.2.3, scikit-learn 1.6.1, Matplotlib 3.11.2, xlrd 2.0.2 and Marimo 0.26.1. The [decision adapter](decisions.py) restricts AI responses to the menu. [Estimator definitions](models.py), [checks](audit.py), [joint scoring](scoring.py) and [export](export.py) are included. Raw inputs and trained artifacts stay out of git.

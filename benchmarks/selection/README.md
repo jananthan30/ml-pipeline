@@ -1,6 +1,6 @@
 # Selecting models under uncertainty
 
-[Return to the main README](../../README.md#does-uncertainty-aware-selection-help) · [Download the offline explorer](explore.html) · [Frozen protocol](protocol.md) · [Recorded evidence](results.json) · [Scores](scores.csv)
+[Return to the guide](../../GUIDE.md#does-uncertainty-aware-selection-help) · [Download the offline explorer](explore.html) · [Frozen protocol](protocol.md) · [Recorded evidence](results.json) · [Scores](scores.csv)
 
 **Keep validation as the starting point.** In 12 paired runs the uncertainty-aware rule tied eight times and lost four times. Its equal-weight mean error increase was 2.09% and the median increase across tasks was 0.47%. Adding a challenger to this rule raised error by a further 4.79% on average across tasks. That entire difference came from Seoul.
 

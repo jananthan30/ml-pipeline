@@ -1,6 +1,6 @@
 # Can scientific memory improve model selection?
 
-[Back to the project](../../README.md#does-scientific-memory-help) · [Offline explorer](explore.html) · [Scores](scores.csv) · [Results and decisions](results.json) · [Frozen design](protocol.md)
+[Back to the guide](../../GUIDE.md#does-scientific-memory-help) · [Offline explorer](explore.html) · [Scores](scores.csv) · [Results and decisions](results.json) · [Frozen design](protocol.md)
 
 **Keep planned validation as the starting point.** Adding memory changed zero of 12 selections and reduced test error by **0.00%** on four fresh UCI tasks. All 12 comparisons tied. The uncertainty option lowered error by 1.58% and uncertainty with the challenger by 3.13% versus planned validation. The fixed plan led by 5.62%. Those percentages average relative changes across four datasets, with equal weight per dataset. The advantage of the fixed plan came from one task and reversed when air quality was left out.
 

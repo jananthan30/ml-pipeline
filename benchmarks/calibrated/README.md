@@ -1,6 +1,6 @@
 # Scientific judgment in v1.0.0
 
-[Project README](../../README.md#is-the-agent-ready-for-use) · [Interactive report](explore.html) · [Locked protocol](protocol.md) · [Scores](scores.csv) · [Evidence](results.json) · [Verification](verify.py)
+[Project guide](../../GUIDE.md#is-the-agent-ready-for-use) · [Interactive report](explore.html) · [Locked protocol](protocol.md) · [Scores](scores.csv) · [Evidence](results.json) · [Verification](verify.py)
 
 **Decision — keep planned validation as the recommendation.** The predeclared promotion criteria were lower mean test error, wins on at least three of five tasks and no deterioration after omitting any one task. Calibrated search won zero tasks. Its mean test MAE rose by 1.40% versus planned validation. The mean change was zero after omitting penguins and a 1.76% increase after omitting any other task.
 

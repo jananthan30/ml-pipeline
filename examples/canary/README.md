@@ -5,7 +5,7 @@
 
 With independent label noise, even a perfect prediction of the original label has expected accuracy of 0.80. A finite sample can score higher by chance. On a 400-row test, the three-standard-error threshold is 0.86. Scores above it warrant a check for duplicates, target-derived inputs and accidental test reuse.
 
-This check is for **accuracy only**. The [quick start](../../README.md#run-a-sample-locally) reports average precision for this binary task. Read the [sample report](https://jananthan30.github.io/ml-pipeline/sample.html) to see how it is interpreted.
+This check is for **accuracy only**. The [quick start](../../GUIDE.md#run-a-sample-locally) reports average precision for this binary task. Read the [sample report](https://jananthan30.github.io/ml-pipeline/sample.html) to see how it is interpreted.
 
 Check a result: `python3 -c "import sys; sys.path.insert(0,'lib'); import mlpipeline_canary as c; print(c.verdict(0.91, 400))"`
 Regenerate: `python3 examples/canary/make_canary.py`

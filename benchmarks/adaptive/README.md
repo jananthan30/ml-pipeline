@@ -1,6 +1,6 @@
 # Adaptive experiment selection · v0.9.0
 
-[Project README](../../README.md#can-memory-choose-better-experiments) · [Interactive results](explore.html) · [Prespecified design](protocol.md) · [All scores](scores.csv) · [Evidence](results.json) · [Verifier](verify.py)
+[Project guide](../../GUIDE.md#can-memory-choose-better-experiments) · [Interactive results](explore.html) · [Prespecified design](protocol.md) · [All scores](scores.csv) · [Evidence](results.json) · [Verifier](verify.py)
 
 **Use planned validation for now.** On five new datasets, adaptive search increased mean test MAE by **3.47%** versus planned validation. It recorded **0 wins, 6 ties and 9 losses** in 15 paired runs. Removing any single dataset still left an increase of 2.36% to 4.34%. The adaptive strategy remains opt-in.
 
