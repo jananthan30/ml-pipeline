@@ -2,7 +2,7 @@
 
 **Give a coding agent a prediction problem and a way to check its own work.** The scientist runs experiments, an independent reviewer can challenge the next decision, and Python checks the evidence before the workflow advances.
 
-[Scientific memory · v0.8](#does-scientific-memory-help) · [Uncertainty results](#does-uncertainty-aware-selection-help) · [Planning study](#does-planning-improve-reflection) · [Bike forecast](#does-reflection-help) · [Run a study](#start-an-autonomous-study) · [Install the skill](#install) · [Inspect the safeguards](#hook-and-runtime-checks)
+[Adaptive search · v0.9](#can-memory-choose-better-experiments) · [Scientific memory · v0.8](#does-scientific-memory-help) · [Uncertainty results](#does-uncertainty-aware-selection-help) · [Planning study](#does-planning-improve-reflection) · [Bike forecast](#does-reflection-help) · [Run a study](#start-an-autonomous-study) · [Install the skill](#install) · [Inspect the safeguards](#hook-and-runtime-checks)
 
 ```mermaid
 flowchart LR
@@ -17,6 +17,55 @@ flowchart LR
 ```
 
 The full workflow has [16 steps](skills/ml-pipeline/references/autonomous.md). An idea can arise at any step. The agent records the evidence, proposes a check and schedules it for the right time. After the final freeze, new ideas belong to a future study.
+
+## Can memory choose better experiments?
+
+**v0.9.0 adds an opt-in adaptive search for tabular regression with MAE.** The agent can use earlier studies to reserve a missing model family, use validation errors to choose the fourth trial and allow either reference model to win. Before training, a separate AI review asks which mistakes the average error could hide.
+
+**Use planned validation for now.** On five new datasets, adaptive search increased mean test MAE by **3.47%** versus planned validation. It recorded **0 wins, 6 ties and 9 losses** in 15 paired runs. Removing any single dataset still left an increase of 2.36% to 4.34%. The adaptive strategy remains opt-in.
+
+[Explore all 15 paired runs](benchmarks/adaptive/explore.html) · [Compare all ten policies](benchmarks/adaptive/README.md) · [Download scores](benchmarks/adaptive/scores.csv) · [Check the calculations](benchmarks/adaptive/verify.py)
+
+Download the HTML file and open it locally. Pick a task, seed and comparison policy. Amber highlights the trials that changed. Read the objective review, inspect the validation errors and omit one dataset to see how much it affected the overall result.
+
+| Test MAE ↓ | Planned | Family | Correction | Baselines | Adaptive |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Diamonds · USD | **496.08** | 515.86 | **496.08** | **496.08** | 515.86 |
+| Garment · ratio | **0.1041** | **0.1041** | 0.1123 | **0.1041** | 0.1123 |
+| News · shares | **2,159.71** | **2,159.71** | 2,191.72 | **2,159.71** | 2,191.72 |
+| Posts · reach | 8,282.25 | 8,282.25 | 8,282.25 | 8,282.25 | 8,282.25 |
+| NOx · mg/m³ | **13.07** | **13.07** | 13.59 | **13.07** | 13.59 |
+| Mean error change | Reference | +0.80% | +2.67% | 0.00% | +3.47% |
+
+Each row reports held-out MAE averaged over three runs. Lower is better. Family, correction and baselines each change one part of planned validation. Adaptive combines the three. The same 16 historical studies were available for every new task.
+
+<details>
+<summary><strong>What did the agent learn?</strong></summary>
+
+- **Memory crowded out a useful model.** In the first diamond run the agent reserved a forest, removing quadratic ridge. That increased held-out MAE by $59.36 in this run. The second reservation kept quadratic ridge, and the winner stayed the same.
+- **The correction rule replaced a valuable trial.** In eight runs the ordinary fourth choice was absolute-error boosting (B2) and won. The correction rule tried a different model each time. It gave up all eight wins, accounting for 2.67 percentage points of the 3.47% overall increase.
+- **The objective review exposed a tradeoff.** For the highest-share quarter of news articles, mean underprediction fell from 6,630 to 6,080 shares. For the lowest quarter, mean overprediction rose from 727 to 1,039. Overall MAE increased 1.48%. These are descriptive slice results. The agent kept the original metric.
+- **Neither baseline displaced a winner.** Competing with the training mean and scaled ridge cost no additional trial slots. Their eligibility had zero effect on test error here.
+
+</details>
+
+<details>
+<summary><strong>Run v0.9 with AI handling all four gates</strong></summary>
+
+Start in a fresh project with the [required environment](#start-an-autonomous-study). Keep a stable dataset identifier across different splits of the same data.
+
+```bash
+python3 lib/mlpipeline_agent.py --project /path/to/study run \
+  --mode autonomous --strategy adaptive --experiments 4 \
+  --dataset-id orders-v1 --memory "$HOME/.ml-pipeline/studies.sqlite" \
+  --objective "Predict delivery time in hours from fields known at checkout in orders.csv. Evaluate on later dates and minimize MAE."
+```
+
+The first three trials investigate distinct families. The fourth addresses a measured error pattern. With at least five slots, `--challenger` can independently challenge a further experiment. Use `--selection uncertainty` to rank candidates and baselines on the same validation and fold evidence. These options are independent of the default validation rule.
+
+The agent saves the reviewed objective, experiments, unsuccessful ideas, competing baselines and verified final score after Gate D. Keep the database private. New studies read aggregate validation evidence. The final score stays out of the ranking and proposal rules.
+
+</details>
 
 ## Does scientific memory help?
 

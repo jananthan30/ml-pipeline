@@ -66,6 +66,9 @@ def snapshot(root, names):
 
 
 def unchanged(root, run):
+    if run.get("references"):
+        files = run["references"]["files"]
+        require(snapshot(root, files) == files, "baseline evidence changed")
     for gate, hashes in run["gates"].items():
         require(snapshot(root, hashes) == hashes, f"Gate {gate} evidence changed after review")
     if run["frozen"]:
@@ -140,6 +143,9 @@ def verify(root, run):
         verify_plan(root)
     if step >= 9:
         scores(root, "baseline.json", contract, ("dummy", "simple"))
+    if step == 9 and run.get("strategy") == "adaptive":
+        from mlpipeline_adaptive import baselines
+        return baselines(root, run)["files"]
     if step >= 12:
         result = scores(root, "validation.json", contract, ("score",))
         require(text(result["description"]), "describe the evaluated candidate")

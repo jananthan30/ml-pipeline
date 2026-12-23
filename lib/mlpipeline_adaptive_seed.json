@@ -1,0 +1,111 @@
+[
+  {
+    "dataset": "uci:294",
+    "train": 1199,
+    "features": 4,
+    "scheme": "group",
+    "metric": "mae",
+    "direction": "min",
+    "fingerprints": [
+      "49837a9bef879ae4643ad11f75e52bd1c8eb16c0e09326036eec8ba460c15797",
+      "76fea7a0d5db024861a7a5851801cafa2a8a1407fec67f78d4b6763cbcd1d03d",
+      "ba7e501dca6f76085a7e1393e4b7e9e8b810f585490ca7aa2ddcfc49d90ccb8f"
+    ],
+    "effects": [
+      [
+        "boost",
+        "forest",
+        -0.03044527180973744
+      ],
+      [
+        "boost",
+        "kernel",
+        0.03489657166961502
+      ]
+    ],
+    "report_sha256": "faac11183afbd4830828496f2a8f26e388f40a2a68bc1300c320f2178ac06323"
+  },
+  {
+    "dataset": "uci:320",
+    "train": 389,
+    "features": 9,
+    "scheme": "group",
+    "metric": "mae",
+    "direction": "min",
+    "fingerprints": [
+      "a4c7d5e741f47bcaf8a72f5937ea9601827ea5a9a9b29c6e2fd231e92e335a5a",
+      "06bce9be09f824b98d1b798512927f4e9bf2b3bc933695aa1ec3eb16e74c457c",
+      "ccc7b157e45a016de553f48d41d266900db8396afee915f6745734a821d8423e"
+    ],
+    "effects": [
+      [
+        "boost",
+        "forest",
+        -0.028207027043497146
+      ],
+      [
+        "boost",
+        "kernel",
+        -0.18129695520937505
+      ],
+      [
+        "boost",
+        "quadratic",
+        -0.11474574241016744
+      ]
+    ],
+    "report_sha256": "faac11183afbd4830828496f2a8f26e388f40a2a68bc1300c320f2178ac06323"
+  },
+  {
+    "dataset": "uci:360",
+    "train": 196,
+    "features": 8,
+    "scheme": "time",
+    "metric": "mae",
+    "direction": "min",
+    "fingerprints": [
+      "4121e46fbfcbe8a92f62e81ff6bdf927d2e4153ddec2af4b9ef14b5e7e8cdfb8",
+      "7e99d959744647fa8fcef0f4f4e121ce743c90ab92619021b713c4830b777372",
+      "2b5e8f02a40def8e19647f408b5af98bc9e41677d289cf74a60fc860a6fad1e7"
+    ],
+    "effects": [
+      [
+        "boost",
+        "kernel",
+        -0.015593511238067181
+      ],
+      [
+        "boost",
+        "quadratic",
+        -0.028992138730775607
+      ]
+    ],
+    "report_sha256": "faac11183afbd4830828496f2a8f26e388f40a2a68bc1300c320f2178ac06323"
+  },
+  {
+    "dataset": "uci:374",
+    "train": 329,
+    "features": 10,
+    "scheme": "time",
+    "metric": "mae",
+    "direction": "min",
+    "fingerprints": [
+      "182fd813a19ba2597ef49767e5e704926048dba2b35db1fda308399df80e4948",
+      "578bf1eb9bf286272724b952543641fe6a8af8e0c40e218576932dbf12a4da10",
+      "a2d8f28125341d30f65c70a5739d666ff5a0b79f4bb988123fae7bbd2d576b80"
+    ],
+    "effects": [
+      [
+        "boost",
+        "forest",
+        -0.18660093005842193
+      ],
+      [
+        "boost",
+        "kernel",
+        -0.2553178042460178
+      ]
+    ],
+    "report_sha256": "faac11183afbd4830828496f2a8f26e388f40a2a68bc1300c320f2178ac06323"
+  }
+]

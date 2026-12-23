@@ -35,5 +35,6 @@ def memory(run):
 def search_context(run):
     completed = len(run["experiments"]) - run.get("plan_start", 0)
     plan = run.get("plan")
-    return dict(plan=plan, required=reserved(plan, completed), memory=memory(run),
+    required = run.get("correction") if completed == len(SLOTS) else reserved(plan, completed)
+    return dict(plan=plan, required=required, memory=memory(run),
                 remaining=run["max_experiments"] - len(run["experiments"]))

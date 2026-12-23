@@ -167,3 +167,31 @@ The historical prior is observational. Test a hypothesis against current develop
 evidence and retain the controller's choice. Never read or modify the study archive,
 the workflow file or held-out outcomes to plan a trial. The controller alone records
 a completed study after Gate D.
+
+## Adaptive search in v0.9
+
+Use this section when strategy is adaptive. It is for tabular regression with minimized
+MAE. Record the eligible integer feature_count in contract.json. The objective reviewer
+will identify a potential cost of the chosen metric and a quartile to inspect. Address
+it at Gate A, in validation and during error analysis. Never silently change the metric.
+
+1. At step 9 save both reloadable complete pipelines in dummy.bin and simple.bin.
+   Use the training mean and a scaled ridge regression. Write their validation MAEs
+   under dummy and simple in baseline.json. For uncertainty selection also write
+   selection_hash and a fold_scores object keyed by dummy and simple, each containing
+   the three scores on the same locked folds. Leave all three files unchanged.
+2. The independent planner should return exact action codes from recipes. Start
+   with B0 and choose two other distinct families. The controller may replace the
+   third slot using prior evidence. Use the controller's final plan.
+3. Steps 10–12 must implement search.required.action whenever reserved, including
+   the fourth trial. Apply training-only preprocessing. Use the supplied recipe
+   family and code verbatim in validation.json as family and recipe. Also supply
+   numeric training_mae, low_bias and high_bias. Bias is mean prediction minus
+   observation for rows at or below the validation target's 25th percentile and
+   at or above its 75th percentile respectively. Keep the original validation score.
+   A reviewer can request further experiments within budget after trial four.
+   Only use untried recipes. An optional challenger can participate from trial five.
+4. Compare both biases with the incumbent and discuss the audited risk. The
+   controller ranks by local evidence. Baselines may win without extra trials.
+   At step 13 reload selected.path, which may be a baseline file. Validate the
+   selected metric before the single final test. Never access the study archive.

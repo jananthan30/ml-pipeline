@@ -14,6 +14,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import mlpipeline_checks as checks
+import mlpipeline_adaptive as adaptive
 import mlpipeline_memory as memory
 from mlpipeline_checks import GATES, GUARD, RECEIPT, artifact, digest, read, require, snapshot, text
 from mlpipeline_codex import invoke
@@ -43,23 +44,28 @@ def start(root, objective, mode, max_calls=120, experiments=10, patience=3, stra
           selection="validation", challenger=False, dataset_id=None, memory_path=None):
     require(text(objective) and mode in ("supervised", "autonomous"), "specify an objective and mode")
     require(min(max_calls, experiments, patience) >= 1, "budgets must be positive")
-    require(strategy in ("reflection", "planned", "meta"), "unknown search strategy")
+    require(strategy in ("reflection", "planned", "meta", "adaptive"), "unknown search strategy")
     require(selection in ("uncertainty", "validation"), "unknown selection method")
+    if strategy == "adaptive":
+        require(4 <= experiments <= len(adaptive.MENU), "adaptive search needs 4 to 12 trials")
+        require(not challenger or experiments > 4, "challenger needs a fifth adaptive slot")
     if challenger:
-        require(experiments > (len(SLOTS) if strategy in ("planned", "meta") else 1),
+        require(experiments > (len(SLOTS) if strategy in ("planned", "meta", "adaptive") else 1),
                 "challenger needs room for an adaptive experiment")
-    if strategy in ("planned", "meta"):
+    if strategy in ("planned", "meta", "adaptive"):
         require(experiments >= len(SLOTS), "planned search requires at least three experiments")
     settings = {}
-    if strategy == "meta":
+    if strategy in ("meta", "adaptive"):
         ident = memory.key(dataset_id)
         path = (Path(memory_path).expanduser() if memory_path else root.parent / ".mlpipeline-memory.sqlite").resolve()
         require(not path.is_relative_to(root.resolve()), "keep scientific memory outside ml_pipeline/")
         prior = memory.snapshot(path)
+        if strategy == "adaptive":
+            prior = adaptive.history(prior)
         settings = dict(dataset_id=ident, memory_path=str(path), study_id=secrets.token_hex(16),
                         prior=prior, prior_hash=memory.checksum(prior))
     else:
-        require(dataset_id is None and memory_path is None, "memory options require --strategy meta")
+        require(dataset_id is None and memory_path is None, "memory options require --strategy meta or adaptive")
     root.mkdir(exist_ok=True)
     require(not any(root.iterdir()), "use a fresh ml_pipeline/ or resume the existing study")
     shutil.copyfile(LIB / "mlpipeline_guard.py", root / "guard.py")
@@ -100,6 +106,12 @@ def rewind(run, target, reason, *, experiment=False):
             idea.pop("resolved_at")
             idea.pop("resolution")
             idea["status"] = "pending"
+    if target <= 3:
+        run.pop("audit", None)
+    if target <= 9:
+        run.pop("references", None)
+        run.pop("correction", None)
+        run.pop("initial_plan", None)
     if target <= 9 and run.get("plan"):
         event(run, "invalidate_plan", reason=reason, plan=run.pop("plan"))
         run.pop("plan_start")
@@ -164,7 +176,7 @@ def retain(root, run):
     improved = improves(best, ranking, direction)
     trial = dict(**ranking, score=result["score"], description=result["description"], improved=improved,
                  digest=digest(root / "candidate.bin"), number=len(run["experiments"]) + 1)
-    if run.get("strategy") in ("planned", "meta") and run.get("plan"):
+    if run.get("strategy") in ("planned", "meta", "adaptive") and run.get("plan"):
         family = result.get("family")
         required = search_context(run)["required"]
         require(text(family) and (not required or required["family"] == family),
@@ -172,6 +184,13 @@ def retain(root, run):
         require(all(t["digest"] != trial["digest"] for t in run["experiments"][run["plan_start"]:]),
                 "candidate repeats an already tested artifact")
         trial["family"] = family
+        if run["strategy"] == "adaptive":
+            recipe = result.get("recipe")
+            require(recipe in adaptive.MENU and adaptive.MENU[recipe][0] == family
+                    and (not required or recipe == required["action"]), "incorrect adaptive recipe")
+            require(all(t["recipe"] != recipe for t in run["experiments"][run["plan_start"]:]),
+                    "adaptive recipe already tested")
+            trial.update(recipe=recipe, **adaptive.diagnostic(result))
     run["experiments"].append(trial)
     if improved:
         name = f"retained/{trial['number']}.bin"
@@ -195,7 +214,7 @@ def advance(root, run):
                              files=snapshot(root, [best["path"], "errors.md", "contract.json"]))
         event(run, "freeze", selected=best)
     if step == 16:
-        if run.get("strategy") == "meta":
+        if run.get("strategy") in ("meta", "adaptive"):
             memory.commit(root, run, checks.verify_receipt(root, run))
         run.update(status="complete", reason="Final audit complete. No deployment performed.")
     else:
@@ -232,8 +251,15 @@ def decide(root, run, work, review, hashes, answers):
         record_idea(run, idea, "pending")
     for item in due(run):
         item.update(resolution=answers[item["id"]], resolved_at=step, status="resolved")
+    if step == 9 and run.get("strategy") == "adaptive":
+        run["references"] = adaptive.baselines(root, run)
     if step == 12:
         retain(root, run)
+        if run.get("strategy") == "adaptive":
+            trials = run["experiments"][run["plan_start"]:]
+            if len(trials) == 3:
+                run["correction"] = adaptive.correction(trials, run["audit"]["focus"])
+                event(run, "correction", reason=run["correction"]["hypothesis"])
         # A reviewer can reject unsafe or invalid work. A valid local optimum must
         # not consume a slot reserved for a different kind of model.
         required = search_context(run)["required"] if run.get("plan") else None
@@ -251,6 +277,9 @@ def decide(root, run, work, review, hashes, answers):
                 return rewind(run, 10, review["reason"], experiment=True)
             record_idea(run, idea, "future")
             event(run, "stop_search", reason="Experiment budget or patience exhausted")
+        if run.get("strategy") == "adaptive":
+            run["best"] = adaptive.select(root, run["references"], run["best"])
+            event(run, "baseline_comparison", reason="Selected " + run["best"]["recipe"])
     if step in GATES:
         gate = GATES[step]
         if run["mode"] == "supervised":
@@ -263,10 +292,11 @@ def decide(root, run, work, review, hashes, answers):
 
 def context(run):
     step = run["step"]
-    search = search_context(run) if run.get("strategy") in ("planned", "meta") else None
+    search = search_context(run) if run.get("strategy") in ("planned", "meta", "adaptive") else None
     return dict(objective=run["objective"], mode=run["mode"], step=step, task=TITLES[step], search=search,
                 selection=run.get("selection", "validation"), challenger=run.get("challenger", False),
-                strategy=run.get("strategy", "reflection"), transfer=run.get("meta"),
+                strategy=run.get("strategy", "reflection"), transfer=run.get("meta"), objective_review=run.get("audit"),
+                recipes=adaptive.MENU if run.get("strategy") == "adaptive" else None,
                 gate=GATES.get(step), passed=list(run["gates"]), feedback=run["reason"],
                 due_insights=due(run), previous_decisions=run["history"][-8:],
                 experiments=run["experiments"], selected=run["best"], frozen=run["frozen"],
@@ -295,6 +325,8 @@ def challenge(root, run, backend, review, timeout):
     idea_valid(proposed)
     require(proposed and proposed["target_step"] == 10 and text(review["reason"]), "invalid experiment")
     completed = len(run["experiments"]) + 1
+    if (run.get("strategy") == "adaptive" and completed - run["plan_start"] < 4):
+        return review
     if (completed >= run["max_experiments"] or
             (run.get("plan") and completed - run["plan_start"] < len(SLOTS))):
         return review
@@ -332,16 +364,24 @@ def tick(root, run, backend, timeout):
     step = run["step"]
     checks.unchanged(root, run)
     require(digest(root / "guard.py") == run["guard_hash"], "guard library changed")
-    if step == 10 and run.get("strategy") in ("planned", "meta") and not run.get("plan"):
-        require(run["max_experiments"] - len(run["experiments"]) >= len(SLOTS),
+    if step == 10 and run.get("strategy") in ("planned", "meta", "adaptive") and not run.get("plan"):
+        slots = 4 if run["strategy"] == "adaptive" else len(SLOTS)
+        require(run["max_experiments"] - len(run["experiments"]) >= slots,
                 "insufficient experiments to plan on this preparation")
-        if run.get("strategy") == "meta":
+        if run.get("strategy") in ("meta", "adaptive"):
             require(memory.checksum(run["prior"]) == run["prior_hash"], "scientific memory changed")
             run["meta"] = memory.learn(run["prior"], memory.traits(root, run["dataset_id"]))
             event(run, "transfer", reason=run["meta"]["reason"], sources=run["meta"]["sources"])
         planner = dict(context(run), contract=read(root, "contract.json"),
                        baselines=read(root, "baseline.json"))
+        if run["strategy"] == "adaptive":
+            planner["transfer"] = None  # Elicit an independent proposal before reserving a family.
         plan = validate_plan(call(root, run, backend, "planner", planner, timeout))
+        if run["strategy"] == "adaptive":
+            run["initial_plan"] = plan
+            plan = adaptive.allocate(plan, run["meta"])
+            if plan != run["initial_plan"]:
+                event(run, "reserve_family", reason=plan["alternative"]["hypothesis"])
         checks.unchanged(root, run)
         run.update(plan=plan, plan_start=len(run["experiments"]))
         event(run, "plan", plan=plan)
@@ -376,6 +416,14 @@ def tick(root, run, backend, timeout):
         if run["frozen"]:
             raise
         return rewind(run, step, f"Verifier rejected step {step}: {exc}")
+    if step == 3 and run.get("strategy") == "adaptive":
+        contract = read(root, "contract.json")
+        require(memory.key(contract["metric"]) == "mae" and contract["direction"] == "min",
+                "adaptive recipes currently require tabular regression with minimized MAE")
+        audit = call(root, run, backend, "auditor", dict(contract=contract), timeout)
+        run["audit"] = adaptive.audit(audit)
+        payload["objective_review"] = audit
+        event(run, "objective_review", reason=audit["risk"])
     review = call(root, run, backend, "reviewer", dict(payload, work=work), timeout)
     review = challenge(root, run, backend, review, timeout)
     require(checks.verify(root, run) == hashes, "evidence changed during review")
@@ -407,6 +455,17 @@ def report(root, run):
             lines.extend([f"**{result['outcome']}** · {result['evidence']}", ""])
         if "review" in item:
             lines.extend([item["review"], ""])
+    if run.get("audit"):
+        audit = run["audit"]
+        lines += ["## Objective review", "", audit["risk"], "", audit["diagnostic"], ""]
+    if run.get("correction"):
+        lines += ["## Targeted experiment", "", run["correction"]["hypothesis"],
+                  run["correction"]["check"], ""]
+    if run.get("references"):
+        lines += ["## Eligible baselines", ""]
+        for ref in run["references"]["models"]:
+            lines.append(f"- {ref['recipe']} · validation {ref['score']} · rank {ref['selection_score']}")
+        lines.append("")
     if run.get("plan"):
         lines += ["## Planned exploration", ""]
         for slot in SLOTS:
@@ -422,6 +481,9 @@ def report(root, run):
     lines += ["## Validation history", "", f"Selection method · {run.get('selection', 'validation')}", ""]
     for trial in run["experiments"]:
         lines.append(f"- Trial {trial['number']} · validation {trial['score']} · {trial['description']}")
+        if "recipe" in trial:
+            lines.append(f"  - {trial['recipe']} · lower bias {trial['low_bias']:.5g}"
+                         f" · upper bias {trial['high_bias']:.5g}")
         if "meta_adjustment" in trial:
             lines.append(f"  - {trial['family']} · history from {trial['meta_sources']} datasets"
                          f" · adjustment {trial['meta_adjustment']:+.6g} · rank {trial['selection_score']:.6g}")
@@ -471,8 +533,8 @@ def main(argv=None):
     new = sub.add_parser("run", help="create a study and run Codex")
     new.add_argument("--objective", required=True)
     new.add_argument("--mode", choices=("autonomous", "supervised"), required=True)
-    new.add_argument("--strategy", choices=("reflection", "planned", "meta"), default="reflection",
-                     help="planned reserves three distinct approaches, meta also learns from completed studies")
+    new.add_argument("--strategy", choices=("reflection", "planned", "meta", "adaptive"), default="reflection",
+                     help="adaptive uses history to allocate trials, audit errors and let baselines compete")
     new.add_argument("--dataset-id", help="stable dataset identity across splits and studies, required for meta")
     new.add_argument("--memory", type=Path, help="local SQLite study archive shared by meta runs")
     new.add_argument("--selection", choices=("uncertainty", "validation"), default="validation",

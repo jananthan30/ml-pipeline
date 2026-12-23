@@ -21,6 +21,11 @@ PLAN = obj(opening=APPROACH, explore=APPROACH, alternative=APPROACH)
 INSIGHT = {"anyOf": [obj(hypothesis=STRING, evidence=STRING, check=STRING, target_step={"type": "integer"}),
                      {"type": "null"}]}
 CHALLENGE = obj(hypothesis=STRING, evidence=STRING, check=STRING, target_step={"type": "integer", "enum": [10]})
+AUDIT = obj(risk=STRING, diagnostic=STRING, focus=choice("upper", "lower", "both"))
+AUDITOR = """Review this proposed regression objective using only the supplied contract.
+Identify a concrete cost that mean absolute error might hide. Pick the upper, lower or both
+observed target quartiles for a signed error diagnostic. Explain what to check and why.
+Do not change the objective, propose deployment, use tools or request any held-out data."""
 JUDGMENT = obj(winner=choice("A", "B"), reason=STRING)
 WORK = obj(status=choice("DONE", "BLOCKED"), summary=STRING, evidence=STRING, insight=INSIGHT,
            resolutions={"type": "array", "items": obj(id={"type": "integer"},
@@ -50,6 +55,8 @@ PLANNER = """Act as a read-only experimental planner. Inspect only development e
 Use the data profile, approved features, baselines and insight memory. Plan three materially different,
 feasible modeling approaches, each with a short distinct family label, a concrete action, a hypothesis
 and a check against the contracted validation metric. Include a simple competitive approach.
+For strategy adaptive return the exact action code and family from recipes, B0 for opening
+and two different non-boost families. The hypothesis and check remain descriptive.
 Do not rephrase one approach three ways or substitute tuning parameters for a different family.
 Do not fit models, change files, inspect holdout data or request deployment.
 """
@@ -76,7 +83,7 @@ Give a concise reason citing specific evidence, including why a proposed idea wa
 
 
 def invoke(project, role, context, timeout):
-    instructions, response = {"planner": (PLANNER, PLAN), "scientist": (WRITER, WORK),
+    instructions, response = {"auditor": (AUDITOR, AUDIT), "planner": (PLANNER, PLAN), "scientist": (WRITER, WORK),
                               "challenger": (BLIND, CHALLENGE), "judge": (JUDGE, JUDGMENT),
                               "reviewer": (CRITIC, REVIEW)}[role]
     prompt = RULES + instructions + "\n" + json.dumps(context, ensure_ascii=False)
@@ -88,7 +95,7 @@ def invoke(project, role, context, timeout):
                    "--output-schema", str(schema), "--output-last-message", str(last), "-"]
         # No model-generated command strings and no shell interpolation.
         with (Path(tmp) / "stderr").open("w+") as errors:
-            cwd = tmp if role in ("challenger", "judge") else project
+            cwd = tmp if role in ("challenger", "judge", "auditor") else project
             result = subprocess.run(command, input=prompt, text=True, cwd=cwd, timeout=timeout,
                                     stdout=subprocess.DEVNULL, stderr=errors)
             if result.returncode:
