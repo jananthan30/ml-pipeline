@@ -1,0 +1,71 @@
+WEBVTT
+
+00:00:00.140 --> 00:00:02.750
+Can one prompt turn a spreadsheet
+of breast biopsies
+
+00:00:02.750 --> 00:00:04.530
+into a model you can inspect?
+
+00:00:04.750 --> 00:00:06.140
+I asked ML Pipeline
+
+00:00:06.140 --> 00:00:08.630
+to predict class from biopsy.csv.
+
+00:00:08.770 --> 00:00:10.960
+These are 699 public records
+
+00:00:10.960 --> 00:00:12.920
+from Wisconsin.
+
+00:00:13.270 --> 00:00:14.670
+Here’s the catch.
+
+00:00:14.740 --> 00:00:17.770
+Some sample codes
+appear more than once.
+
+00:00:17.930 --> 00:00:19.200
+So I grouped them.
+
+00:00:19.320 --> 00:00:20.930
+Codex checked that none crossed
+
+00:00:20.930 --> 00:00:22.880
+between training and testing.
+
+00:00:23.060 --> 00:00:25.100
+The plugin compared three models.
+
+00:00:25.230 --> 00:00:27.580
+Logistic regression
+came out on top.
+
+00:00:27.790 --> 00:00:29.560
+Only then did it open
+
+00:00:29.560 --> 00:00:31.970
+the 138 test records.
+
+00:00:32.030 --> 00:00:33.490
+Average precision?
+
+00:00:33.500 --> 00:00:35.640
+0.989.
+
+00:00:35.770 --> 00:00:37.020
+That measures ranking.
+
+00:00:37.060 --> 00:00:39.470
+This is a research demo,
+not a diagnosis.
+
+00:00:39.650 --> 00:00:41.540
+You get the model, the report,
+
+00:00:41.620 --> 00:00:43.430
+and four notebooks you can edit.
+
+00:00:43.580 --> 00:00:44.930
+Try it on GitHub.

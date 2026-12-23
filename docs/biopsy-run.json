@@ -1,0 +1,193 @@
+{
+  "host": "codex",
+  "active_step": null,
+  "completed_steps": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16
+  ],
+  "status": "complete",
+  "reason": "Final audit complete. No deployment performed.",
+  "ai_calls": 4,
+  "seconds": 83.418,
+  "controller_dispatches": 45,
+  "gates": [
+    "A",
+    "B",
+    "C",
+    "D"
+  ],
+  "input_sha256": "49ec3e249447e9dee78173cbff56ecd2c18efe7c133f91d14f37dd13ecd82f1a",
+  "source_rows": 699,
+  "profile_scope": "training partition only",
+  "shape": [
+    415,
+    11
+  ],
+  "target": "class",
+  "task": "binary",
+  "nulls": 8,
+  "duplicates": 0,
+  "suspects": [],
+  "time": null,
+  "group": "ID",
+  "kinds": {
+    "ID": "categorical",
+    "V1": "numeric",
+    "V2": "numeric",
+    "V3": "numeric",
+    "V4": "numeric",
+    "V5": "numeric",
+    "V6": "numeric",
+    "V7": "numeric",
+    "V8": "numeric",
+    "V9": "numeric",
+    "class": "categorical"
+  },
+  "contract": {
+    "target": "class",
+    "unit": "Historical Wisconsin samples. Predict benign or malignant from nine cell measurements, grouping repeated sample codes and excluding ID. Positive label malignant. Reproduction for education only, no clinical use.",
+    "horizon": "same row at observation time",
+    "available_information": "V1, V2, V3, V4, V5, V6, V7, V8, V9",
+    "metric": "average_precision",
+    "direction": "max",
+    "time_col": null,
+    "group_col": "ID",
+    "leakage_resolutions": {}
+  },
+  "features": [
+    "V1",
+    "V2",
+    "V3",
+    "V4",
+    "V5",
+    "V6",
+    "V7",
+    "V8",
+    "V9"
+  ],
+  "unlabeled_rows_removed": 0,
+  "split": {
+    "split": "group",
+    "n_train": 415,
+    "n_val": 138,
+    "n_test": 138,
+    "duplicates_dropped": 8,
+    "grouping_key": "ID",
+    "groups_spanning_partitions": 0
+  },
+  "preprocessing": "Median and scaling, modal and one-hot categories. Fit inside each training pipeline.",
+  "baseline": {
+    "metric": "average_precision",
+    "split": "validation",
+    "dummy": 0.39855072463768115,
+    "simple": 0.996963144355866
+  },
+  "validation": [
+    {
+      "metric": "average_precision",
+      "split": "validation",
+      "family": "linear",
+      "score": 0.996963144355866,
+      "description": "LogisticRegression(max_iter=1000)"
+    },
+    {
+      "metric": "average_precision",
+      "split": "validation",
+      "family": "boosting",
+      "score": 0.979566103968524,
+      "description": "GradientBoostingClassifier(max_depth=2, n_estimators=40, random_state=17)"
+    },
+    {
+      "metric": "average_precision",
+      "split": "validation",
+      "family": "extra trees",
+      "score": 0.9900418801131814,
+      "description": "ExtraTreesClassifier(min_samples_leaf=2, n_estimators=48, n_jobs=1,\n                     random_state=17)"
+    }
+  ],
+  "uncertainty": {
+    "split": "validation",
+    "metric": "average_precision",
+    "resamples": 200,
+    "interval_95": [
+      0.9894120907252679,
+      1.0
+    ],
+    "note": "Descriptive after selection. Time splits omit the exchangeable bootstrap.",
+    "log_loss": 0.0776407280847503,
+    "brier": 0.02463700719890932
+  },
+  "selected": "linear",
+  "errors": "Misclassified 5 of 138 validation examples. Confidence minus accuracy 0.003154. Check minority-class overlap on new examples.",
+  "slices": {
+    "class 1": 0.012048192771084338,
+    "class 2": 0.07272727272727272
+  },
+  "holdout": 0.9891779691853155,
+  "monitoring": "Monitor null rates, input ranges and prediction drift. Check average_precision as labels arrive. If the metric worsens by 10% relative to validation on two consecutive batches, restart at step 1 with a new future holdout.",
+  "version": "1.3.0",
+  "command": [
+    "./ml-pipeline",
+    "ask",
+    "Predict class from biopsy.csv",
+    "--group",
+    "ID",
+    "--mode",
+    "fast",
+    "--host",
+    "codex",
+    "--objective",
+    "Historical Wisconsin samples. Predict benign or malignant from nine cell measurements, grouping repeated sample codes and excluding ID. Positive label malignant. Reproduction for education only, no clinical use."
+  ],
+  "context": "Historical demonstration on the previous biopsy benchmark partition. One held-out evaluation within this run. No new independent cohort. Elapsed time includes a pause at Gate A for filming approval. All four reviews were performed by Codex.",
+  "decisions": [
+    {
+      "step": 3,
+      "decision": "PASS",
+      "reason": "The prediction contract defines malignant as positive, uses nine observation-time measurements, reserves ID for grouping, and specifies average precision for an educational benchmark.",
+      "host": "codex",
+      "seconds": 5.526
+    },
+    {
+      "step": 8,
+      "decision": "PASS",
+      "reason": "No ID groups span partitions, ID is excluded from features, and preprocessing is fitted within each training pipeline.",
+      "host": "codex",
+      "seconds": 6.457
+    },
+    {
+      "step": 12,
+      "decision": "PASS",
+      "reason": "Logistic regression achieved the highest validation average precision (0.996963), with no holdout tuning.",
+      "host": "codex",
+      "seconds": 5.373
+    },
+    {
+      "step": 16,
+      "decision": "PASS",
+      "reason": "The single locked holdout evaluation achieved 0.989178 average precision, and monitoring defines a measurable retraining trigger with a fresh holdout.",
+      "host": "codex",
+      "seconds": 5.379
+    }
+  ],
+  "test_receipt": {
+    "test_fingerprint": "51a10e48067221fb6d72f60f1b0f29fe55729f3687cf96b0cdea4aa2b84299f7",
+    "metric": "average_precision",
+    "score": 0.9891779691853155
+  },
+  "source": "W. Wolberg, Breast Cancer Wisconsin (Original), UCI via MASS biopsy. https://doi.org/10.24432/C5HP4Z (CC BY 4.0). Removed row names, CSV resaved with pandas."
+}

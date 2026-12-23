@@ -1,0 +1,32 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Complete | ML Pipeline</title>
+<style>
+*{box-sizing:border-box}body{font:16px/1.45 system-ui,sans-serif;color:#0b294b;margin:0;overflow-wrap:anywhere}
+main{width:min(1160px,90%);margin:auto;padding:26px 0}header,aside,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid #ccdae5;padding-bottom:18px;justify-content:space-between}
+header strong{font-size:22px;letter-spacing:-.7px}aside span{border:1px solid #ccd7e5;border-radius:8px;padding:5px 11px}
+.passed,.done span{background:#0b294b;color:white}main>div{display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:6%;margin-top:20px}
+h1,h2{font:normal clamp(35px,4vw,56px)/1.05 Georgia,serif;letter-spacing:-.04em;margin:16px 0}
+h2{font-size:30px;margin:26px 0 12px}b,a{color:#144a7d}p{color:#354e66;margin:10px 0}
+ol{list-style:none;margin:0;padding:0}li{display:flex;align-items:center;gap:11px;font-size:14px;padding:4px 0}
+li span{display:grid;place-items:center;width:25px;height:25px;border-radius:50%;font-size:13px}
+.waiting span{background:#eaf1f9}.current span{background:#ffc334}.current{font-weight:700}
+progress{width:100%;height:15px;accent-color:#14558b}.result{padding:17px 20px;background:#edf5fa;border-radius:12px;margin:18px 0;font-size:18px}
+table{width:100%;text-align:left;border-collapse:collapse}td,th{border-bottom:1px solid #cfdae5;padding:6px 0}td+td,th+th{text-align:right}
+summary{cursor:pointer;font-weight:600}details,nav{margin:18px 0}
+@media(max-width:760px){main>div{display:flex;flex-direction:column}aside{font-size:13px;gap:7px}}
+</style></head><body><main>
+<header><strong>ML Pipeline</strong><aside>Codex reviews <span class="passed">A ✓</span><span class="passed">B ✓</span><span class="passed">C ✓</span><span class="passed">D ✓</span></aside></header><p>Recorded demonstration on the historical Wisconsin data. This is a reproduction on an existing benchmark split. Research use only. The elapsed time includes a filming pause for approval.</p>
+<div><section><p>Predict class &nbsp; / &nbsp; 16 of 16 steps</p><h1>Complete</h1>
+<progress value="16" max="16" aria-label="Completed steps"></progress><p>Final audit complete. No deployment performed.</p>
+<div class="result">Selected model &nbsp; <b>linear</b><br>
+Held-out average_precision &nbsp; <b>0.989178</b></div>
+<h2>Validation</h2><table><tr><th>Model</th><th>average_precision</th></tr><tr><td>linear</td><td>0.99696</td></tr><tr><td>boosting</td><td>0.97957</td></tr><tr><td>extra trees</td><td>0.99004</td></tr></table>
+<h2>AI decisions</h2><p><b>Gate D · PASS</b><br>The single locked holdout evaluation achieved 0.989178 average precision, and monitoring defines a measurable retraining trigger with a fresh holdout.</p><p><b>Gate C · PASS</b><br>Logistic regression achieved the highest validation average precision (0.996963), with no holdout tuning.</p><p><b>Gate B · PASS</b><br>No ID groups span partitions, ID is excluded from features, and preprocessing is fitted within each training pipeline.</p><p><b>Gate A · PASS</b><br>The prediction contract defines malignant as positive, uses nine observation-time measurements, reserves ID for grouping, and specifies average precision for an educational benchmark.</p>
+<p>4 AI calls · 83.418 seconds</p>
+<details><summary>Errors, search and uncertainty</summary><p>Misclassified 5 of 138 validation examples. Confidence minus accuracy 0.003154. Check minority-class overlap on new examples.</p>
+<p>{&#x27;split&#x27;: &#x27;validation&#x27;, &#x27;metric&#x27;: &#x27;average_precision&#x27;, &#x27;resamples&#x27;: 200, &#x27;interval_95&#x27;: [0.9894120907252679, 1.0], &#x27;note&#x27;: &#x27;Descriptive after selection. Time splits omit the exchangeable bootstrap.&#x27;, &#x27;log_loss&#x27;: 0.0776407280847503, &#x27;brier&#x27;: 0.02463700719890932}</p><p>Fixed candidates</p></details>
+<details><summary>Monitoring</summary><p>Monitor null rates, input ranges and prediction drift. Check average_precision as labels arrive. If the metric worsens by 10% relative to validation on two consecutive batches, restart at step 1 with a new future holdout.</p></details>
+<nav><a href="biopsy.html">Watch the film</a><a href="biopsy-run.json">Run evidence (JSON)</a></nav>
+</section><ol><li class="done"><span>✓</span>Inspect</li><li class="done"><span>✓</span>Explore</li><li class="done"><span>✓</span>Define prediction · Gate A</li><li class="done"><span>✓</span>Clean</li><li class="done"><span>✓</span>Engineer data</li><li class="done"><span>✓</span>Split</li><li class="done"><span>✓</span>Engineer features</li><li class="done"><span>✓</span>Preprocess · Gate B</li><li class="done"><span>✓</span>Baseline</li><li class="done"><span>✓</span>Train</li><li class="done"><span>✓</span>Tune</li><li class="done"><span>✓</span>Validate · Gate C</li><li class="done"><span>✓</span>Analyze errors</li><li class="done"><span>✓</span>Final test</li><li class="done"><span>✓</span>Document deployment readiness</li><li class="done"><span>✓</span>Plan monitoring · Gate D</li></ol></div></main></body></html>
