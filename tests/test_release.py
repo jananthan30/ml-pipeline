@@ -1,4 +1,5 @@
 import json
+import secrets
 import sys
 import tempfile
 import threading
@@ -101,7 +102,7 @@ class Release(unittest.TestCase):
             rt.evaluate(self.frame.drop(columns=["x"]))
         with self.assertRaises(ValueError):
             ops.handler(rt, "")
-        secret = "test-secret-" * 3
+        secret = secrets.token_urlsafe(32)
         with ops.HTTPServer(("127.0.0.1", 0), ops.handler(rt, secret)) as server:
             thread = threading.Thread(target=server.serve_forever, daemon=True)
             thread.start()

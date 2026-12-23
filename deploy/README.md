@@ -16,8 +16,11 @@ The reference is the training distribution. The checker flags an absolute missin
 
 ## Serve privately
 
+Have a secret manager inject `ML_PIPELINE_TOKEN`. For an interactive local trial, paste a random ASCII token of at least 24 characters at the silent read below, then press Enter.
+
 ```bash
-export ML_PIPELINE_TOKEN="$(python -c 'import secrets;print(secrets.token_urlsafe(32))')"
+read -rs ML_PIPELINE_TOKEN
+export ML_PIPELINE_TOKEN
 ml-pipeline serve orders-study/ml_pipeline
 ```
 
