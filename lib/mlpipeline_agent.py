@@ -15,6 +15,7 @@ from pathlib import Path
 import mlpipeline_checks as checks
 from mlpipeline_checks import GATES, GUARD, RECEIPT, artifact, digest, read, require, snapshot, text
 from mlpipeline_codex import invoke
+from mlpipeline_planning import SLOTS, search_context, validate_plan
 
 LIB = Path(__file__).resolve().parent
 SKILL = LIB.parent / "skills" / "ml-pipeline"
@@ -35,14 +36,17 @@ def save(root, run):
     os.replace(stream.name, root / WORKFLOW)
 
 
-def start(root, objective, mode, max_calls=120, experiments=10, patience=3):
+def start(root, objective, mode, max_calls=120, experiments=10, patience=3, strategy="reflection"):
     require(text(objective) and mode in ("supervised", "autonomous"), "specify an objective and mode")
     require(min(max_calls, experiments, patience) >= 1, "budgets must be positive")
+    require(strategy in ("reflection", "planned"), "unknown search strategy")
+    if strategy == "planned":
+        require(experiments >= len(SLOTS), "planned search requires at least three experiments")
     root.mkdir(exist_ok=True)
     require(not any(root.iterdir()), "use a fresh ml_pipeline/ or resume the existing study")
     shutil.copyfile(LIB / "mlpipeline_guard.py", root / "guard.py")
     (root / "PIPELINE.md").write_text(f"# ML study\n\n{objective}\n\nMode: {mode}\n")
-    run = dict(mode=mode, objective=objective, step=1, status="running", gates={}, history=[],
+    run = dict(mode=mode, strategy=strategy, objective=objective, step=1, status="running", gates={}, history=[],
                insights=[], attempts={}, experiments=[], best=None, stale=0, frozen=None, calls=0,
                max_calls=max_calls, max_experiments=experiments, patience=patience, reason="",
                guard_hash=digest(root / "guard.py"))
@@ -72,10 +76,14 @@ def rewind(run, target, reason, *, experiment=False):
     for gate in invalid:
         del run["gates"][gate]
     for idea in run["insights"]:
-        if idea.get("resolved_at", 0) >= target:
+        # Switching candidates on the same preparation keeps previous findings.
+        if not experiment and idea.get("resolved_at", 0) >= target:
             idea.pop("resolved_at")
             idea.pop("resolution")
             idea["status"] = "pending"
+    if target <= 9 and run.get("plan"):
+        event(run, "invalidate_plan", reason=reason, plan=run.pop("plan"))
+        run.pop("plan_start")
     if target <= 12 and not experiment:
         run.update(best=None, stale=0)
     event(run, "rewind", target=target, reason=reason, invalidated=invalid)
@@ -126,6 +134,14 @@ def retain(root, run):
     improved = best is None or sign * (result["score"] - best["score"]) > 0
     trial = dict(score=result["score"], description=result["description"], improved=improved,
                  digest=digest(root / "candidate.bin"), number=len(run["experiments"]) + 1)
+    if run.get("strategy") == "planned" and run.get("plan"):
+        family = result.get("family")
+        required = search_context(run)["required"]
+        require(text(family) and (not required or required["family"] == family),
+                "validation family does not match the requested exploration slot")
+        require(all(t["digest"] != trial["digest"] for t in run["experiments"][run["plan_start"]:]),
+                "candidate repeats an already tested artifact")
+        trial["family"] = family
     run["experiments"].append(trial)
     if improved:
         name = f"retained/{trial['number']}.bin"
@@ -186,6 +202,17 @@ def decide(root, run, work, review, hashes, answers):
         item.update(resolution=answers[item["id"]], resolved_at=step, status="resolved")
     if step == 12:
         retain(root, run)
+        # A reviewer can reject unsafe or invalid work. A valid local optimum must
+        # not consume a slot reserved for a different kind of model.
+        required = search_context(run)["required"] if run.get("plan") else None
+        if required:
+            if decision == "EXPERIMENT":
+                record_idea(run, idea, "deferred")
+            next_idea = dict(hypothesis=required["hypothesis"], check=required["check"],
+                             evidence=f"Planned {required['family']} after trial {len(run['experiments'])}",
+                             target_step=10)
+            record_idea(run, next_idea, "pending")
+            return rewind(run, 10, required["action"], experiment=True)
         if decision == "EXPERIMENT":
             if len(run["experiments"]) < run["max_experiments"] and run["stale"] < run["patience"]:
                 record_idea(run, idea, "pending")
@@ -204,7 +231,8 @@ def decide(root, run, work, review, hashes, answers):
 
 def context(run):
     step = run["step"]
-    return dict(objective=run["objective"], mode=run["mode"], step=step, task=TITLES[step],
+    search = search_context(run) if run.get("strategy") == "planned" else None
+    return dict(objective=run["objective"], mode=run["mode"], step=step, task=TITLES[step], search=search,
                 gate=GATES.get(step), passed=list(run["gates"]), feedback=run["reason"],
                 due_insights=due(run), previous_decisions=run["history"][-8:],
                 experiments=run["experiments"], selected=run["best"], frozen=run["frozen"],
@@ -228,6 +256,16 @@ def tick(root, run, backend, timeout):
     step = run["step"]
     checks.unchanged(root, run)
     require(digest(root / "guard.py") == run["guard_hash"], "guard library changed")
+    if step == 10 and run.get("strategy") == "planned" and not run.get("plan"):
+        require(run["max_experiments"] - len(run["experiments"]) >= len(SLOTS),
+                "insufficient experiments to plan on this preparation")
+        planner = dict(context(run), contract=read(root, "contract.json"),
+                       baselines=read(root, "baseline.json"))
+        plan = validate_plan(call(root, run, backend, "planner", planner, timeout))
+        checks.unchanged(root, run)
+        run.update(plan=plan, plan_start=len(run["experiments"]))
+        event(run, "plan", plan=plan)
+        save(root, run)
     payload = context(run)
     if step == 14 and (root / RECEIPT).exists():
         # If the writer died after scoring, only the reviewer may run again.
@@ -288,6 +326,12 @@ def report(root, run):
             lines.extend([f"**{result['outcome']}** · {result['evidence']}", ""])
         if "review" in item:
             lines.extend([item["review"], ""])
+    if run.get("plan"):
+        lines += ["## Planned exploration", ""]
+        for slot in SLOTS:
+            item = run["plan"][slot]
+            lines.extend([f"### {slot.title()} · {item['family']}", item["action"], "",
+                          item["hypothesis"], "", item["check"], ""])
     lines += ["## Validation history", ""]
     for trial in run["experiments"]:
         lines.append(f"- Trial {trial['number']} · {trial['score']} · {trial['description']}")
@@ -331,6 +375,8 @@ def main(argv=None):
     new = sub.add_parser("run", help="create a study and run Codex")
     new.add_argument("--objective", required=True)
     new.add_argument("--mode", choices=("autonomous", "supervised"), required=True)
+    new.add_argument("--strategy", choices=("reflection", "planned"), default="reflection",
+                     help="planned reserves the first three trials for distinct approaches")
     new.add_argument("--max-calls", type=int, default=120)
     new.add_argument("--experiments", type=int, default=10)
     new.add_argument("--patience", type=int, default=3)
@@ -348,7 +394,7 @@ def main(argv=None):
         with (root.parent / ".ml-pipeline.lock").open("a") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             if args.action == "run":
-                run = start(root, args.objective, args.mode, args.max_calls, args.experiments, args.patience)
+                run = start(root, args.objective, args.mode, args.max_calls, args.experiments, args.patience, args.strategy)
             else:
                 run = read(root, WORKFLOW)
                 resume(root, run, args.approve, args.feedback)

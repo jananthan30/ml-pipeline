@@ -2,7 +2,7 @@
 
 **Give a coding agent a prediction problem and a way to check its own work.** The scientist runs experiments, an independent reviewer can challenge the next decision, and Python checks the evidence before the workflow advances.
 
-[Explore a real comparison](#does-reflection-help) · [Run a study](#start-an-autonomous-study) · [Install the skill](#install) · [Inspect the safeguards](#hook-and-runtime-checks)
+[Five-dataset experiment](#does-planning-improve-reflection) · [Bike forecast](#does-reflection-help) · [Run a study](#start-an-autonomous-study) · [Install the skill](#install) · [Inspect the safeguards](#hook-and-runtime-checks)
 
 ```mermaid
 flowchart LR
@@ -17,6 +17,46 @@ flowchart LR
 ```
 
 The full workflow has [16 steps](skills/ml-pipeline/references/autonomous.md). An idea can arise at any step. The agent records the evidence, proposes a check and schedules it for the right time. After the final freeze, new ideas belong to a future study.
+
+## Does planning improve reflection?
+
+**Version 0.6 adds a planner and reserves three trials for distinct model families.** The execution agent fits the models, an independent reviewer checks the evidence, and insight memory carries both successes and failed hypotheses into the next decision. A finding can start at any step. Once the solution is frozen, new ideas are saved for a future study.
+
+We tested four strategies on five real UCI datasets. **Planned reflection won once, tied four times and lost zero times** against each of the other strategies. Average error fell by 0.75% when each dataset counted equally. The median change was zero.
+
+| Held-out MAE ↓ | Original plan | Execution only | Reflection | Planned reflection |
+| --- | ---: | ---: | ---: | ---: |
+| Abalone · rings | 1.5176 | 1.5176 | 1.5176 | **1.4610** |
+| Airfoil · dB | 2.1344 | 2.1344 | 2.1344 | 2.1344 |
+| Concrete · MPa | 3.4370 | 3.4370 | 3.4370 | 3.4370 |
+| Auto MPG · miles per gallon | 4.7332 | 4.7332 | 4.7332 | 4.7332 |
+| Red wine · quality points | 0.4634 | 0.4634 | 0.4634 | 0.4634 |
+| AI calls across the five searches | 5 | 15 | 30 | 35 |
+
+[Explore all 80 trials offline](benchmarks/multi/explore.html) · [Read the methods and data credits](benchmarks/multi/README.md) · [Inspect the recorded decisions](benchmarks/multi/results.json)
+
+Download the HTML file and open it locally. Select a dataset, strategy and trial to inspect the hypotheses, reviewer comments, error curves and memory. It works offline without training models or calling an AI service.
+
+<details>
+<summary><strong>Why did the new workflow win on abalone?</strong></summary>
+
+All four strategies tried the same kernel model. The older three also tried a boosted tree model that looked slightly better on validation. They chose the tree. Planned reflection used a trial on a different family, skipped that tree and kept the kernel model. On 835 held-out examples, the kernel model made 3.73% less absolute error.
+
+This single selection reversal accounts for the entire average gain. Independent reviewers kept all 30 proposed choices in this comparison. The data give us little reason to expect a consistent advantage from the extra calls.
+
+</details>
+
+<details>
+<summary><strong>How do the four capabilities work together?</strong></summary>
+
+1. **Planner** uses the task, data profile, baselines and prior observations to propose three distinct modeling approaches.
+2. **Execution agent** implements each approach and records the result. With budget remaining it can test a further hypothesis after review.
+3. **Reviewer** evaluates the evidence at every step, requests corrections and checks that a new family represents a meaningful change.
+4. **Insight memory** tracks observations, checks and outcomes across trials. A change to preparation invalidates the plan and the incumbent.
+
+For ordinary projects, use `--mode autonomous --strategy planned` to delegate all four gates. The existing reflection strategy remains the default. The benchmark used a bounded search runner with shared preparation to isolate model choice.
+
+</details>
 
 ## Does reflection help?
 
@@ -89,13 +129,13 @@ the modeling libraries you need. From a checkout of this repository, run
 
 ```bash
 python3 lib/mlpipeline_agent.py --project /path/to/study run \
-  --mode autonomous \
+  --mode autonomous --strategy planned --experiments 4 \
   --objective "Use events.csv to predict next-week cancellations for unseen accounts. Use only signup-time features. Maximize average precision."
 ```
 
 The objective should name the data, outcome, population and prediction time. A new run uses an
 empty or absent `ml_pipeline/` in the project. Each step invokes a workspace-writing scientist and
-a fresh read-only reviewer. A clean 16-step pass uses **32 Codex calls**. Usage and charges follow
+a fresh read-only reviewer. The default reflection strategy uses 32 calls on a clean single pass. Planned exploration needs at least three experiments and 45 calls for its three initial trials. The example allows a fourth reviewed trial if requested by the reviewer. Usage and charges follow
 your CLI configuration. Review [data access and trust boundaries](SECURITY.md) before use.
 
 | Workflow | How it advances |

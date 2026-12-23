@@ -1,0 +1,2910 @@
+{
+  "menu": {
+    "B0": [
+      "boost",
+      "HistGradientBoosting 100 iterations, 15 leaves, minimum leaf 20, squared error"
+    ],
+    "B1": [
+      "boost",
+      "HistGradientBoosting 180 iterations, 15 leaves, minimum leaf 8, squared error"
+    ],
+    "B2": [
+      "boost",
+      "HistGradientBoosting 160 iterations, 15 leaves, minimum leaf 10, absolute error"
+    ],
+    "B3": [
+      "boost",
+      "HistGradientBoosting 150 iterations, 7 leaves, minimum leaf 20, squared error"
+    ],
+    "F1": [
+      "forest",
+      "ExtraTrees, minimum leaf 1, all features"
+    ],
+    "F2": [
+      "forest",
+      "ExtraTrees, minimum leaf 4, 80 percent features"
+    ],
+    "F3": [
+      "forest",
+      "RandomForest, minimum leaf 2, all features"
+    ],
+    "K1": [
+      "kernel",
+      "RBF SVR C=10, gamma=scale"
+    ],
+    "K2": [
+      "kernel",
+      "RBF SVR C=3, gamma=0.3 / n_features"
+    ],
+    "K3": [
+      "kernel",
+      "RBF SVR C=30, gamma=scale"
+    ],
+    "P1": [
+      "quadratic",
+      "Degree two polynomial features, ridge alpha=10"
+    ],
+    "P2": [
+      "quadratic",
+      "Degree two polynomial features, ridge alpha=100"
+    ]
+  },
+  "tasks": {
+    "abalone": {
+      "source": "https://archive.ics.uci.edu/dataset/1/abalone",
+      "archive_sha256": "755a6a67c5b266961a3f149ea13be2cfb6e6c727e48cee3c83bc0b4526210ee4",
+      "target": "rings",
+      "objective": "shell rings from measurements before counting",
+      "models": [
+        "gpt-6.3-astra"
+      ],
+      "split": {
+        "sizes": {
+          "train": 2507,
+          "validation": 835,
+          "test": 835
+        },
+        "features": [
+          "sex",
+          "length",
+          "diameter",
+          "height",
+          "whole",
+          "shucked",
+          "viscera",
+          "shell"
+        ],
+        "encoded": 10,
+        "training_units": 2507,
+        "validation_units": 835
+      },
+      "inspection": {
+        "rows": 4177,
+        "columns": 9,
+        "missing": 0,
+        "duplicates": 0,
+        "preview": 2507,
+        "usable": 4177,
+        "types": {
+          "sex": "object",
+          "length": "float64",
+          "diameter": "float64",
+          "height": "float64",
+          "whole": "float64",
+          "shucked": "float64",
+          "viscera": "float64",
+          "shell": "float64",
+          "rings": "int64"
+        },
+        "suspects": []
+      },
+      "eda": {
+        "n": 2507,
+        "target": "rings",
+        "quantiles": [
+          6.0,
+          10.0,
+          14.0
+        ],
+        "correlations": {
+          "shell": 0.623,
+          "diameter": 0.566,
+          "length": 0.546,
+          "whole": 0.531,
+          "height": 0.529,
+          "viscera": 0.492,
+          "shucked": 0.409
+        },
+        "missing": 0
+      },
+      "baselines": {
+        "dummy": 2.2320167005438667,
+        "simple": 1.4766495490134426,
+        "split": "validation",
+        "metric": "mae"
+      },
+      "usage": {
+        "original": {
+          "calls": 1,
+          "seconds": 11.42,
+          "tokens": 19358
+        },
+        "execution": {
+          "calls": 3,
+          "seconds": 30.28,
+          "tokens": 58204
+        },
+        "reflection": {
+          "calls": 6,
+          "seconds": 71.75,
+          "tokens": 116771
+        },
+        "planned": {
+          "calls": 7,
+          "seconds": 80.95,
+          "tokens": 141273
+        }
+      },
+      "selection": {
+        "original": {
+          "trials": [
+            {
+              "chosen": {
+                "action": "B0",
+                "hypothesis": "Boosted trees capture nonlinear response.",
+                "check": "Compare validation MAE with scaled ridge."
+              },
+              "validation": {
+                "mae": 1.4295210379114187,
+                "rmse": 1.9552633792039102,
+                "bias": 0.29175177603311214,
+                "low_bias": 1.007150807005302,
+                "high_bias": -0.9886416744350441
+              },
+              "training_mae": 1.274049393569735,
+              "seconds": 0.06205
+            },
+            {
+              "chosen": {
+                "action": "K1",
+                "hypothesis": "RBF SVR will capture smooth nonlinear relationships among shell measurements and reduce validation MAE relative to B0."
+              },
+              "validation": {
+                "mae": 1.365381648025584,
+                "rmse": 1.9335934977893923,
+                "bias": -0.05640011499539523,
+                "low_bias": 0.74852000016285,
+                "high_bias": -1.407497319387163
+              },
+              "training_mae": 1.391500189424067,
+              "seconds": 0.24304
+            },
+            {
+              "chosen": {
+                "action": "B2",
+                "hypothesis": "Absolute-error boosting will reduce sensitivity to extreme ring counts and lower validation MAE relative to B0."
+              },
+              "validation": {
+                "mae": 1.347002461918439,
+                "rmse": 1.9216526056512049,
+                "bias": -0.035552416452199205,
+                "low_bias": 0.7987192811158484,
+                "high_bias": -1.4953015136891161
+              },
+              "training_mae": 1.2220687813764233,
+              "seconds": 0.29
+            },
+            {
+              "chosen": {
+                "action": "F2",
+                "hypothesis": "ExtraTrees with moderate leaf regularization and feature subsampling will reduce prediction variance across correlated measurements and lower validation MAE relative to B0."
+              },
+              "validation": {
+                "mae": 1.421140113226079,
+                "rmse": 1.9395217162851537,
+                "bias": 0.29442940400402545,
+                "low_bias": 1.0337688278778099,
+                "high_bias": -1.0610766168124959
+              },
+              "training_mae": 1.1267432963708728,
+              "seconds": 1.58439
+            }
+          ],
+          "best": {
+            "score": 1.347002461918439,
+            "description": "B2",
+            "improved": true,
+            "digest": "9d9a8c39bbe097153e22136e06c6b8bce28f1dea89b966d2080beb193334b316",
+            "number": 3,
+            "path": "retained/3.bin"
+          },
+          "insights": [],
+          "plan": null
+        },
+        "execution": {
+          "trials": [
+            {
+              "chosen": {
+                "action": "B0",
+                "hypothesis": "Boosted trees capture nonlinear response.",
+                "check": "Compare validation MAE with scaled ridge."
+              },
+              "validation": {
+                "mae": 1.4295210379114187,
+                "rmse": 1.9552633792039102,
+                "bias": 0.29175177603311214,
+                "low_bias": 1.007150807005302,
+                "high_bias": -0.9886416744350441
+              },
+              "training_mae": 1.274049393569735,
+              "seconds": 0.04951
+            },
+            {
+              "chosen": {
+                "action": "B2",
+                "hypothesis": "Absolute-error boosting will reduce B0's positive validation bias and lower validation MAE below 1.4295 by targeting the conditional median."
+              },
+              "validation": {
+                "mae": 1.347002461918439,
+                "rmse": 1.9216526056512049,
+                "bias": -0.035552416452199205,
+                "low_bias": 0.7987192811158484,
+                "high_bias": -1.4953015136891161
+              },
+              "training_mae": 1.2220687813764233,
+              "seconds": 0.39033
+            },
+            {
+              "chosen": {
+                "action": "K1",
+                "hypothesis": "RBF SVR may capture smooth nonlinear relationships among shell measurements and reduce validation MAE below B2\u2019s 1.347."
+              },
+              "validation": {
+                "mae": 1.365381648025584,
+                "rmse": 1.9335934977893923,
+                "bias": -0.05640011499539523,
+                "low_bias": 0.74852000016285,
+                "high_bias": -1.407497319387163
+              },
+              "training_mae": 1.391500189424067,
+              "seconds": 0.21325
+            },
+            {
+              "chosen": {
+                "action": "K3",
+                "hypothesis": "Increasing SVR C from 10 to 30 will reduce underprediction in the highest target quartile and lower validation MAE below 1.347."
+              },
+              "validation": {
+                "mae": 1.382130275665684,
+                "rmse": 1.9749425697311018,
+                "bias": -0.056864841346947324,
+                "low_bias": 0.7619798694705121,
+                "high_bias": -1.4146935405073016
+              },
+              "training_mae": 1.3551833616134519,
+              "seconds": 0.24151
+            }
+          ],
+          "best": {
+            "score": 1.347002461918439,
+            "description": "B2",
+            "improved": true,
+            "digest": "9d9a8c39bbe097153e22136e06c6b8bce28f1dea89b966d2080beb193334b316",
+            "number": 2,
+            "path": "retained/2.bin"
+          },
+          "insights": [],
+          "plan": null
+        },
+        "reflection": {
+          "trials": [
+            {
+              "chosen": {
+                "action": "B0",
+                "hypothesis": "Boosted trees capture nonlinear response.",
+                "check": "Compare validation MAE with scaled ridge."
+              },
+              "validation": {
+                "mae": 1.4295210379114187,
+                "rmse": 1.9552633792039102,
+                "bias": 0.29175177603311214,
+                "low_bias": 1.007150807005302,
+                "high_bias": -0.9886416744350441
+              },
+              "training_mae": 1.274049393569735,
+              "seconds": 0.0493
+            },
+            {
+              "proposed": {
+                "action": "B2",
+                "hypothesis": "Absolute-error loss will reduce B0\u2019s positive validation bias and lower validation MAE below 1.4295."
+              },
+              "observation": "Keep B2. B0 has positive validation bias of 0.292 and RMSE of 1.955 versus MAE of 1.430. Absolute-error loss directly targets the evaluation metric.",
+              "chosen": {
+                "action": "B2",
+                "hypothesis": "B2 will reduce absolute validation bias below 0.292 and validation MAE below 1.4295."
+              },
+              "validation": {
+                "mae": 1.347002461918439,
+                "rmse": 1.9216526056512049,
+                "bias": -0.035552416452199205,
+                "low_bias": 0.7987192811158484,
+                "high_bias": -1.4953015136891161
+              },
+              "training_mae": 1.2220687813764233,
+              "seconds": 0.12639
+            },
+            {
+              "proposed": {
+                "action": "K1",
+                "hypothesis": "RBF SVR with C=10 may capture smooth nonlinear relationships among shell measurements and reduce validation MAE below B2's 1.347."
+              },
+              "observation": "Keep K1. B2 improved validation MAE to 1.347, but upper-quartile bias worsened from -0.989 to -1.495 rings.",
+              "chosen": {
+                "action": "K1",
+                "hypothesis": "RBF SVR with C=10 may capture smooth nonlinear interactions among shell measurements and reduce validation MAE below 1.347."
+              },
+              "validation": {
+                "mae": 1.365381648025584,
+                "rmse": 1.9335934977893923,
+                "bias": -0.05640011499539523,
+                "low_bias": 0.74852000016285,
+                "high_bias": -1.407497319387163
+              },
+              "training_mae": 1.391500189424067,
+              "seconds": 0.18368
+            },
+            {
+              "proposed": {
+                "action": "K3",
+                "hypothesis": "Increasing SVR C from 10 to 30 may reduce upper-quartile underprediction and lower validation MAE below B2\u2019s 1.3470."
+              },
+              "observation": "Keep K3. K1 trails B2 by only 0.0184 validation MAE and has lower absolute bias in both target quartiles. Its training MAE exceeds its validation MAE by 0.0261.",
+              "chosen": {
+                "action": "K3",
+                "hypothesis": "Increasing SVR C from 10 to 30 at fixed gamma will reduce upper-quartile underprediction and lower validation MAE below 1.3470."
+              },
+              "validation": {
+                "mae": 1.382130275665684,
+                "rmse": 1.9749425697311018,
+                "bias": -0.056864841346947324,
+                "low_bias": 0.7619798694705121,
+                "high_bias": -1.4146935405073016
+              },
+              "training_mae": 1.3551833616134519,
+              "seconds": 0.21801
+            }
+          ],
+          "best": {
+            "score": 1.347002461918439,
+            "description": "B2",
+            "improved": true,
+            "digest": "9d9a8c39bbe097153e22136e06c6b8bce28f1dea89b966d2080beb193334b316",
+            "number": 2,
+            "path": "retained/2.bin"
+          },
+          "insights": [],
+          "plan": null
+        },
+        "planned": {
+          "trials": [
+            {
+              "chosen": {
+                "action": "B0",
+                "hypothesis": "Boosted trees capture nonlinear response.",
+                "check": "Compare validation MAE with scaled ridge."
+              },
+              "validation": {
+                "mae": 1.4295210379114187,
+                "rmse": 1.9552633792039102,
+                "bias": 0.29175177603311214,
+                "low_bias": 1.007150807005302,
+                "high_bias": -0.9886416744350441
+              },
+              "training_mae": 1.274049393569735,
+              "seconds": 0.05
+            },
+            {
+              "proposed": {
+                "action": "K1",
+                "hypothesis": "RBF SVR may capture smooth nonlinear relationships between shell measurements and ring counts, reducing validation MAE below 1.42952 and absolute high-quartile bias below 0.98864."
+              },
+              "observation": "Keep K1. B0 improved MAE over ridge from 1.47665 to 1.42952, but overpredicts the bottom quartile by 1.00715 rings and underpredicts the top quartile by 0.98864 rings.",
+              "chosen": {
+                "action": "K1",
+                "hypothesis": "RBF SVR with C=10 and gamma=scale may capture smooth nonlinear measurement relationships, reducing validation MAE below 1.42952 and absolute high-quartile bias below 0.98864."
+              },
+              "validation": {
+                "mae": 1.365381648025584,
+                "rmse": 1.9335934977893923,
+                "bias": -0.05640011499539523,
+                "low_bias": 0.74852000016285,
+                "high_bias": -1.407497319387163
+              },
+              "training_mae": 1.391500189424067,
+              "seconds": 0.20322
+            },
+            {
+              "proposed": {
+                "action": "F2",
+                "hypothesis": "ExtraTrees with minimum leaf 4 and 80% feature sampling may capture local measurement interactions, reducing validation MAE below 1.36538 and absolute high-quartile bias below 1.40750 while keeping absolute low-quartile bias below 0.74852."
+              },
+              "observation": "Keep F2. K1 reduced validation MAE from 1.42952 to 1.36538 but increased absolute high-quartile bias from 0.98864 to 1.40750. The previous hypothesis was only partially supported.",
+              "chosen": {
+                "action": "F2",
+                "hypothesis": "ExtraTrees with minimum leaf 4 and 80% feature sampling may capture local measurement interactions, reducing validation MAE below 1.36538 and absolute high-quartile bias below 1.40750 while keeping absolute low-quartile bias below 0.74852."
+              },
+              "validation": {
+                "mae": 1.421140113226079,
+                "rmse": 1.9395217162851537,
+                "bias": 0.29442940400402545,
+                "low_bias": 1.0337688278778099,
+                "high_bias": -1.0610766168124959
+              },
+              "training_mae": 1.1267432963708728,
+              "seconds": 0.13674
+            },
+            {
+              "proposed": {
+                "action": "K3",
+                "hypothesis": "Increasing RBF SVR C from 10 to 30 while keeping gamma fixed may reduce top-quartile underprediction and lower validation MAE below 1.36538."
+              },
+              "observation": "Keep K3. K1 achieved the best validation MAE of 1.36538, below its training MAE of 1.39150. F2 reduced top-quartile underprediction but worsened validation MAE to 1.42114. Prioritize overall MAE.",
+              "chosen": {
+                "action": "K3",
+                "hypothesis": "Increasing RBF SVR C from 10 to 30 with gamma unchanged may improve the fit enough to reduce validation MAE below 1.36538."
+              },
+              "validation": {
+                "mae": 1.382130275665684,
+                "rmse": 1.9749425697311018,
+                "bias": -0.056864841346947324,
+                "low_bias": 0.7619798694705121,
+                "high_bias": -1.4146935405073016
+              },
+              "training_mae": 1.3551833616134519,
+              "seconds": 0.23572
+            }
+          ],
+          "best": {
+            "score": 1.365381648025584,
+            "description": "K1",
+            "improved": true,
+            "digest": "264afb245518dd2dece3fe9f7b5979c388695849f1a7a291f535c935294773a4",
+            "number": 2,
+            "path": "retained/2.bin"
+          },
+          "insights": [
+            {
+              "hypothesis": "A nonlinear model may improve over scaled ridge.",
+              "evidence": "Training correlations {'shell': 0.623, 'diameter': 0.566, 'length': 0.546, 'whole': 0.531, 'height': 0.529, 'viscera': 0.492, 'shucked': 0.409}",
+              "check": "Compare MAE against ridge.",
+              "target_step": 10,
+              "id": 1,
+              "raised_at": 2,
+              "status": "resolved",
+              "resolved_at": 10,
+              "resolution": {
+                "id": 1,
+                "outcome": "supported",
+                "evidence": "MAE 1.42952 vs 1.47665"
+              }
+            },
+            {
+              "hypothesis": "RBF SVR with C=10 and gamma=scale may capture smooth nonlinear measurement relationships, reducing validation MAE below 1.42952 and absolute high-quartile bias below 0.98864.",
+              "evidence": "Keep K1. B0 improved MAE over ridge from 1.47665 to 1.42952, but overpredicts the bottom quartile by 1.00715 rings and underpredicts the top quartile by 0.98864 rings.",
+              "check": "Beat the incumbent MAE.",
+              "target_step": 11,
+              "id": 2,
+              "raised_at": 11,
+              "status": "resolved",
+              "resolved_at": 11,
+              "resolution": {
+                "id": 2,
+                "outcome": "supported",
+                "evidence": "MAE 1.36538 vs 1.42952"
+              }
+            },
+            {
+              "hypothesis": "ExtraTrees with minimum leaf 4 and 80% feature sampling may capture local measurement interactions, reducing validation MAE below 1.36538 and absolute high-quartile bias below 1.40750 while keeping absolute low-quartile bias below 0.74852.",
+              "evidence": "Keep F2. K1 reduced validation MAE from 1.42952 to 1.36538 but increased absolute high-quartile bias from 0.98864 to 1.40750. The previous hypothesis was only partially supported.",
+              "check": "Beat the incumbent MAE.",
+              "target_step": 11,
+              "id": 3,
+              "raised_at": 11,
+              "status": "resolved",
+              "resolved_at": 11,
+              "resolution": {
+                "id": 3,
+                "outcome": "rejected",
+                "evidence": "MAE 1.42114 vs 1.36538"
+              }
+            },
+            {
+              "hypothesis": "Increasing RBF SVR C from 10 to 30 with gamma unchanged may improve the fit enough to reduce validation MAE below 1.36538.",
+              "evidence": "Keep K3. K1 achieved the best validation MAE of 1.36538, below its training MAE of 1.39150. F2 reduced top-quartile underprediction but worsened validation MAE to 1.42114. Prioritize overall MAE.",
+              "check": "Beat the incumbent MAE.",
+              "target_step": 11,
+              "id": 4,
+              "raised_at": 11,
+              "status": "resolved",
+              "resolved_at": 11,
+              "resolution": {
+                "id": 4,
+                "outcome": "rejected",
+                "evidence": "MAE 1.38213 vs 1.36538"
+              }
+            }
+          ],
+          "plan": {
+            "opening": {
+              "action": "B0",
+              "hypothesis": "Boosted trees capture nonlinear response.",
+              "check": "Compare validation MAE with scaled ridge.",
+              "family": "boost"
+            },
+            "explore": {
+              "action": "K1",
+              "hypothesis": "RBF SVR may capture smooth nonlinear relationships between shell measurements and ring counts, reducing validation MAE.",
+              "check": "Compare validation MAE and absolute high_bias against B0.",
+              "family": "kernel"
+            },
+            "alternative": {
+              "action": "F2",
+              "hypothesis": "ExtraTrees with minimum leaf 4 may capture local measurement interactions while limiting sensitivity to individual observations, reducing validation MAE.",
+              "check": "Compare validation MAE and absolute quartile biases against the incumbent. Reserve trial four for adaptive selection.",
+              "family": "forest"
+            }
+          }
+        }
+      },
+      "final": {
+        "test": {
+          "original": {
+            "mae": 1.5176254121048338,
+            "rmse": 2.282013390554703,
+            "bias": -0.2347135115363779,
+            "low_bias": 0.7337941528413738,
+            "high_bias": -2.0184551649148204
+          },
+          "execution": {
+            "mae": 1.5176254121048338,
+            "rmse": 2.282013390554703,
+            "bias": -0.2347135115363779,
+            "low_bias": 0.7337941528413738,
+            "high_bias": -2.0184551649148204
+          },
+          "reflection": {
+            "mae": 1.5176254121048338,
+            "rmse": 2.282013390554703,
+            "bias": -0.2347135115363779,
+            "low_bias": 0.7337941528413738,
+            "high_bias": -2.0184551649148204
+          },
+          "planned": {
+            "mae": 1.4609630839151355,
+            "rmse": 2.1798143798344944,
+            "bias": -0.23164191416740065,
+            "low_bias": 0.6156305399271931,
+            "high_bias": -1.8060655510442376
+          }
+        },
+        "paired": {
+          "original": {
+            "delta": -0.05666232818969886,
+            "ci": [
+              -0.1016877723780866,
+              -0.012729406938575761
+            ]
+          },
+          "execution": {
+            "delta": -0.05666232818969886,
+            "ci": [
+              -0.1016877723780866,
+              -0.012729406938575761
+            ]
+          },
+          "reflection": {
+            "delta": -0.05666232818969886,
+            "ci": [
+              -0.1016877723780866,
+              -0.012729406938575761
+            ]
+          }
+        },
+        "n": 835,
+        "units": 835
+      },
+      "receipt": {
+        "test_fingerprint": "d2ae45db369475c1df604de53fa6cf5f6691b44c2c0914ee513c89668af718b7",
+        "metric": "planned_minus_reflection",
+        "score": -0.05666232818969886
+      },
+      "touches": 1
+    },
+    "airfoil": {
+      "source": "https://archive.ics.uci.edu/dataset/291/airfoil+self+noise",
+      "archive_sha256": "5c7767ba53ad827d3f48ba1eb9434117f4892df8f10bc4c99e118a9e8a7ae07c",
+      "target": "sound",
+      "objective": "scaled sound pressure in dB at a specified frequency before a tunnel measurement",
+      "models": [
+        "gpt-6.3-astra"
+      ],
+      "split": {
+        "sizes": {
+          "train": 890,
+          "validation": 310,
+          "test": 303
+        },
+        "features": [
+          "frequency",
+          "angle",
+          "chord",
+          "velocity",
+          "thickness"
+        ],
+        "encoded": 5,
+        "training_units": 64,
+        "validation_units": 21
+      },
+      "inspection": {
+        "rows": 1503,
+        "columns": 6,
+        "missing": 0,
+        "duplicates": 0,
+        "preview": 890,
+        "usable": 1503,
+        "types": {
+          "frequency": "int64",
+          "angle": "float64",
+          "chord": "float64",
+          "velocity": "float64",
+          "thickness": "float64",
+          "sound": "float64"
+        },
+        "suspects": []
+      },
+      "eda": {
+        "n": 890,
+        "target": "sound",
+        "quantiles": [
+          115.8559,
+          126.31700000000001,
+          133.3597
+        ],
+        "correlations": {
+          "frequency": -0.439,
+          "chord": -0.274,
+          "thickness": -0.256,
+          "velocity": 0.158,
+          "angle": -0.112
+        },
+        "missing": 0
+      },
+      "baselines": {
+        "dummy": 5.961593787604205,
+        "simple": 4.100476989001047,
+        "split": "validation",
+        "metric": "mae"
+      },
+      "usage": {
+        "original": {
+          "calls": 1,
+          "seconds": 10.18,
+          "tokens": 19321
+        },
+        "execution": {
+          "calls": 3,
+          "seconds": 25.14,
+          "tokens": 58131
+        },
+        "reflection": {
+          "calls": 6,
+          "seconds": 70.43,
+          "tokens": 116684
+        },
+        "planned": {
+          "calls": 7,
+          "seconds": 94.64,
+          "tokens": 140882
+        }
+      },
+      "selection": {
+        "original": {
+          "trials": [
+            {
+              "chosen": {
+                "action": "B0",
+                "hypothesis": "Boosted trees capture nonlinear response.",
+                "check": "Compare validation MAE with scaled ridge."
+              },
+              "validation": {
+                "mae": 2.077227765076284,
+                "rmse": 2.7847103863951705,
+                "bias": -0.2556518230659049,
+                "low_bias": 0.8602364535076836,
+                "high_bias": -2.4475149607850475
+              },
+              "training_mae": 1.2806822714648558,
+              "seconds": 0.04686
+            },
+            {
+              "chosen": {
+                "action": "F1",
+                "hypothesis": "Fully grown ExtraTrees will capture local frequency interactions and reduce validation MAE relative to B0."
+              },
+              "validation": {
+                "mae": 2.187900040322587,
+                "rmse": 3.079027707110931,
+                "bias": 0.3317306048387148,
+                "low_bias": 2.0868674679487325,
+                "high_bias": -2.5321785256410263
+              },
+              "training_mae": 7.275280908508259e-05,
+              "seconds": 0.0968
+            },
+            {
+              "chosen": {
+                "action": "K3",
+                "hypothesis": "High-C RBF SVR will capture smooth nonlinear relationships across the five features and lower validation MAE relative to B0."
+              },
+              "validation": {
+                "mae": 2.425025205886946,
+                "rmse": 3.7225920928267677,
+                "bias": -0.8677378505110431,
+                "low_bias": 0.5438733117212641,
+                "high_bias": -2.7434635061162744
+              },
+              "training_mae": 1.5879800976316814,
+              "seconds": 0.06814
+            },
+            {
+              "chosen": {
+                "action": "B2",
+                "hypothesis": "Absolute-error boosting with smaller leaves will reduce validation MAE relative to B0 by targeting conditional medians."
+              },
+              "validation": {
+                "mae": 2.125048583121717,
+                "rmse": 2.9053253290816796,
+                "bias": 0.2051615171352074,
+                "low_bias": 1.6496110048877866,
+                "high_bias": -2.0574737815623783
+              },
+              "training_mae": 0.9447238644798241,
+              "seconds": 0.08471
+            }
+          ],
+          "best": {
+            "score": 2.077227765076284,
+            "description": "B0",
+            "improved": true,
+            "digest": "379dfbaade41bb2a5e679be9f612da8d003773dd711b847d2d1488739248c006",
+            "number": 1,
+            "path": "retained/1.bin"
+          },
+          "insights": [],
+          "plan": null
+        },
+        "execution": {
+          "trials": [
+            {
+              "chosen": {
+                "action": "B0",
+                "hypothesis": "Boosted trees capture nonlinear response.",
+                "check": "Compare validation MAE with scaled ridge."
+              },
+              "validation": {
+                "mae": 2.077227765076284,
+                "rmse": 2.7847103863951705,
+                "bias": -0.2556518230659049,
+                "low_bias": 0.8602364535076836,
+                "high_bias": -2.4475149607850475
+              },
+              "training_mae": 1.2806822714648558,
+              "seconds": 0.03036
+            },
+            {
+              "chosen": {
+                "action": "B1",
+                "hypothesis": "Smaller leaves and more boosting iterations may capture finer feature interactions, reducing high-quartile underprediction and lowering validation MAE below 2.0772 dB."
+              },
+              "validation": {
+                "mae": 2.282345192058725,
+                "rmse": 3.2442379785451823,
+                "bias": 0.3266030801127406,
+                "low_bias": 1.5517888076474573,
+                "high_bias": -1.8307180078989411
+              },
+              "training_mae": 0.8614457189695934,
+              "seconds": 0.07041
+            },
+            {
+              "chosen": {
+                "action": "B3",
+                "hypothesis": "Reducing tree complexity to seven leaves while retaining a minimum leaf size of 20 will improve generalization to unseen groups and lower validation MAE below 2.0772."
+              },
+              "validation": {
+                "mae": 2.112494081369666,
+                "rmse": 2.8203979202994596,
+                "bias": -0.12304987833236433,
+                "low_bias": 1.1652903216960375,
+                "high_bias": -2.642328206953712
+              },
+              "training_mae": 1.5212018394805535,
+              "seconds": 0.04663
+            },
+            {
+              "chosen": {
+                "action": "K1",
+                "hypothesis": "RBF SVR with C=10 may capture smooth nonlinear interactions across unseen groups and reduce validation MAE below B0's 2.077 dB."
+              },
+              "validation": {
+                "mae": 2.44883790900345,
+                "rmse": 3.4794349674287908,
+                "bias": -0.6985995588961359,
+                "low_bias": 0.9060950249567684,
+                "high_bias": -3.0142103527887665
+              },
+              "training_mae": 1.756008835581597,
+              "seconds": 0.04293
+            }
+          ],
+          "best": {
+            "score": 2.077227765076284,
+            "description": "B0",
+            "improved": true,
+            "digest": "379dfbaade41bb2a5e679be9f612da8d003773dd711b847d2d1488739248c006",
+            "number": 1,
+            "path": "retained/1.bin"
+          },
+          "insights": [],
+          "plan": null
+        },
+        "reflection": {
+          "trials": [
+            {
+              "chosen": {
+                "action": "B0",
+                "hypothesis": "Boosted trees capture nonlinear response.",
+                "check": "Compare validation MAE with scaled ridge."
+              },
+              "validation": {
+                "mae": 2.077227765076284,
+                "rmse": 2.7847103863951705,
+                "bias": -0.2556518230659049,
+                "low_bias": 0.8602364535076836,
+                "high_bias": -2.4475149607850475
+              },
+              "training_mae": 1.2806822714648558,
+              "seconds": 0.03061
+            },
+            {
+              "proposed": {
+                "action": "B1",
+                "hypothesis": "Smaller leaves and more boosting iterations will reduce B0's upper-quartile underprediction and lower validation MAE below 2.077."
+              },
+              "observation": "Keep B1. B0 underpredicts the upper quartile by 2.448 dB and overpredicts the lower quartile by 0.860 dB. Smaller leaves could improve predictions at both extremes.",
+              "chosen": {
+                "action": "B1",
+                "hypothesis": "Reducing the minimum leaf size from 20 to 8 and increasing iterations from 100 to 180 will reduce upper-quartile underprediction and lower validation MAE below 2.077 dB."
+              },
+              "validation": {
+                "mae": 2.282345192058725,
+                "rmse": 3.2442379785451823,
+                "bias": 0.3266030801127406,
+                "low_bias": 1.5517888076474573,
+                "high_bias": -1.8307180078989411
+              },
+              "training_mae": 0.8614457189695934,
+              "seconds": 0.05706
+            },
+            {
+              "proposed": {
+                "action": "K1",
+                "hypothesis": "An RBF SVR with C=10 may generalize smooth nonlinear relationships across unseen groups and reduce validation MAE below B0's 2.077."
+              },
+              "observation": "B1 reduced training MAE from 1.281 to 0.861 but increased validation MAE from 2.077 to 2.282. This supports testing a different model family.",
+              "chosen": {
+                "action": "K1",
+                "hypothesis": "An RBF SVR with C=10 and gamma=scale may capture smooth nonlinear relationships across unseen groups and reduce validation MAE below 2.077."
+              },
+              "validation": {
+                "mae": 2.44883790900345,
+                "rmse": 3.4794349674287908,
+                "bias": -0.6985995588961359,
+                "low_bias": 0.9060950249567684,
+                "high_bias": -3.0142103527887665
+              },
+              "training_mae": 1.756008835581597,
+              "seconds": 0.04648
+            },
+            {
+              "proposed": {
+                "action": "B3",
+                "hypothesis": "Reducing tree complexity to 7 leaves while retaining B0\u2019s minimum leaf size of 20 will improve generalization across unseen groups and lower validation MAE below 2.077 dB."
+              },
+              "observation": "Keep B3. B1 reduced training MAE from 1.281 to 0.861 dB but increased validation MAE from 2.077 to 2.282 dB. This supports testing simpler trees.",
+              "chosen": {
+                "action": "B3",
+                "hypothesis": "Reducing the leaf count from 15 to 7 while retaining a minimum leaf size of 20 and increasing iterations to 150 will lower validation MAE below 2.077 dB."
+              },
+              "validation": {
+                "mae": 2.112494081369666,
+                "rmse": 2.8203979202994596,
+                "bias": -0.12304987833236433,
+                "low_bias": 1.1652903216960375,
+                "high_bias": -2.642328206953712
+              },
+              "training_mae": 1.5212018394805535,
+              "seconds": 0.03677
+            }
+          ],
+          "best": {
+            "score": 2.077227765076284,
+            "description": "B0",
+            "improved": true,
+            "digest": "379dfbaade41bb2a5e679be9f612da8d003773dd711b847d2d1488739248c006",
+            "number": 1,
+            "path": "retained/1.bin"
+          },
+          "insights": [],
+          "plan": null
+        },
+        "planned": {
+          "trials": [
+            {
+              "chosen": {
+                "action": "B0",
+                "hypothesis": "Boosted trees capture nonlinear response.",
+                "check": "Compare validation MAE with scaled ridge."
+              },
+              "validation": {
+                "mae": 2.077227765076284,
+                "rmse": 2.7847103863951705,
+                "bias": -0.2556518230659049,
+                "low_bias": 0.8602364535076836,
+                "high_bias": -2.4475149607850475
+              },
+              "training_mae": 1.2806822714648558,
+              "seconds": 0.03024
+            },
+            {
+              "proposed": {
+                "action": "F1",
+                "hypothesis": "ExtraTrees with minimum leaf 1 may capture localized frequency interactions, reducing validation MAE below 2.07723 and absolute high-quartile bias below 2.44751."
+              },
+              "observation": "Keep F1. B0 underpredicts the highest quartile by 2.44751 dB and overpredicts the lowest by 0.86024 dB. Smaller leaves may reduce this compression.",
+              "chosen": {
+                "action": "F1",
+                "hypothesis": "ExtraTrees with minimum leaf 1 may capture localized frequency interactions, reducing validation MAE below 2.07723 dB and absolute high-quartile bias below 2.44751 dB."
+              },
+              "validation": {
+                "mae": 2.187900040322587,
+                "rmse": 3.079027707110931,
+                "bias": 0.3317306048387148,
+                "low_bias": 2.0868674679487325,
+                "high_bias": -2.5321785256410263
+              },
+              "training_mae": 7.275280908508259e-05,
+              "seconds": 0.08992
+            },
+            {
+              "proposed": {
+                "action": "K1",
+                "hypothesis": "RBF SVR with C=10 and gamma=scale may generalize smooth frequency interactions across unseen groups, reducing validation MAE below 2.07723 dB and outperforming B0 in at least 11 of 21 validation groups."
+              },
+              "observation": "Keep K1. F1 nearly eliminated training error but worsened validation MAE from 2.07723 to 2.18790 dB. Its low-quartile bias also increased from 0.86024 to 2.08687 dB. This supports testing smoother nonlinear relationships across unseen groups.",
+              "chosen": {
+                "action": "K1",
+                "hypothesis": "RBF SVR with C=10 and gamma=scale may reduce validation MAE below 2.07723 dB and outperform B0 in at least 11 of 21 validation groups."
+              },
+              "validation": {
+                "mae": 2.44883790900345,
+                "rmse": 3.4794349674287908,
+                "bias": -0.6985995588961359,
+                "low_bias": 0.9060950249567684,
+                "high_bias": -3.0142103527887665
+              },
+              "training_mae": 1.756008835581597,
+              "seconds": 0.02617
+            },
+            {
+              "proposed": {
+                "action": "B1",
+                "hypothesis": "Increasing boosting iterations to 180 and reducing the minimum leaf size to 8 may capture finer frequency interactions, lowering validation MAE below 2.07723 dB and absolute high-quartile bias below 2.44751 dB."
+              },
+              "observation": "Keep B1. B0 achieved the lowest validation MAE at 2.07723 dB but underpredicted the highest quartile by 2.44751 dB. F1 and K1 both worsened MAE and high-quartile bias.",
+              "chosen": {
+                "action": "B1",
+                "hypothesis": "Increasing boosting iterations to 180 and reducing minimum leaf size to 8 may capture finer interactions, lowering validation MAE below 2.07723 dB and absolute high-quartile bias below 2.44751 dB."
+              },
+              "validation": {
+                "mae": 2.282345192058725,
+                "rmse": 3.2442379785451823,
+                "bias": 0.3266030801127406,
+                "low_bias": 1.5517888076474573,
+                "high_bias": -1.8307180078989411
+              },
+              "training_mae": 0.8614457189695934,
+              "seconds": 0.07452
+            }
+          ],
+          "best": {
+            "score": 2.077227765076284,
+            "description": "B0",
+            "improved": true,
+            "digest": "379dfbaade41bb2a5e679be9f612da8d003773dd711b847d2d1488739248c006",
+            "number": 1,
+            "path": "retained/1.bin"
+          },
+          "insights": [
+            {
+              "hypothesis": "A nonlinear model may improve over scaled ridge.",
+              "evidence": "Training correlations {'frequency': -0.439, 'chord': -0.274, 'thickness': -0.256, 'velocity': 0.158, 'angle': -0.112}",
+              "check": "Compare MAE against ridge.",
+              "target_step": 10,
+              "id": 1,
+              "raised_at": 2,
+              "status": "resolved",
+              "resolved_at": 10,
+              "resolution": {
+                "id": 1,
+                "outcome": "supported",
+                "evidence": "MAE 2.07723 vs 4.10048"
+              }
+            },
+            {
+              "hypothesis": "ExtraTrees with minimum leaf 1 may capture localized frequency interactions, reducing validation MAE below 2.07723 dB and absolute high-quartile bias below 2.44751 dB.",
+              "evidence": "Keep F1. B0 underpredicts the highest quartile by 2.44751 dB and overpredicts the lowest by 0.86024 dB. Smaller leaves may reduce this compression.",
+              "check": "Beat the incumbent MAE.",
+              "target_step": 11,
+              "id": 2,
+              "raised_at": 11,
+              "status": "resolved",
+              "resolved_at": 11,
+              "resolution": {
+                "id": 2,
+                "outcome": "rejected",
+                "evidence": "MAE 2.18790 vs 2.07723"
+              }
+            },
+            {
+              "hypothesis": "RBF SVR with C=10 and gamma=scale may reduce validation MAE below 2.07723 dB and outperform B0 in at least 11 of 21 validation groups.",
+              "evidence": "Keep K1. F1 nearly eliminated training error but worsened validation MAE from 2.07723 to 2.18790 dB. Its low-quartile bias also increased from 0.86024 to 2.08687 dB. This supports testing smoother nonlinear relationships across unseen groups.",
+              "check": "Beat the incumbent MAE.",
+              "target_step": 11,
+              "id": 3,
+              "raised_at": 11,
+              "status": "resolved",
+              "resolved_at": 11,
+              "resolution": {
+                "id": 3,
+                "outcome": "rejected",
+                "evidence": "MAE 2.44884 vs 2.07723"
+              }
+            },
+            {
+              "hypothesis": "Increasing boosting iterations to 180 and reducing minimum leaf size to 8 may capture finer interactions, lowering validation MAE below 2.07723 dB and absolute high-quartile bias below 2.44751 dB.",
+              "evidence": "Keep B1. B0 achieved the lowest validation MAE at 2.07723 dB but underpredicted the highest quartile by 2.44751 dB. F1 and K1 both worsened MAE and high-quartile bias.",
+              "check": "Beat the incumbent MAE.",
+              "target_step": 11,
+              "id": 4,
+              "raised_at": 11,
+              "status": "resolved",
+              "resolved_at": 11,
+              "resolution": {
+                "id": 4,
+                "outcome": "rejected",
+                "evidence": "MAE 2.28235 vs 2.07723"
+              }
+            }
+          ],
+          "plan": {
+            "opening": {
+              "action": "B0",
+              "hypothesis": "Boosted trees capture nonlinear response.",
+              "check": "Compare validation MAE with scaled ridge.",
+              "family": "boost"
+            },
+            "explore": {
+              "action": "F1",
+              "hypothesis": "ExtraTrees with unrestricted leaves may capture localized frequency interactions that B0 smooths over.",
+              "check": "Compare validation MAE against B0 and check whether absolute high_bias decreases.",
+              "family": "forest"
+            },
+            "alternative": {
+              "action": "K1",
+              "hypothesis": "RBF SVR may generalize smooth nonlinear sound-pressure relationships better across unseen groups.",
+              "check": "Compare validation MAE against the current incumbent and count validation groups with lower MAE. Reserve trial four for an adaptive choice.",
+              "family": "kernel"
+            }
+          }
+        }
+      },
+      "final": {
+        "test": {
+          "original": {
+            "mae": 2.134394833104884,
+            "rmse": 2.9667449262973267,
+            "bias": 0.06121785274968636,
+            "low_bias": 1.4874796350446708,
+            "high_bias": -2.4035917398473687
+          },
+          "execution": {
+            "mae": 2.134394833104884,
+            "rmse": 2.9667449262973267,
+            "bias": 0.06121785274968636,
+            "low_bias": 1.4874796350446708,
+            "high_bias": -2.4035917398473687
+          },
+          "reflection": {
+            "mae": 2.134394833104884,
+            "rmse": 2.9667449262973267,
+            "bias": 0.06121785274968636,
+            "low_bias": 1.4874796350446708,
+            "high_bias": -2.4035917398473687
+          },
+          "planned": {
+            "mae": 2.134394833104884,
+            "rmse": 2.9667449262973267,
+            "bias": 0.06121785274968636,
+            "low_bias": 1.4874796350446708,
+            "high_bias": -2.4035917398473687
+          }
+        },
+        "paired": {
+          "original": {
+            "delta": 0.0,
+            "ci": [
+              0.0,
+              0.0
+            ]
+          },
+          "execution": {
+            "delta": 0.0,
+            "ci": [
+              0.0,
+              0.0
+            ]
+          },
+          "reflection": {
+            "delta": 0.0,
+            "ci": [
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "n": 303,
+        "units": 21
+      },
+      "receipt": {
+        "test_fingerprint": "bc5eba66243525dc97251f25daa67e276f7d4f588e4fed40b6de26d9bdc17b7a",
+        "metric": "planned_minus_reflection",
+        "score": 0.0
+      },
+      "touches": 1
+    },
+    "concrete": {
+      "source": "https://archive.ics.uci.edu/dataset/165/concrete+compressive+strength",
+      "archive_sha256": "dad85d14de8aee4e07479daa774e6b569a313715b71a3b92c95a07cf91c2c9a7",
+      "target": "strength",
+      "objective": "compressive strength in MPa at a specified age before destructive testing",
+      "models": [
+        "gpt-6.3-astra"
+      ],
+      "split": {
+        "sizes": {
+          "train": 603,
+          "validation": 199,
+          "test": 203
+        },
+        "features": [
+          "cement",
+          "slag",
+          "ash",
+          "water",
+          "plasticizer",
+          "coarse",
+          "fine",
+          "age"
+        ],
+        "encoded": 8,
+        "training_units": 249,
+        "validation_units": 86
+      },
+      "inspection": {
+        "rows": 1030,
+        "columns": 9,
+        "missing": 0,
+        "duplicates": 25,
+        "preview": 603,
+        "usable": 1005,
+        "types": {
+          "cement": "float64",
+          "slag": "float64",
+          "ash": "float64",
+          "water": "float64",
+          "plasticizer": "float64",
+          "coarse": "float64",
+          "fine": "float64",
+          "age": "int64",
+          "strength": "float64"
+        },
+        "suspects": []
+      },
+      "eda": {
+        "n": 603,
+        "target": "strength",
+        "quantiles": [
+          13.314136147854136,
+          33.7153764,
+          56.99070720800001
+        ],
+        "correlations": {
+          "cement": 0.478,
+          "plasticizer": 0.343,
+          "age": 0.323,
+          "water": -0.236,
+          "fine": -0.217,
+          "slag": 0.165,
+          "coarse": -0.151,
+          "ash": -0.085
+        },
+        "missing": 0
+      },
+      "baselines": {
+        "dummy": 13.44248851154672,
+        "simple": 8.358439290302956,
+        "split": "validation",
+        "metric": "mae"
+      },
+      "usage": {
+        "original": {
+          "calls": 1,
+          "seconds": 13.1,
+          "tokens": 19373
+        },
+        "execution": {
+          "calls": 3,
+          "seconds": 29.85,
+          "tokens": 58243
+        },
+        "reflection": {
+          "calls": 6,
+          "seconds": 61.78,
+          "tokens": 116905
+        },
+        "planned": {
+          "calls": 7,
+          "seconds": 74.77,
+          "tokens": 141552
+        }
+      },
+      "selection": {
+        "original": {
+          "trials": [
+            {
+              "chosen": {
+                "action": "B0",
+                "hypothesis": "Boosted trees capture nonlinear response.",
+                "check": "Compare validation MAE with scaled ridge."
+              },
+              "validation": {
+                "mae": 4.426246114829722,
+                "rmse": 6.020800989517564,
+                "bias": -0.22208756962771622,
+                "low_bias": 2.105873002421457,
+                "high_bias": -3.159448192561428
+              },
+              "training_mae": 1.9183914642659015,
+              "seconds": 0.04305
+            },
+            {
+              "chosen": {
+                "action": "B1",
+                "hypothesis": "Smaller leaves and more boosting iterations will capture finer age\u2013composition interactions and reduce validation MAE relative to B0."
+              },
+              "validation": {
+                "mae": 4.4905239869694995,
+                "rmse": 6.155963418466511,
+                "bias": -0.00015885594071846895,
+                "low_bias": 2.22202637165625,
+                "high_bias": -2.7200002023255085
+              },
+              "training_mae": 1.2067502362124267,
+              "seconds": 0.08268
+            },
+            {
+              "chosen": {
+                "action": "F1",
+                "hypothesis": "Fully grown randomized trees will capture localized mixture effects and reduce validation MAE relative to B0."
+              },
+              "validation": {
+                "mae": 3.8855016836890828,
+                "rmse": 5.556076851027963,
+                "bias": 0.033062502530993916,
+                "low_bias": 1.6667098318842657,
+                "high_bias": -2.243785632129173
+              },
+              "training_mae": 0.07088322912534548,
+              "seconds": 0.08139
+            },
+            {
+              "chosen": {
+                "action": "K1",
+                "hypothesis": "The RBF kernel will capture smooth nonlinear relationships between composition, age and strength and reduce validation MAE relative to B0."
+              },
+              "validation": {
+                "mae": 5.078483148854768,
+                "rmse": 6.807663648182796,
+                "bias": -1.3756895461418825,
+                "low_bias": 1.8762273604783004,
+                "high_bias": -4.337410171121503
+              },
+              "training_mae": 2.6869153425856704,
+              "seconds": 0.01712
+            }
+          ],
+          "best": {
+            "score": 3.8855016836890828,
+            "description": "F1",
+            "improved": true,
+            "digest": "7b09fda369b185b158f6ba0b387355aba3452a47b0001ba4ab13319055f03299",
+            "number": 3,
+            "path": "retained/3.bin"
+          },
+          "insights": [],
+          "plan": null
+        },
+        "execution": {
+          "trials": [
+            {
+              "chosen": {
+                "action": "B0",
+                "hypothesis": "Boosted trees capture nonlinear response.",
+                "check": "Compare validation MAE with scaled ridge."
+              },
+              "validation": {
+                "mae": 4.426246114829722,
+                "rmse": 6.020800989517564,
+                "bias": -0.22208756962771622,
+                "low_bias": 2.105873002421457,
+                "high_bias": -3.159448192561428
+              },
+              "training_mae": 1.9183914642659015,
+              "seconds": 0.03527
+            },
+            {
+              "chosen": {
+                "action": "F1",
+                "hypothesis": "ExtraTrees with minimum leaf 1 may capture local interactions between mix composition and age, reducing validation MAE below 4.426 MPa."
+              },
+              "validation": {
+                "mae": 3.8855016836890828,
+                "rmse": 5.556076851027963,
+                "bias": 0.033062502530993916,
+                "low_bias": 1.6667098318842657,
+                "high_bias": -2.243785632129173
+              },
+              "training_mae": 0.07088322912534548,
+              "seconds": 0.08107
+            },
+            {
+              "chosen": {
+                "action": "F3",
+                "hypothesis": "RandomForest with minimum leaf 2 may reduce F1's training-validation gap while preserving nonlinear interactions, lowering validation MAE below 3.8855 MPa."
+              },
+              "validation": {
+                "mae": 4.635968951555075,
+                "rmse": 6.46817730032477,
+                "bias": -0.2128351317504643,
+                "low_bias": 2.274978848171558,
+                "high_bias": -4.011774389860654
+              },
+              "training_mae": 1.7822728195357709,
+              "seconds": 0.11502
+            },
+            {
+              "chosen": {
+                "action": "B1",
+                "hypothesis": "Smaller leaves and more boosting iterations may capture finer age\u2013composition interactions, reducing validation MAE below F1\u2019s 3.8855 MPa."
+              },
+              "validation": {
+                "mae": 4.4905239869694995,
+                "rmse": 6.155963418466511,
+                "bias": -0.00015885594071846895,
+                "low_bias": 2.22202637165625,
+                "high_bias": -2.7200002023255085
+              },
+              "training_mae": 1.2067502362124267,
+              "seconds": 0.32827
+            }
+          ],
+          "best": {
+            "score": 3.8855016836890828,
+            "description": "F1",
+            "improved": true,
+            "digest": "7b09fda369b185b158f6ba0b387355aba3452a47b0001ba4ab13319055f03299",
+            "number": 2,
+            "path": "retained/2.bin"
+          },
+          "insights": [],
+          "plan": null
+        },
+        "reflection": {
+          "trials": [
+            {
+              "chosen": {
+                "action": "B0",
+                "hypothesis": "Boosted trees capture nonlinear response.",
+                "check": "Compare validation MAE with scaled ridge."
+              },
+              "validation": {
+                "mae": 4.426246114829722,
+                "rmse": 6.020800989517564,
+                "bias": -0.22208756962771622,
+                "low_bias": 2.105873002421457,
+                "high_bias": -3.159448192561428
+              },
+              "training_mae": 1.9183914642659015,
+              "seconds": 0.03512
+            },
+            {
+              "proposed": {
+                "action": "B1",
+                "hypothesis": "Smaller leaves and more boosting iterations will reduce high-strength underprediction and lower validation MAE below 4.426 MPa."
+              },
+              "observation": "Keep B1. B0 overpredicts the bottom quartile by 2.106 MPa and underpredicts the top quartile by 3.159 MPa. The 2.508 MPa training-validation MAE gap warrants monitoring for overfitting.",
+              "chosen": {
+                "action": "B1",
+                "hypothesis": "Reducing minimum leaf size to 8 and increasing boosting iterations to 180 will reduce top-quartile underprediction and lower validation MAE below 4.426 MPa."
+              },
+              "validation": {
+                "mae": 4.4905239869694995,
+                "rmse": 6.155963418466511,
+                "bias": -0.00015885594071846895,
+                "low_bias": 2.22202637165625,
+                "high_bias": -2.7200002023255085
+              },
+              "training_mae": 1.2067502362124267,
+              "seconds": 0.07894
+            },
+            {
+              "proposed": {
+                "action": "F1",
+                "hypothesis": "ExtraTrees with all eight features and minimum leaf 1 will capture nonlinear strength interactions while averaging over randomized trees, reducing validation MAE below 4.426 MPa."
+              },
+              "observation": "B1 reduced training MAE from 1.918 to 1.207 but increased validation MAE from 4.426 to 4.491. Keep F1 to test a different ensemble strategy.",
+              "chosen": {
+                "action": "F1",
+                "hypothesis": "Averaging 80 randomized ExtraTrees with all eight features and minimum leaf 1 will reduce validation MAE below 4.426 MPa."
+              },
+              "validation": {
+                "mae": 3.8855016836890828,
+                "rmse": 5.556076851027963,
+                "bias": 0.033062502530993916,
+                "low_bias": 1.6667098318842657,
+                "high_bias": -2.243785632129173
+              },
+              "training_mae": 0.07088322912534548,
+              "seconds": 0.08178
+            },
+            {
+              "proposed": {
+                "action": "F2",
+                "hypothesis": "Increasing ExtraTrees minimum leaf size to 4 and sampling 80% of features may reduce overfitting and lower validation MAE below F1's 3.8855 MPa."
+              },
+              "observation": "F1 has the best validation MAE at 3.8855 MPa but a training MAE of 0.0709 MPa. This gap supports testing moderate regularization.",
+              "chosen": {
+                "action": "F2",
+                "hypothesis": "Increasing the minimum leaf size to 4 and sampling 80% of features will reduce variance enough to lower validation MAE below 3.8855 MPa."
+              },
+              "validation": {
+                "mae": 4.77944426758232,
+                "rmse": 6.479488159577403,
+                "bias": -0.2150734751913247,
+                "low_bias": 3.4795586862757757,
+                "high_bias": -4.622684325987043
+              },
+              "training_mae": 3.147582049399337,
+              "seconds": 0.06297
+            }
+          ],
+          "best": {
+            "score": 3.8855016836890828,
+            "description": "F1",
+            "improved": true,
+            "digest": "7b09fda369b185b158f6ba0b387355aba3452a47b0001ba4ab13319055f03299",
+            "number": 3,
+            "path": "retained/3.bin"
+          },
+          "insights": [],
+          "plan": null
+        },
+        "planned": {
+          "trials": [
+            {
+              "chosen": {
+                "action": "B0",
+                "hypothesis": "Boosted trees capture nonlinear response.",
+                "check": "Compare validation MAE with scaled ridge."
+              },
+              "validation": {
+                "mae": 4.426246114829722,
+                "rmse": 6.020800989517564,
+                "bias": -0.22208756962771622,
+                "low_bias": 2.105873002421457,
+                "high_bias": -3.159448192561428
+              },
+              "training_mae": 1.9183914642659015,
+              "seconds": 0.03514
+            },
+            {
+              "proposed": {
+                "action": "F1",
+                "hypothesis": "Fully grown ExtraTrees may capture localized age, cement and water interactions, reducing validation MAE below 4.42625 MPa and absolute high_bias below 3.15945 MPa."
+              },
+              "observation": "Keep F1. B0 underpredicts the highest quartile by 3.15945 MPa and overpredicts the lowest by 2.10587 MPa. Its training MAE of 1.91839 versus validation MAE of 4.42625 warrants checking generalization.",
+              "chosen": {
+                "action": "F1",
+                "hypothesis": "Fully grown ExtraTrees may capture localized age, cement and water interactions, reducing validation MAE below 4.42625 MPa and absolute high_bias below 3.15945 MPa."
+              },
+              "validation": {
+                "mae": 3.8855016836890828,
+                "rmse": 5.556076851027963,
+                "bias": 0.033062502530993916,
+                "low_bias": 1.6667098318842657,
+                "high_bias": -2.243785632129173
+              },
+              "training_mae": 0.07088322912534548,
+              "seconds": 0.0862
+            },
+            {
+              "proposed": {
+                "action": "K1",
+                "hypothesis": "RBF SVR may capture smooth nonlinear relationships across unseen mixture groups and reduce validation MAE below F1\u2019s 3.88550 MPa. Check whether absolute low_bias and high_bias also fall below 1.66671 and 2.24379 MPa, respectively."
+              },
+              "observation": "Keep K1. F1 achieved 0.07088 MPa training MAE versus 3.88550 MPa validation MAE. Its low_bias of +1.66671 MPa and high_bias of -2.24379 MPa warrant testing a smoother nonlinear model on unseen mixture groups.",
+              "chosen": {
+                "action": "K1",
+                "hypothesis": "RBF SVR with C=10 and gamma=scale may reduce validation MAE below 3.88550 MPa by capturing smooth nonlinear mixture and age interactions. Check whether absolute low_bias and high_bias also fall below 1.66671 and 2.24379 MPa, respectively."
+              },
+              "validation": {
+                "mae": 5.078483148854768,
+                "rmse": 6.807663648182796,
+                "bias": -1.3756895461418825,
+                "low_bias": 1.8762273604783004,
+                "high_bias": -4.337410171121503
+              },
+              "training_mae": 2.6869153425856704,
+              "seconds": 0.03426
+            },
+            {
+              "proposed": {
+                "action": "B1",
+                "hypothesis": "Reducing the minimum leaf size from 20 to 8 and increasing boosting iterations to 180 may capture localized mixture and age interactions more precisely than B0. Test whether validation MAE falls below F1's 3.88550 MPa and absolute high_bias falls below 2.24379 MPa."
+              },
+              "observation": "Keep B1. F1 reduced validation MAE from B0\u2019s 4.42625 to 3.88550 MPa and absolute high_bias from 3.15945 to 2.24379 MPa. K1 worsened both metrics. These results favor testing finer tree partitions.",
+              "chosen": {
+                "action": "B1",
+                "hypothesis": "Reducing the minimum leaf size to 8 and increasing boosting iterations to 180 may capture localized mixture and age interactions, lowering validation MAE below 3.88550 MPa and absolute high_bias below 2.24379 MPa."
+              },
+              "validation": {
+                "mae": 4.4905239869694995,
+                "rmse": 6.155963418466511,
+                "bias": -0.00015885594071846895,
+                "low_bias": 2.22202637165625,
+                "high_bias": -2.7200002023255085
+              },
+              "training_mae": 1.2067502362124267,
+              "seconds": 0.0977
+            }
+          ],
+          "best": {
+            "score": 3.8855016836890828,
+            "description": "F1",
+            "improved": true,
+            "digest": "7b09fda369b185b158f6ba0b387355aba3452a47b0001ba4ab13319055f03299",
+            "number": 2,
+            "path": "retained/2.bin"
+          },
+          "insights": [
+            {
+              "hypothesis": "A nonlinear model may improve over scaled ridge.",
+              "evidence": "Training correlations {'cement': 0.478, 'plasticizer': 0.343, 'age': 0.323, 'water': -0.236, 'fine': -0.217, 'slag': 0.165, 'coarse': -0.151, 'ash': -0.085}",
+              "check": "Compare MAE against ridge.",
+              "target_step": 10,
+              "id": 1,
+              "raised_at": 2,
+              "status": "resolved",
+              "resolved_at": 10,
+              "resolution": {
+                "id": 1,
+                "outcome": "supported",
+                "evidence": "MAE 4.42625 vs 8.35844"
+              }
+            },
+            {
+              "hypothesis": "Fully grown ExtraTrees may capture localized age, cement and water interactions, reducing validation MAE below 4.42625 MPa and absolute high_bias below 3.15945 MPa.",
+              "evidence": "Keep F1. B0 underpredicts the highest quartile by 3.15945 MPa and overpredicts the lowest by 2.10587 MPa. Its training MAE of 1.91839 versus validation MAE of 4.42625 warrants checking generalization.",
+              "check": "Beat the incumbent MAE.",
+              "target_step": 11,
+              "id": 2,
+              "raised_at": 11,
+              "status": "resolved",
+              "resolved_at": 11,
+              "resolution": {
+                "id": 2,
+                "outcome": "supported",
+                "evidence": "MAE 3.88550 vs 4.42625"
+              }
+            },
+            {
+              "hypothesis": "RBF SVR with C=10 and gamma=scale may reduce validation MAE below 3.88550 MPa by capturing smooth nonlinear mixture and age interactions. Check whether absolute low_bias and high_bias also fall below 1.66671 and 2.24379 MPa, respectively.",
+              "evidence": "Keep K1. F1 achieved 0.07088 MPa training MAE versus 3.88550 MPa validation MAE. Its low_bias of +1.66671 MPa and high_bias of -2.24379 MPa warrant testing a smoother nonlinear model on unseen mixture groups.",
+              "check": "Beat the incumbent MAE.",
+              "target_step": 11,
+              "id": 3,
+              "raised_at": 11,
+              "status": "resolved",
+              "resolved_at": 11,
+              "resolution": {
+                "id": 3,
+                "outcome": "rejected",
+                "evidence": "MAE 5.07848 vs 3.88550"
+              }
+            },
+            {
+              "hypothesis": "Reducing the minimum leaf size to 8 and increasing boosting iterations to 180 may capture localized mixture and age interactions, lowering validation MAE below 3.88550 MPa and absolute high_bias below 2.24379 MPa.",
+              "evidence": "Keep B1. F1 reduced validation MAE from B0\u2019s 4.42625 to 3.88550 MPa and absolute high_bias from 3.15945 to 2.24379 MPa. K1 worsened both metrics. These results favor testing finer tree partitions.",
+              "check": "Beat the incumbent MAE.",
+              "target_step": 11,
+              "id": 4,
+              "raised_at": 11,
+              "status": "resolved",
+              "resolved_at": 11,
+              "resolution": {
+                "id": 4,
+                "outcome": "rejected",
+                "evidence": "MAE 4.49052 vs 3.88550"
+              }
+            }
+          ],
+          "plan": {
+            "opening": {
+              "action": "B0",
+              "hypothesis": "Boosted trees capture nonlinear response.",
+              "check": "Compare validation MAE with scaled ridge.",
+              "family": "boost"
+            },
+            "explore": {
+              "action": "F1",
+              "hypothesis": "Fully grown randomized trees may capture localized interactions between age, cement and water that B0 smooths over.",
+              "check": "Compare validation MAE and absolute high_bias against B0.",
+              "family": "forest"
+            },
+            "alternative": {
+              "action": "K1",
+              "hypothesis": "An RBF kernel may capture smooth nonlinear strength relationships across unseen mixture groups and reduce validation MAE.",
+              "check": "Compare validation MAE and absolute low_bias and high_bias against the incumbent. Reserve trial four for adaptation based on these results.",
+              "family": "kernel"
+            }
+          }
+        }
+      },
+      "final": {
+        "test": {
+          "original": {
+            "mae": 3.436996071850547,
+            "rmse": 5.091699708947411,
+            "bias": -0.09917295890612274,
+            "low_bias": 0.7270402023544511,
+            "high_bias": -2.4519390059014734
+          },
+          "execution": {
+            "mae": 3.436996071850547,
+            "rmse": 5.091699708947411,
+            "bias": -0.09917295890612274,
+            "low_bias": 0.7270402023544511,
+            "high_bias": -2.4519390059014734
+          },
+          "reflection": {
+            "mae": 3.436996071850547,
+            "rmse": 5.091699708947411,
+            "bias": -0.09917295890612274,
+            "low_bias": 0.7270402023544511,
+            "high_bias": -2.4519390059014734
+          },
+          "planned": {
+            "mae": 3.436996071850547,
+            "rmse": 5.091699708947411,
+            "bias": -0.09917295890612274,
+            "low_bias": 0.7270402023544511,
+            "high_bias": -2.4519390059014734
+          }
+        },
+        "paired": {
+          "original": {
+            "delta": 0.0,
+            "ci": [
+              0.0,
+              0.0
+            ]
+          },
+          "execution": {
+            "delta": 0.0,
+            "ci": [
+              0.0,
+              0.0
+            ]
+          },
+          "reflection": {
+            "delta": 0.0,
+            "ci": [
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "n": 203,
+        "units": 93
+      },
+      "receipt": {
+        "test_fingerprint": "4ef94a46ffabbbf72dcbd0a99860c9c2a29edbff6fe8b1b946c67bb0e2dadeec",
+        "metric": "planned_minus_reflection",
+        "score": 0.0
+      },
+      "touches": 1
+    },
+    "mpg": {
+      "source": "https://archive.ics.uci.edu/dataset/9/auto+mpg",
+      "archive_sha256": "5fc1507522b73b8050d3aa45df51eefe1b666ae5f428a5f1347b6483339f1003",
+      "target": "mpg",
+      "objective": "city-cycle miles per gallon of later model years given vehicle specifications",
+      "models": [
+        "gpt-6.3-astra"
+      ],
+      "split": {
+        "sizes": {
+          "train": 244,
+          "validation": 65,
+          "test": 89
+        },
+        "features": [
+          "cylinders",
+          "displacement",
+          "power",
+          "weight",
+          "acceleration",
+          "year",
+          "origin"
+        ],
+        "encoded": 9,
+        "training_units": 8,
+        "validation_units": 2
+      },
+      "inspection": {
+        "rows": 398,
+        "columns": 9,
+        "missing": 6,
+        "duplicates": 0,
+        "preview": 244,
+        "usable": 398,
+        "types": {
+          "mpg": "float64",
+          "cylinders": "int64",
+          "displacement": "float64",
+          "power": "float64",
+          "weight": "float64",
+          "acceleration": "float64",
+          "year": "datetime64[ns]",
+          "origin": "int64",
+          "name": "object"
+        },
+        "suspects": []
+      },
+      "eda": {
+        "n": 244,
+        "target": "mpg",
+        "quantiles": [
+          13.0,
+          19.0,
+          29.0
+        ],
+        "correlations": {
+          "weight": -0.902,
+          "displacement": -0.874,
+          "cylinders": -0.856,
+          "power": -0.81,
+          "origin": 0.632,
+          "acceleration": 0.485
+        },
+        "missing": 2
+      },
+      "baselines": {
+        "dummy": 5.702433795712484,
+        "simple": 2.9406895675008315,
+        "split": "validation",
+        "metric": "mae"
+      },
+      "usage": {
+        "original": {
+          "calls": 1,
+          "seconds": 7.53,
+          "tokens": 2973
+        },
+        "execution": {
+          "calls": 3,
+          "seconds": 23.84,
+          "tokens": 58190
+        },
+        "reflection": {
+          "calls": 6,
+          "seconds": 65.29,
+          "tokens": 116786
+        },
+        "planned": {
+          "calls": 7,
+          "seconds": 79.77,
+          "tokens": 141414
+        }
+      },
+      "selection": {
+        "original": {
+          "trials": [
+            {
+              "chosen": {
+                "action": "B0",
+                "hypothesis": "Boosted trees capture nonlinear response.",
+                "check": "Compare validation MAE with scaled ridge."
+              },
+              "validation": {
+                "mae": 2.765979550076664,
+                "rmse": 3.803479768731086,
+                "bias": -2.1629984368079307,
+                "low_bias": -0.8368171497398224,
+                "high_bias": -4.422579879130071
+              },
+              "training_mae": 0.9101891526193314,
+              "seconds": 0.03211
+            },
+            {
+              "chosen": {
+                "action": "P1",
+                "hypothesis": "Quadratic interactions between year, weight and power will improve extrapolation to later model years and reduce validation MAE versus B0."
+              },
+              "validation": {
+                "mae": 2.73626008945212,
+                "rmse": 3.3948067042384737,
+                "bias": 0.592640458056795,
+                "low_bias": 1.8602011601665709,
+                "high_bias": -1.904300199502577
+              },
+              "training_mae": 1.266912337623031,
+              "seconds": 0.02023
+            },
+            {
+              "chosen": {
+                "action": "K2",
+                "hypothesis": "A broader RBF kernel with moderate regularization will capture smooth nonlinear relationships and reduce validation MAE versus B0."
+              },
+              "validation": {
+                "mae": 2.5039159215948548,
+                "rmse": 3.4970023283743887,
+                "bias": -0.8049856481122784,
+                "low_bias": 0.9033053164348006,
+                "high_bias": -3.998322807155883
+              },
+              "training_mae": 1.2851819071629973,
+              "seconds": 0.00589
+            },
+            {
+              "chosen": {
+                "action": "F1",
+                "hypothesis": "Fully grown randomized trees will capture local vehicle-specification interactions and reduce validation MAE versus B0."
+              },
+              "validation": {
+                "mae": 2.712980769230769,
+                "rmse": 3.763687121054606,
+                "bias": -2.0004807692307693,
+                "low_bias": -0.7477941176470587,
+                "high_bias": -4.111764705882353
+              },
+              "training_mae": 0.0016393442622950761,
+              "seconds": 0.0588
+            }
+          ],
+          "best": {
+            "score": 2.5039159215948548,
+            "description": "K2",
+            "improved": true,
+            "digest": "18dde154c58efd986d6e2fc9ed5d4b2d84fe904ef6ae6a5d1b149922bf599d5d",
+            "number": 3,
+            "path": "retained/3.bin"
+          },
+          "insights": [],
+          "plan": null
+        },
+        "execution": {
+          "trials": [
+            {
+              "chosen": {
+                "action": "B0",
+                "hypothesis": "Boosted trees capture nonlinear response.",
+                "check": "Compare validation MAE with scaled ridge."
+              },
+              "validation": {
+                "mae": 2.765979550076664,
+                "rmse": 3.803479768731086,
+                "bias": -2.1629984368079307,
+                "low_bias": -0.8368171497398224,
+                "high_bias": -4.422579879130071
+              },
+              "training_mae": 0.9101891526193314,
+              "seconds": 0.03239
+            },
+            {
+              "chosen": {
+                "action": "P1",
+                "hypothesis": "Quadratic ridge can extrapolate the model-year trend and capture nonlinear weight effects. I expect it to reduce B0's negative validation bias and lower MAE below 2.766."
+              },
+              "validation": {
+                "mae": 2.73626008945212,
+                "rmse": 3.3948067042384737,
+                "bias": 0.592640458056795,
+                "low_bias": 1.8602011601665709,
+                "high_bias": -1.904300199502577
+              },
+              "training_mae": 1.266912337623031,
+              "seconds": 0.00797
+            },
+            {
+              "chosen": {
+                "action": "P2",
+                "hypothesis": "Stronger ridge regularization will reduce P1's low-quartile overprediction and lower validation MAE below 2.7363."
+              },
+              "validation": {
+                "mae": 2.6889280154154855,
+                "rmse": 3.505709922742539,
+                "bias": -0.31957234402091383,
+                "low_bias": 1.4702175883097277,
+                "high_bias": -3.8127229962630538
+              },
+              "training_mae": 1.5279611076267592,
+              "seconds": 0.00628
+            },
+            {
+              "chosen": {
+                "action": "K2",
+                "hypothesis": "The wider RBF kernel and moderate regularization will reduce P2\u2019s high-MPG underprediction while keeping low-MPG overprediction below 1.5 mpg, improving validation MAE below 2.689."
+              },
+              "validation": {
+                "mae": 2.5039159215948548,
+                "rmse": 3.4970023283743887,
+                "bias": -0.8049856481122784,
+                "low_bias": 0.9033053164348006,
+                "high_bias": -3.998322807155883
+              },
+              "training_mae": 1.2851819071629973,
+              "seconds": 0.01515
+            }
+          ],
+          "best": {
+            "score": 2.5039159215948548,
+            "description": "K2",
+            "improved": true,
+            "digest": "18dde154c58efd986d6e2fc9ed5d4b2d84fe904ef6ae6a5d1b149922bf599d5d",
+            "number": 4,
+            "path": "retained/4.bin"
+          },
+          "insights": [],
+          "plan": null
+        },
+        "reflection": {
+          "trials": [
+            {
+              "chosen": {
+                "action": "B0",
+                "hypothesis": "Boosted trees capture nonlinear response.",
+                "check": "Compare validation MAE with scaled ridge."
+              },
+              "validation": {
+                "mae": 2.765979550076664,
+                "rmse": 3.803479768731086,
+                "bias": -2.1629984368079307,
+                "low_bias": -0.8368171497398224,
+                "high_bias": -4.422579879130071
+              },
+              "training_mae": 0.9101891526193314,
+              "seconds": 0.02658
+            },
+            {
+              "proposed": {
+                "action": "P1",
+                "hypothesis": "Quadratic ridge can extrapolate the model-year trend beyond the training years. This may reduce B0's negative validation bias of 2.16 mpg and lower validation MAE below 2.766 mpg."
+              },
+              "observation": "B0 underpredicts later model years by 2.163 mpg overall and 4.423 mpg in the highest target quartile. Keep P1 to test extrapolation beyond the training years.",
+              "chosen": {
+                "action": "P1",
+                "hypothesis": "Quadratic ridge will reduce the magnitude of high-quartile bias below 4.423 mpg and validation MAE below 2.766 mpg by extrapolating the model-year trend."
+              },
+              "validation": {
+                "mae": 2.73626008945212,
+                "rmse": 3.3948067042384737,
+                "bias": 0.592640458056795,
+                "low_bias": 1.8602011601665709,
+                "high_bias": -1.904300199502577
+              },
+              "training_mae": 1.266912337623031,
+              "seconds": 0.00394
+            },
+            {
+              "proposed": {
+                "action": "P2",
+                "hypothesis": "Stronger ridge regularization may reduce P1's low-quartile overprediction and lower validation MAE below 2.7363."
+              },
+              "observation": "P1 has the best validation MAE of 2.7363 and a training\u2013validation gap of 1.4693. Its low-quartile bias is +1.8602 and high-quartile bias is \u22121.9043. Stronger regularization could worsen both extremes.",
+              "chosen": {
+                "action": "P2",
+                "hypothesis": "Increasing ridge alpha from 10 to 100 will reduce the training\u2013validation gap enough to lower validation MAE below 2.7363."
+              },
+              "validation": {
+                "mae": 2.6889280154154855,
+                "rmse": 3.505709922742539,
+                "bias": -0.31957234402091383,
+                "low_bias": 1.4702175883097277,
+                "high_bias": -3.8127229962630538
+              },
+              "training_mae": 1.5279611076267592,
+              "seconds": 0.00659
+            },
+            {
+              "proposed": {
+                "action": "K2",
+                "hypothesis": "The wider RBF kernel and moderate regularization may capture smooth nonlinear effects while reducing overfitting, lowering validation MAE below P2's 2.689."
+              },
+              "observation": "Keep K2. Stronger ridge regularization reduced validation MAE from 2.736 to 2.689 despite increasing training MAE. B0 had the largest training-validation gap at 1.856.",
+              "chosen": {
+                "action": "K2",
+                "hypothesis": "The wider RBF kernel and moderate C may improve generalization to later model years, reducing validation MAE below 2.689 mpg."
+              },
+              "validation": {
+                "mae": 2.5039159215948548,
+                "rmse": 3.4970023283743887,
+                "bias": -0.8049856481122784,
+                "low_bias": 0.9033053164348006,
+                "high_bias": -3.998322807155883
+              },
+              "training_mae": 1.2851819071629973,
+              "seconds": 0.01355
+            }
+          ],
+          "best": {
+            "score": 2.5039159215948548,
+            "description": "K2",
+            "improved": true,
+            "digest": "18dde154c58efd986d6e2fc9ed5d4b2d84fe904ef6ae6a5d1b149922bf599d5d",
+            "number": 4,
+            "path": "retained/4.bin"
+          },
+          "insights": [],
+          "plan": null
+        },
+        "planned": {
+          "trials": [
+            {
+              "chosen": {
+                "action": "B0",
+                "hypothesis": "Boosted trees capture nonlinear response.",
+                "check": "Compare validation MAE with scaled ridge."
+              },
+              "validation": {
+                "mae": 2.765979550076664,
+                "rmse": 3.803479768731086,
+                "bias": -2.1629984368079307,
+                "low_bias": -0.8368171497398224,
+                "high_bias": -4.422579879130071
+              },
+              "training_mae": 0.9101891526193314,
+              "seconds": 0.02199
+            },
+            {
+              "proposed": {
+                "action": "P1",
+                "hypothesis": "Quadratic year and weight interactions may improve extrapolation to later model years, reducing validation MAE below 2.766 and absolute high_bias below 4.423 mpg."
+              },
+              "observation": "B0 improved on ridge MAE (2.766 vs 2.941) but underpredicted the highest quartile by 4.423 mpg versus 0.837 mpg for the lowest quartile. This supports testing a model capable of extrapolation.",
+              "chosen": {
+                "action": "P1",
+                "hypothesis": "Quadratic year and weight interactions with ridge alpha=10 may reduce later-year underprediction, lowering validation MAE below 2.766 and absolute high_bias below 4.423 mpg."
+              },
+              "validation": {
+                "mae": 2.73626008945212,
+                "rmse": 3.3948067042384737,
+                "bias": 0.592640458056795,
+                "low_bias": 1.8602011601665709,
+                "high_bias": -1.904300199502577
+              },
+              "training_mae": 1.266912337623031,
+              "seconds": 0.00841
+            },
+            {
+              "proposed": {
+                "action": "K2",
+                "hypothesis": "A broad RBF kernel with C=3 may smooth nonlinear vehicle-specification effects, reducing validation MAE below 2.73626 mpg and absolute overall bias below 0.59264 mpg."
+              },
+              "observation": "Keep K2. P1 improved validation MAE to 2.73626 mpg, but its low and high quartile biases remain +1.86020 and -1.90430 mpg. Its training-to-validation MAE gap is 1.46935 mpg. K2 offers the broadest kernel and strongest regularization among the permitted candidates.",
+              "chosen": {
+                "action": "K2",
+                "hypothesis": "A broad RBF kernel with C=3 may capture smooth nonlinear vehicle-specification effects while limiting overfitting, reducing validation MAE below 2.73626 mpg and absolute overall bias below 0.59264 mpg."
+              },
+              "validation": {
+                "mae": 2.5039159215948548,
+                "rmse": 3.4970023283743887,
+                "bias": -0.8049856481122784,
+                "low_bias": 0.9033053164348006,
+                "high_bias": -3.998322807155883
+              },
+              "training_mae": 1.2851819071629973,
+              "seconds": 0.01182
+            },
+            {
+              "proposed": {
+                "action": "P2",
+                "hypothesis": "Stronger quadratic ridge regularization may reduce P1\u2019s low-quartile overprediction while preserving its advantage over K2 on high-mpg vehicles, lowering validation MAE below 2.50392 mpg."
+              },
+              "observation": "Keep P2. P1 had lower absolute high-quartile bias than K2 (1.904 vs 3.998 mpg) and lower RMSE (3.395 vs 3.497 mpg). Its training-to-validation MAE gap of 1.469 mpg supports testing stronger regularization.",
+              "chosen": {
+                "action": "P2",
+                "hypothesis": "Increasing quadratic ridge alpha from 10 to 100 may reduce P1\u2019s overfitting while preserving its high-mpg advantage, lowering validation MAE below 2.50392 mpg."
+              },
+              "validation": {
+                "mae": 2.6889280154154855,
+                "rmse": 3.505709922742539,
+                "bias": -0.31957234402091383,
+                "low_bias": 1.4702175883097277,
+                "high_bias": -3.8127229962630538
+              },
+              "training_mae": 1.5279611076267592,
+              "seconds": 0.00706
+            }
+          ],
+          "best": {
+            "score": 2.5039159215948548,
+            "description": "K2",
+            "improved": true,
+            "digest": "18dde154c58efd986d6e2fc9ed5d4b2d84fe904ef6ae6a5d1b149922bf599d5d",
+            "number": 3,
+            "path": "retained/3.bin"
+          },
+          "insights": [
+            {
+              "hypothesis": "A nonlinear model may improve over scaled ridge.",
+              "evidence": "Training correlations {'weight': -0.902, 'displacement': -0.874, 'cylinders': -0.856, 'power': -0.81, 'origin': 0.632, 'acceleration': 0.485}",
+              "check": "Compare MAE against ridge.",
+              "target_step": 10,
+              "id": 1,
+              "raised_at": 2,
+              "status": "resolved",
+              "resolved_at": 10,
+              "resolution": {
+                "id": 1,
+                "outcome": "supported",
+                "evidence": "MAE 2.76598 vs 2.94069"
+              }
+            },
+            {
+              "hypothesis": "Quadratic year and weight interactions with ridge alpha=10 may reduce later-year underprediction, lowering validation MAE below 2.766 and absolute high_bias below 4.423 mpg.",
+              "evidence": "B0 improved on ridge MAE (2.766 vs 2.941) but underpredicted the highest quartile by 4.423 mpg versus 0.837 mpg for the lowest quartile. This supports testing a model capable of extrapolation.",
+              "check": "Beat the incumbent MAE.",
+              "target_step": 11,
+              "id": 2,
+              "raised_at": 11,
+              "status": "resolved",
+              "resolved_at": 11,
+              "resolution": {
+                "id": 2,
+                "outcome": "supported",
+                "evidence": "MAE 2.73626 vs 2.76598"
+              }
+            },
+            {
+              "hypothesis": "A broad RBF kernel with C=3 may capture smooth nonlinear vehicle-specification effects while limiting overfitting, reducing validation MAE below 2.73626 mpg and absolute overall bias below 0.59264 mpg.",
+              "evidence": "Keep K2. P1 improved validation MAE to 2.73626 mpg, but its low and high quartile biases remain +1.86020 and -1.90430 mpg. Its training-to-validation MAE gap is 1.46935 mpg. K2 offers the broadest kernel and strongest regularization among the permitted candidates.",
+              "check": "Beat the incumbent MAE.",
+              "target_step": 11,
+              "id": 3,
+              "raised_at": 11,
+              "status": "resolved",
+              "resolved_at": 11,
+              "resolution": {
+                "id": 3,
+                "outcome": "supported",
+                "evidence": "MAE 2.50392 vs 2.73626"
+              }
+            },
+            {
+              "hypothesis": "Increasing quadratic ridge alpha from 10 to 100 may reduce P1\u2019s overfitting while preserving its high-mpg advantage, lowering validation MAE below 2.50392 mpg.",
+              "evidence": "Keep P2. P1 had lower absolute high-quartile bias than K2 (1.904 vs 3.998 mpg) and lower RMSE (3.395 vs 3.497 mpg). Its training-to-validation MAE gap of 1.469 mpg supports testing stronger regularization.",
+              "check": "Beat the incumbent MAE.",
+              "target_step": 11,
+              "id": 4,
+              "raised_at": 11,
+              "status": "resolved",
+              "resolved_at": 11,
+              "resolution": {
+                "id": 4,
+                "outcome": "rejected",
+                "evidence": "MAE 2.68893 vs 2.50392"
+              }
+            }
+          ],
+          "plan": {
+            "opening": {
+              "action": "B0",
+              "hypothesis": "Boosted trees capture nonlinear response.",
+              "check": "Compare validation MAE with scaled ridge.",
+              "family": "boost"
+            },
+            "explore": {
+              "action": "P1",
+              "hypothesis": "Quadratic year and weight interactions may extrapolate fuel-efficiency trends into later model years more accurately than B0.",
+              "check": "Compare validation MAE and absolute high_bias against B0. Retain P1 if MAE decreases.",
+              "family": "quadratic"
+            },
+            "alternative": {
+              "action": "K2",
+              "hypothesis": "A broad RBF kernel with moderate regularization may capture smooth nonlinear relationships among correlated vehicle specifications while limiting overfitting on 244 training observations.",
+              "check": "Compare validation MAE and absolute overall bias against the incumbent. Retain K2 if MAE decreases. Reserve trial four for adaptation based on observed errors.",
+              "family": "kernel"
+            }
+          }
+        }
+      },
+      "final": {
+        "test": {
+          "original": {
+            "mae": 4.733246272832439,
+            "rmse": 6.191131547965013,
+            "bias": -3.7196543902229844,
+            "low_bias": 1.3286943203710566,
+            "high_bias": -9.135581886361921
+          },
+          "execution": {
+            "mae": 4.733246272832439,
+            "rmse": 6.191131547965013,
+            "bias": -3.7196543902229844,
+            "low_bias": 1.3286943203710566,
+            "high_bias": -9.135581886361921
+          },
+          "reflection": {
+            "mae": 4.733246272832439,
+            "rmse": 6.191131547965013,
+            "bias": -3.7196543902229844,
+            "low_bias": 1.3286943203710566,
+            "high_bias": -9.135581886361921
+          },
+          "planned": {
+            "mae": 4.733246272832439,
+            "rmse": 6.191131547965013,
+            "bias": -3.7196543902229844,
+            "low_bias": 1.3286943203710566,
+            "high_bias": -9.135581886361921
+          }
+        },
+        "paired": {
+          "original": {
+            "delta": 0.0,
+            "ci": [
+              0.0,
+              0.0
+            ]
+          },
+          "execution": {
+            "delta": 0.0,
+            "ci": [
+              0.0,
+              0.0
+            ]
+          },
+          "reflection": {
+            "delta": 0.0,
+            "ci": [
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "n": 89,
+        "units": 3
+      },
+      "receipt": {
+        "test_fingerprint": "c08beabb7e148a46db6f94778ff991076be6a2b5c719cd3054f8393fb74ca5cc",
+        "metric": "planned_minus_reflection",
+        "score": 0.0
+      },
+      "touches": 1
+    },
+    "wine": {
+      "source": "https://archive.ics.uci.edu/dataset/186/wine+quality",
+      "archive_sha256": "3ed56667f4b828242bd732d7d1dd7f2861e54432239d7fa63877014cbb0304d4",
+      "target": "quality",
+      "objective": "red wine quality points from laboratory measures before sensory grading",
+      "models": [
+        "gpt-6.3-astra"
+      ],
+      "split": {
+        "sizes": {
+          "train": 815,
+          "validation": 272,
+          "test": 272
+        },
+        "features": [
+          "fixed acidity",
+          "volatile acidity",
+          "citric acid",
+          "residual sugar",
+          "chlorides",
+          "free sulfur dioxide",
+          "total sulfur dioxide",
+          "density",
+          "pH",
+          "sulphates",
+          "alcohol"
+        ],
+        "encoded": 11,
+        "training_units": 815,
+        "validation_units": 272
+      },
+      "inspection": {
+        "rows": 1599,
+        "columns": 12,
+        "missing": 0,
+        "duplicates": 240,
+        "preview": 815,
+        "usable": 1359,
+        "types": {
+          "fixed acidity": "float64",
+          "volatile acidity": "float64",
+          "citric acid": "float64",
+          "residual sugar": "float64",
+          "chlorides": "float64",
+          "free sulfur dioxide": "float64",
+          "total sulfur dioxide": "float64",
+          "density": "float64",
+          "pH": "float64",
+          "sulphates": "float64",
+          "alcohol": "float64",
+          "quality": "int64"
+        },
+        "suspects": []
+      },
+      "eda": {
+        "n": 815,
+        "target": "quality",
+        "quantiles": [
+          5.0,
+          6.0,
+          7.0
+        ],
+        "correlations": {
+          "alcohol": 0.458,
+          "volatile acidity": -0.367,
+          "sulphates": 0.271,
+          "citric acid": 0.209,
+          "density": -0.154,
+          "chlorides": -0.136,
+          "total sulfur dioxide": -0.123,
+          "fixed acidity": 0.116,
+          "pH": -0.067,
+          "residual sugar": 0.054,
+          "free sulfur dioxide": -0.033
+        },
+        "missing": 0
+      },
+      "baselines": {
+        "dummy": 0.7351362324070733,
+        "simple": 0.5187807358113798,
+        "split": "validation",
+        "metric": "mae"
+      },
+      "usage": {
+        "original": {
+          "calls": 1,
+          "seconds": 7.83,
+          "tokens": 19441
+        },
+        "execution": {
+          "calls": 3,
+          "seconds": 26.55,
+          "tokens": 58444
+        },
+        "reflection": {
+          "calls": 6,
+          "seconds": 52.38,
+          "tokens": 117239
+        },
+        "planned": {
+          "calls": 7,
+          "seconds": 67.39,
+          "tokens": 142141
+        }
+      },
+      "selection": {
+        "original": {
+          "trials": [
+            {
+              "chosen": {
+                "action": "B0",
+                "hypothesis": "Boosted trees capture nonlinear response.",
+                "check": "Compare validation MAE with scaled ridge."
+              },
+              "validation": {
+                "mae": 0.4957762643846273,
+                "rmse": 0.6403903189631973,
+                "bias": -0.032981423418923836,
+                "low_bias": 0.3946035889677669,
+                "high_bias": -0.407486917026577
+              },
+              "training_mae": 0.2962239480780585,
+              "seconds": 0.05033
+            },
+            {
+              "chosen": {
+                "action": "B2",
+                "hypothesis": "Absolute-error boosting with smaller leaves will reduce validation MAE relative to B0 by targeting conditional median quality."
+              },
+              "validation": {
+                "mae": 0.5073532661486333,
+                "rmse": 0.7998159115618741,
+                "bias": -0.15441101431561552,
+                "low_bias": 0.37795390747472785,
+                "high_bias": -0.6206892561595714
+              },
+              "training_mae": 0.40000042396814456,
+              "seconds": 0.11409
+            },
+            {
+              "chosen": {
+                "action": "F1",
+                "hypothesis": "ExtraTrees with unrestricted leaf sizes will capture local interactions among laboratory measures and achieve lower validation MAE than B0."
+              },
+              "validation": {
+                "mae": 0.49319852941176473,
+                "rmse": 0.6447869646475585,
+                "bias": -0.05367647058823531,
+                "low_bias": 0.3859251968503937,
+                "high_bias": -0.4387068965517242
+              },
+              "training_mae": 0.0,
+              "seconds": 0.11358
+            },
+            {
+              "chosen": {
+                "action": "K1",
+                "hypothesis": "RBF SVR with C=10 will capture smooth nonlinear relationships among standardized laboratory measures and reduce validation MAE relative to B0."
+              },
+              "validation": {
+                "mae": 0.5341000943962904,
+                "rmse": 0.6892327545331065,
+                "bias": -0.023578156219181603,
+                "low_bias": 0.37851996110343455,
+                "high_bias": -0.37576064518450747
+              },
+              "training_mae": 0.29507805372987167,
+              "seconds": 0.03317
+            }
+          ],
+          "best": {
+            "score": 0.49319852941176473,
+            "description": "F1",
+            "improved": true,
+            "digest": "7ae8326a2e90135e630028ed019bc8813704e1f7199cd87373ab64abf0580367",
+            "number": 3,
+            "path": "retained/3.bin"
+          },
+          "insights": [],
+          "plan": null
+        },
+        "execution": {
+          "trials": [
+            {
+              "chosen": {
+                "action": "B0",
+                "hypothesis": "Boosted trees capture nonlinear response.",
+                "check": "Compare validation MAE with scaled ridge."
+              },
+              "validation": {
+                "mae": 0.4957762643846273,
+                "rmse": 0.6403903189631973,
+                "bias": -0.032981423418923836,
+                "low_bias": 0.3946035889677669,
+                "high_bias": -0.407486917026577
+              },
+              "training_mae": 0.2962239480780585,
+              "seconds": 0.03918
+            },
+            {
+              "chosen": {
+                "action": "F1",
+                "hypothesis": "ExtraTrees with minimum leaf 1 may capture local quality differences while averaging across 80 trees, reducing validation MAE below 0.4958."
+              },
+              "validation": {
+                "mae": 0.49319852941176473,
+                "rmse": 0.6447869646475585,
+                "bias": -0.05367647058823531,
+                "low_bias": 0.3859251968503937,
+                "high_bias": -0.4387068965517242
+              },
+              "training_mae": 0.0,
+              "seconds": 0.10835
+            },
+            {
+              "chosen": {
+                "action": "B2",
+                "hypothesis": "Absolute-error boosting will better estimate conditional median quality and reduce validation MAE below F1's 0.4932."
+              },
+              "validation": {
+                "mae": 0.5073532661486333,
+                "rmse": 0.7998159115618741,
+                "bias": -0.15441101431561552,
+                "low_bias": 0.37795390747472785,
+                "high_bias": -0.6206892561595714
+              },
+              "training_mae": 0.40000042396814456,
+              "seconds": 0.0955
+            },
+            {
+              "chosen": {
+                "action": "K1",
+                "hypothesis": "RBF SVR with C=10 may capture nonlinear relationships while reducing the overfitting suggested by F1\u2019s zero training MAE. I predict validation MAE below 0.4932."
+              },
+              "validation": {
+                "mae": 0.5341000943962904,
+                "rmse": 0.6892327545331065,
+                "bias": -0.023578156219181603,
+                "low_bias": 0.37851996110343455,
+                "high_bias": -0.37576064518450747
+              },
+              "training_mae": 0.29507805372987167,
+              "seconds": 0.07037
+            }
+          ],
+          "best": {
+            "score": 0.49319852941176473,
+            "description": "F1",
+            "improved": true,
+            "digest": "7ae8326a2e90135e630028ed019bc8813704e1f7199cd87373ab64abf0580367",
+            "number": 2,
+            "path": "retained/2.bin"
+          },
+          "insights": [],
+          "plan": null
+        },
+        "reflection": {
+          "trials": [
+            {
+              "chosen": {
+                "action": "B0",
+                "hypothesis": "Boosted trees capture nonlinear response.",
+                "check": "Compare validation MAE with scaled ridge."
+              },
+              "validation": {
+                "mae": 0.4957762643846273,
+                "rmse": 0.6403903189631973,
+                "bias": -0.032981423418923836,
+                "low_bias": 0.3946035889677669,
+                "high_bias": -0.407486917026577
+              },
+              "training_mae": 0.2962239480780585,
+              "seconds": 0.03935
+            },
+            {
+              "proposed": {
+                "action": "F1",
+                "hypothesis": "ExtraTrees with minimum leaf 1 will capture local nonlinear patterns and reduce validation MAE below B0's 0.4958."
+              },
+              "observation": "Keep F1. B0 overpredicts the bottom quartile by 0.395 and underpredicts the top quartile by 0.407. Its minimum leaf size of 20 may smooth local variation.",
+              "chosen": {
+                "action": "F1",
+                "hypothesis": "ExtraTrees with minimum leaf 1 will capture local nonlinear variation and reduce validation MAE below 0.4958."
+              },
+              "validation": {
+                "mae": 0.49319852941176473,
+                "rmse": 0.6447869646475585,
+                "bias": -0.05367647058823531,
+                "low_bias": 0.3859251968503937,
+                "high_bias": -0.4387068965517242
+              },
+              "training_mae": 0.0,
+              "seconds": 0.09851
+            },
+            {
+              "proposed": {
+                "action": "B2",
+                "hypothesis": "Optimizing absolute error on the discrete quality target will reduce validation MAE below F1's 0.4932."
+              },
+              "observation": "Keep B2. B0 trails F1 by only 0.0026 validation MAE despite F1 achieving zero training MAE. B2 directly optimizes the evaluation metric.",
+              "chosen": {
+                "action": "B2",
+                "hypothesis": "Absolute-error boosting on the discrete quality target will reduce validation MAE below F1's 0.4932."
+              },
+              "validation": {
+                "mae": 0.5073532661486333,
+                "rmse": 0.7998159115618741,
+                "bias": -0.15441101431561552,
+                "low_bias": 0.37795390747472785,
+                "high_bias": -0.6206892561595714
+              },
+              "training_mae": 0.40000042396814456,
+              "seconds": 0.11716
+            },
+            {
+              "proposed": {
+                "action": "F2",
+                "hypothesis": "Increasing the minimum leaf size to 4 and sampling 80% of features will reduce F1's overfitting and lower validation MAE below 0.4932."
+              },
+              "observation": "Keep F2. F1 achieved the best validation MAE of 0.4932 but had zero training MAE, suggesting potential overfitting.",
+              "chosen": {
+                "action": "F2",
+                "hypothesis": "Increasing the minimum leaf size to 4 and sampling 80% of features will reduce variance enough to lower validation MAE below 0.4932."
+              },
+              "validation": {
+                "mae": 0.49451433129523653,
+                "rmse": 0.6424361457108423,
+                "bias": -0.06418056235128172,
+                "low_bias": 0.4066097317232969,
+                "high_bias": -0.4765279233683265
+              },
+              "training_mae": 0.33844726681404314,
+              "seconds": 0.05727
+            }
+          ],
+          "best": {
+            "score": 0.49319852941176473,
+            "description": "F1",
+            "improved": true,
+            "digest": "7ae8326a2e90135e630028ed019bc8813704e1f7199cd87373ab64abf0580367",
+            "number": 2,
+            "path": "retained/2.bin"
+          },
+          "insights": [],
+          "plan": null
+        },
+        "planned": {
+          "trials": [
+            {
+              "chosen": {
+                "action": "B0",
+                "hypothesis": "Boosted trees capture nonlinear response.",
+                "check": "Compare validation MAE with scaled ridge."
+              },
+              "validation": {
+                "mae": 0.4957762643846273,
+                "rmse": 0.6403903189631973,
+                "bias": -0.032981423418923836,
+                "low_bias": 0.3946035889677669,
+                "high_bias": -0.407486917026577
+              },
+              "training_mae": 0.2962239480780585,
+              "seconds": 0.03998
+            },
+            {
+              "proposed": {
+                "action": "F1",
+                "hypothesis": "ExtraTrees with single-sample leaves may capture local interactions among alcohol, volatile acidity and sulphates. This could reduce validation MAE below 0.49578 and decrease absolute bias in both extreme quartiles."
+              },
+              "observation": "B0 beats ridge by 0.02300 MAE. Its low_bias is +0.39460 and high_bias is -0.40749. The training\u2013validation MAE gap of 0.19955 warrants monitoring overfitting.",
+              "chosen": {
+                "action": "F1",
+                "hypothesis": "ExtraTrees with single-sample leaves may capture local feature interactions that B0 smooths over, reducing validation MAE below 0.49578 and decreasing absolute bias in both extreme quartiles."
+              },
+              "validation": {
+                "mae": 0.49319852941176473,
+                "rmse": 0.6447869646475585,
+                "bias": -0.05367647058823531,
+                "low_bias": 0.3859251968503937,
+                "high_bias": -0.4387068965517242
+              },
+              "training_mae": 0.0,
+              "seconds": 0.12056
+            },
+            {
+              "proposed": {
+                "action": "K1",
+                "hypothesis": "RBF SVR with C=10 may capture smooth nonlinear relationships while reducing F1\u2019s overfitting. Test whether validation MAE falls below 0.49320 and absolute overall bias falls below 0.05368."
+              },
+              "observation": "Keep K1. F1 achieved zero training MAE but improved validation MAE by only 0.00258 over B0. Its absolute overall bias increased from 0.03298 to 0.05368, and upper-quartile underprediction worsened.",
+              "chosen": {
+                "action": "K1",
+                "hypothesis": "RBF SVR with C=10 and gamma=scale may capture smoother nonlinear relationships, reducing validation MAE below 0.49320 and absolute overall bias below 0.05368."
+              },
+              "validation": {
+                "mae": 0.5341000943962904,
+                "rmse": 0.6892327545331065,
+                "bias": -0.023578156219181603,
+                "low_bias": 0.37851996110343455,
+                "high_bias": -0.37576064518450747
+              },
+              "training_mae": 0.29507805372987167,
+              "seconds": 0.03423
+            },
+            {
+              "proposed": {
+                "action": "B2",
+                "hypothesis": "Boosting with absolute-error loss and a minimum leaf size of 10 may better estimate conditional median wine quality and reduce validation MAE below F1\u2019s 0.49320."
+              },
+              "observation": "Keep B2. B0 trails F1 by only 0.00258 validation MAE. K1 reduced both extreme-quartile biases but worsened MAE to 0.53410. This supports prioritizing the MAE objective directly.",
+              "chosen": {
+                "action": "B2",
+                "hypothesis": "Absolute-error boosting with a minimum leaf size of 10 may better estimate conditional median quality and reduce validation MAE below 0.49320."
+              },
+              "validation": {
+                "mae": 0.5073532661486333,
+                "rmse": 0.7998159115618741,
+                "bias": -0.15441101431561552,
+                "low_bias": 0.37795390747472785,
+                "high_bias": -0.6206892561595714
+              },
+              "training_mae": 0.40000042396814456,
+              "seconds": 0.11658
+            }
+          ],
+          "best": {
+            "score": 0.49319852941176473,
+            "description": "F1",
+            "improved": true,
+            "digest": "7ae8326a2e90135e630028ed019bc8813704e1f7199cd87373ab64abf0580367",
+            "number": 2,
+            "path": "retained/2.bin"
+          },
+          "insights": [
+            {
+              "hypothesis": "A nonlinear model may improve over scaled ridge.",
+              "evidence": "Training correlations {'alcohol': 0.458, 'volatile acidity': -0.367, 'sulphates': 0.271, 'citric acid': 0.209, 'density': -0.154, 'chlorides': -0.136, 'total sulfur dioxide': -0.123, 'fixed acidity': 0.116, 'pH': -0.067, 'residual sugar': 0.054, 'free sulfur dioxide': -0.033}",
+              "check": "Compare MAE against ridge.",
+              "target_step": 10,
+              "id": 1,
+              "raised_at": 2,
+              "status": "resolved",
+              "resolved_at": 10,
+              "resolution": {
+                "id": 1,
+                "outcome": "supported",
+                "evidence": "MAE 0.49578 vs 0.51878"
+              }
+            },
+            {
+              "hypothesis": "ExtraTrees with single-sample leaves may capture local feature interactions that B0 smooths over, reducing validation MAE below 0.49578 and decreasing absolute bias in both extreme quartiles.",
+              "evidence": "B0 beats ridge by 0.02300 MAE. Its low_bias is +0.39460 and high_bias is -0.40749. The training\u2013validation MAE gap of 0.19955 warrants monitoring overfitting.",
+              "check": "Beat the incumbent MAE.",
+              "target_step": 11,
+              "id": 2,
+              "raised_at": 11,
+              "status": "resolved",
+              "resolved_at": 11,
+              "resolution": {
+                "id": 2,
+                "outcome": "supported",
+                "evidence": "MAE 0.49320 vs 0.49578"
+              }
+            },
+            {
+              "hypothesis": "RBF SVR with C=10 and gamma=scale may capture smoother nonlinear relationships, reducing validation MAE below 0.49320 and absolute overall bias below 0.05368.",
+              "evidence": "Keep K1. F1 achieved zero training MAE but improved validation MAE by only 0.00258 over B0. Its absolute overall bias increased from 0.03298 to 0.05368, and upper-quartile underprediction worsened.",
+              "check": "Beat the incumbent MAE.",
+              "target_step": 11,
+              "id": 3,
+              "raised_at": 11,
+              "status": "resolved",
+              "resolved_at": 11,
+              "resolution": {
+                "id": 3,
+                "outcome": "rejected",
+                "evidence": "MAE 0.53410 vs 0.49320"
+              }
+            },
+            {
+              "hypothesis": "Absolute-error boosting with a minimum leaf size of 10 may better estimate conditional median quality and reduce validation MAE below 0.49320.",
+              "evidence": "Keep B2. B0 trails F1 by only 0.00258 validation MAE. K1 reduced both extreme-quartile biases but worsened MAE to 0.53410. This supports prioritizing the MAE objective directly.",
+              "check": "Beat the incumbent MAE.",
+              "target_step": 11,
+              "id": 4,
+              "raised_at": 11,
+              "status": "resolved",
+              "resolved_at": 11,
+              "resolution": {
+                "id": 4,
+                "outcome": "rejected",
+                "evidence": "MAE 0.50735 vs 0.49320"
+              }
+            }
+          ],
+          "plan": {
+            "opening": {
+              "action": "B0",
+              "hypothesis": "Boosted trees capture nonlinear response.",
+              "check": "Compare validation MAE with scaled ridge.",
+              "family": "boost"
+            },
+            "explore": {
+              "action": "F1",
+              "hypothesis": "ExtraTrees with single-sample leaves may capture local interactions among alcohol, volatile acidity and sulphates that B0 smooths over.",
+              "check": "Compare validation MAE against B0. Check whether absolute low_bias and high_bias decrease.",
+              "family": "forest"
+            },
+            "alternative": {
+              "action": "K1",
+              "hypothesis": "RBF SVR with C=10 may capture smooth nonlinear relationships across the 11 laboratory measures and reduce absolute prediction errors.",
+              "check": "Compare validation MAE against the best of B0 and F1. Check whether absolute overall bias decreases.",
+              "family": "kernel"
+            }
+          }
+        }
+      },
+      "final": {
+        "test": {
+          "original": {
+            "mae": 0.4633731617647059,
+            "rmse": 0.5987756541538349,
+            "bias": 0.03102022058823531,
+            "low_bias": 0.42218045112781954,
+            "high_bias": -0.3432553956834532
+          },
+          "execution": {
+            "mae": 0.4633731617647059,
+            "rmse": 0.5987756541538349,
+            "bias": 0.03102022058823531,
+            "low_bias": 0.42218045112781954,
+            "high_bias": -0.3432553956834532
+          },
+          "reflection": {
+            "mae": 0.4633731617647059,
+            "rmse": 0.5987756541538349,
+            "bias": 0.03102022058823531,
+            "low_bias": 0.42218045112781954,
+            "high_bias": -0.3432553956834532
+          },
+          "planned": {
+            "mae": 0.4633731617647059,
+            "rmse": 0.5987756541538349,
+            "bias": 0.03102022058823531,
+            "low_bias": 0.42218045112781954,
+            "high_bias": -0.3432553956834532
+          }
+        },
+        "paired": {
+          "original": {
+            "delta": 0.0,
+            "ci": [
+              0.0,
+              0.0
+            ]
+          },
+          "execution": {
+            "delta": 0.0,
+            "ci": [
+              0.0,
+              0.0
+            ]
+          },
+          "reflection": {
+            "delta": 0.0,
+            "ci": [
+              0.0,
+              0.0
+            ]
+          }
+        },
+        "n": 272,
+        "units": 272
+      },
+      "receipt": {
+        "test_fingerprint": "03c760a00f43fdf87148028a76d7bff24c1f90a5eaafd7dfa0533fa4fab8e85f",
+        "metric": "planned_minus_reflection",
+        "score": 0.0
+      },
+      "touches": 1
+    }
+  }
+}

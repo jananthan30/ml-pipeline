@@ -232,11 +232,11 @@ schema = json.loads(pathlib.Path(args[args.index('--output-schema')+1]).read_tex
 mode = args[args.index('--sandbox')+1]
 assert '--ephemeral' in args and 'Do not deploy' not in args
 assert 'test topic' in prompt
-assert ('decision' in schema['required']) == (mode == 'read-only')
+assert ('decision' in schema['required'] or 'opening' in schema['required']) == (mode == 'read-only')
 pathlib.Path(args[args.index('--output-last-message')+1]).write_text(json.dumps(dict(mode=mode)))
 """)
         command.chmod(0o755)
         with patch.dict(os.environ, PATH=str(self.root.parent) + os.pathsep + os.environ["PATH"]):
-            for role, mode in (("scientist", "workspace-write"), ("reviewer", "read-only")):
+            for role, mode in (("scientist", "workspace-write"), ("reviewer", "read-only"), ("planner", "read-only")):
                 result = codex.invoke(self.root.parent, role, {"objective": "test topic"}, 10)
                 self.assertEqual(result, dict(mode=mode))

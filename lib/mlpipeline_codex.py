@@ -16,6 +16,8 @@ def choice(*items):
 
 
 STRING = {"type": "string"}
+APPROACH = obj(family=STRING, action=STRING, hypothesis=STRING, check=STRING)
+PLAN = obj(opening=APPROACH, explore=APPROACH, alternative=APPROACH)
 INSIGHT = {"anyOf": [obj(hypothesis=STRING, evidence=STRING, check=STRING, target_step={"type": "integer"}),
                      {"type": "null"}]}
 WORK = obj(status=choice("DONE", "BLOCKED"), summary=STRING, evidence=STRING, insight=INSIGHT,
@@ -32,6 +34,13 @@ sensitive data out of summaries. Return the requested JSON only. Never invent re
 An insight is a testable hypothesis with the observed evidence, a falsifiable check and target_step
 (1..13). Look for insights at EVERY step. Use null when there is no useful new hypothesis.
 After the freeze, ideas are for a future study only. Do not tune on the final test.
+"""
+PLANNER = """Act as a read-only experimental planner. Inspect only development evidence and the contract.
+Use the data profile, approved features, baselines and insight memory. Plan three materially different,
+feasible modeling approaches, each with a short distinct family label, a concrete action, a hypothesis
+and a check against the contracted validation metric. Include a simple competitive approach.
+Do not rephrase one approach three ways or substitute tuning parameters for a different family.
+Do not fit models, change files, inspect holdout data or request deployment.
 """
 WRITER = """Act as the scientist. Execute ONLY the requested step, inspecting actual outputs and fixing
 errors within that step. Follow the supplied methodology. Use paths relative to the project root for
@@ -56,13 +65,14 @@ Give a concise reason citing specific evidence, including why a proposed idea wa
 
 
 def invoke(project, role, context, timeout):
-    reviewer = role == "reviewer"
-    prompt = RULES + (CRITIC if reviewer else WRITER) + "\n" + json.dumps(context, ensure_ascii=False)
+    instructions, response = {"planner": (PLANNER, PLAN), "scientist": (WRITER, WORK),
+                              "reviewer": (CRITIC, REVIEW)}[role]
+    prompt = RULES + instructions + "\n" + json.dumps(context, ensure_ascii=False)
     with tempfile.TemporaryDirectory(prefix="ml-review-") as tmp:
         schema, last = Path(tmp) / "schema.json", Path(tmp) / "last.json"
-        schema.write_text(json.dumps(REVIEW if reviewer else WORK))
+        schema.write_text(json.dumps(response))
         command = ["codex", "exec", "--ephemeral", "--skip-git-repo-check",
-                   "--sandbox", "read-only" if reviewer else "workspace-write",
+                   "--sandbox", "workspace-write" if role == "scientist" else "read-only",
                    "--output-schema", str(schema), "--output-last-message", str(last), "-"]
         # No model-generated command strings and no shell interpolation.
         with (Path(tmp) / "stderr").open("w+") as errors:

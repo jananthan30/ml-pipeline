@@ -25,6 +25,27 @@ approach under the same validation protocol. Record disconfirming results too.
 Use validation for all development, including subgroup and error analysis.
 Treat weak or absent predictive signal as a legitimate result.
 
+## Planned exploration
+
+When search is present, consult search.memory at every step. It includes previous
+checks, rejected hypotheses, validation results and the incumbent. After a change
+to preparation, earlier trials are historical only. Never use a previous split's
+score as the current incumbent. Record an insight when evidence suggests a change.
+Keep checks in the appropriate development step. An insight resolved at step 10
+can report whether the requested approach was implemented. Assess its performance
+only with the evidence available at validation.
+
+At steps 10 through 12, search.required reserves a modeling approach when present.
+Implement its action, refine within the family using validation, and include
+the exact family label as a nonempty family field in validation.json. When no
+slot remains, choose a family using the observed evidence and still record its label.
+Reviewers must verify that the implementation actually tests the proposed family
+and check, challenging cosmetic parameter changes or fabricated labels. Reject
+invalid work before acceptance. A valid PASS keeps the trial and schedules any
+remaining reserved approach. An EXPERIMENT request outside the reserved plan is
+deferred while required slots remain. Once those are complete, request another
+trial only for a concrete improvement supported by the accumulated evidence.
+
 ## Steps and machine-readable outputs
 
 1. In 01_eda.py inspect the data and call guard.profile with the proposed target
