@@ -3,210 +3,99 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Choose a model for three real prediction problems and see how you compare with ML Pipeline. Replay recorded experiments directly in your browser.">
-<meta name="theme-color" content="#2446d8">
-<meta property="og:title" content="Can you beat the ML Pipeline agent?">
-<meta property="og:description" content="Three real datasets. Pick a model before you see the test results.">
+<title>Can you beat the ML agent? | ML Pipeline</title>
+<meta name="description" content="Pick a model for taxis, tips and penguins. Compare your choices with ML Pipeline on three real datasets, then run a CSV locally.">
+<meta name="theme-color" content="#ffffff">
+<meta property="og:title" content="Can you beat the ML agent?">
+<meta property="og:description" content="Pick a model for taxis, tips and penguins. Compare your choices with ML Pipeline on three real datasets, then run a CSV locally.">
 <meta property="og:type" content="website">
-<meta property="og:image" content="https://jananthan30.github.io/ml-pipeline/social-preview.png">
+<meta property="og:url" content="https://jananthan30.github.io/ml-pipeline/">
+<meta property="og:image" content="https://jananthan30.github.io/ml-pipeline/social-preview.png?v=2">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="A yellow cab in New York City. Can you beat an ML agent?">
+<meta property="og:image:alt" content="A yellow New York taxi and the ML Pipeline model challenge">
 <meta name="twitter:card" content="summary_large_image">
-<title>ML Pipeline · Can you beat the agent?</title>
-<style>
-:root{--ink:#17263a;--muted:#516379;--accent:#2446d8;--pale:#ebf1ff;--edge:#d6dee8;--teal:#006d58;--base:#f6f8fb}
-*{box-sizing:border-box}
-body{margin:0;font:16px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--ink);background:var(--base)}
-.wrapper{width:min(1096px,92%);margin:auto}
-a{color:var(--accent);text-underline-offset:4px;text-decoration-thickness:1px}
-a:hover{text-decoration-thickness:2px}
-button,select,.btn{font:inherit;font-weight:650;border:1px solid var(--edge);border-radius:12px;min-height:46px;padding:11px 17px;cursor:pointer;color:inherit;background:white}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
-button:hover,select:hover,.btn:hover{border-color:var(--accent);color:var(--accent)}
-:focus-visible{outline:3px solid #d27a18;outline-offset:4px}
-.primary{background:var(--accent);color:white;border-color:var(--accent)}
-.primary:hover{color:white;background:#152eaa}
-header,.line,.brand,.actions,.foot,.tags{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-header,.line,.foot{justify-content:space-between}
-header{padding:22px 0;border-bottom:1px solid var(--edge)}
-header a{text-decoration:none;font-size:14px;font-weight:650}
-.brand{gap:9px;font-weight:750;font-size:19px;letter-spacing:-.6px}
-.brand svg{background:var(--accent);border-radius:10px}
-.lead>section{min-width:0}.setup{margin-top:18px}.lead{display:grid;grid-template-columns:.95fr 1.05fr;gap:clamp(24px,5vw,72px);align-items:center;margin:clamp(32px,6vh,74px) 0}
-.eyebrow, .mono{font:650 12px/1.45 ui-monospace,Menlo,monospace;letter-spacing:1.2px;text-transform:uppercase;color:var(--accent)}
-h1,h2,h3,p{margin:0}
-h1{font-size:clamp(44px,5.2vw,72px);line-height:1.02;letter-spacing:-.064em;margin:16px 0 23px}
-h1 span{color:var(--accent)}
-h2{font-size:clamp(22px,2.25vw,29px);line-height:1.17;letter-spacing:-.035em}
-h3{font-size:18px;line-height:1.25;letter-spacing:-.4px}
-p{color:var(--muted)}
-.intro{font-size:clamp(16px,1.5vw,19px);max-width:40ch;line-height:1.55}
-.small{font-size:14px;color:var(--muted)}
-.actions{margin:25px 0 13px}
-.panel{border:1px solid var(--edge);box-shadow:0 10px 36px #14356a09,0 2px 5px #24314507;background:white;border-radius:22px;padding:clamp(18px,2.6vw,33px);min-width:0}
-.flexhead{padding-bottom:17px;margin-bottom:18px;border-bottom:1px solid var(--edge)}
-.badge{display:inline-block;font-weight:650;font-size:12px;background:#def5ed;color:var(--teal);padding:5px 9px;border-radius:7px}
-select{min-height:40px;padding:7px 12px;font-size:15px}
-.tight{margin:9px 0 14px}
-.stat{background:var(--pale);padding:17px 19px;margin:15px 0;border-radius:13px;display:grid;gap:3px}
-.stat b{font-size:32px;line-height:1.2;letter-spacing:-1.3px;color:var(--accent)}
-.steps{list-style:none;display:grid;gap:13px;padding:0;margin:19px 0}
-.steps li{display:flex;align-items:baseline;gap:12px;font-size:14px;line-height:1.44}
-.steps li b{display:block;font-size:15px}
-.steps li::before{content:"✓";color:var(--teal);font:800 14px system-ui;background:#def5ed;border-radius:100%;padding:2px 6px}
-label{font-weight:650;font-size:14px}
-summary{cursor:pointer;font-weight:650;color:var(--accent);font-size:15px;padding:10px 0}
-details{border-top:1px solid var(--edge)}
-details[open]{padding-bottom:15px}
-table{border-collapse:collapse;margin:8px 0 12px;width:100%;font-size:14px}
-td,th{padding:9px 0;border-bottom:1px solid #e4ebf4;text-align:left}
-th{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.6px}
-td:last-child,th:last-child{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-blockquote{margin:12px 0 0;border-left:3px solid #9cafff;padding-left:13px;font-size:14px}
-.foot{border-top:1px solid var(--edge);padding:20px 0 26px;font-size:13px;color:var(--muted)}
-.foot div{display:flex;gap:18px}
-.game{max-width:780px;margin:36px auto}
-.game h1{font-size:clamp(33px,4vw,50px);margin:20px 0 16px}
-.game .panel{margin:22px 0}
-.game .line button{font-size:14px;min-height:38px;padding:7px 12px}
-.progress{display:flex;gap:7px;margin:14px 0 23px}
-.progress i{height:5px;background:var(--edge);border-radius:5px;flex:1}
-.progress i.on{background:var(--accent)}
-.choices{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:17px 0 10px}
-.pick{display:flex;flex-direction:column;gap:10px;text-align:left;min-height:142px;justify-content:space-between;padding:20px}
-.pick:hover{background:var(--pale)}
-.pick b{font-size:24px;letter-spacing:-1px}
-.pick span{color:var(--accent);font-size:14px}
-.win{font-weight:700;color:var(--teal)}
-.score{padding:12px 17px;background:var(--pale);border-radius:12px;font-weight:650;font-variant-numeric:tabular-nums;color:var(--accent)}
-textarea,pre{width:100%;font:14px/1.5 ui-monospace,Menlo,monospace;padding:12px;color:var(--ink);background:var(--base);border-radius:8px;border:1px solid var(--edge);white-space:pre-wrap;overflow-wrap:anywhere}
-textarea{resize:vertical;min-height:116px}
-.game p+p{margin-top:12px}
-[hidden]{display:none!important}
-@media(max-width:820px){.lead{grid-template-columns:1fr;gap:25px;margin:27px 0}.intro{max-width:52ch}h1{font-size:clamp(38px,7.7vw,55px);margin:11px 0 14px}.actions{margin:18px 0 11px;gap:9px}.game{margin:24px auto}.panel{padding:19px}.brand{font-size:17px}header{padding:14px 0}.game h1{margin-top:14px}}
-@media(max-width:520px){.small{font-size:13px}.actions button,.btn{font-size:14px;padding:10px 12px}.choices{grid-template-columns:1fr}.pick{min-height:108px;gap:4px;padding:14px}.game .line{gap:9px}.game .panel{margin:16px 0}.line .score{font-size:14px}.foot div{gap:10px;flex-wrap:wrap}td{font-size:13px}td:first-child{padding-right:10px}h2{font-size:23px}.badge{font-size:11px}.stat b{font-size:28px}}
-</style>
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+<link rel="preload" href="assets/newsreader.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/dmsans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/site.css">
+<link rel="preload" href="assets/taxis.webp" as="image">
 </head>
-<body>
-<div class="wrapper">
-<header><div class="brand"><svg aria-hidden="true" viewBox="0 0 36 36" width="34" height="34" fill="none" stroke="white" stroke-width="2.6" stroke-linecap="round"><path d="M8 25V16L18 23L28 10M18 23V28M22 10H28V16"/><circle cx="8" cy="12" r="2" fill="white" stroke="none"/></svg>ML Pipeline</div><div class="line"><a href="industry.html">30 datasets</a><a href="https://github.com/jananthan30/ml-pipeline" target="_blank" rel="noopener">GitHub ↗</a></div></header>
-<main id="app" tabindex="-1"></main>
-<noscript>This interactive replay requires JavaScript. The report below contains the original results.</noscript>
-<footer class="foot"><span>v1.0 benchmark · Seed 17 · Runs offline</span><div><a href="https://github.com/jananthan30/ml-pipeline/blob/75e8876732c1f8ce35ae2ed3bce68f67c82f5503/benchmarks/calibrated/README.md" target="_blank" rel="noopener">Full benchmark ↗</a><a href="https://github.com/jananthan30/ml-pipeline/blob/75e8876732c1f8ce35ae2ed3bce68f67c82f5503/benchmarks/calibrated/results.json" target="_blank" rel="noopener">Raw results ↗</a></div></footer>
-</div>
-<script>
-'use strict'
-const studies=[{"key":"taxis","name":"NYC taxis","question":"How long will this taxi trip take?","input":"Use pickup time, passenger count, taxi color and both boroughs. Assume the destination is known at pickup.","split":"Keep later pickup dates together. Exclude fares, tips, distance and dropoff time from the inputs.","unit":"min","rows":{"train":552,"validation":172,"test":175},"models":[{"id":"B0","name":"Boosted trees","validation":7.600352366262124},{"id":"F2","name":"Extra Trees","validation":7.286046218061103},{"id":"K1","name":"Kernel SVR","validation":7.123486206022417},{"id":"K2","name":"Smoother kernel SVR","validation":7.765839569588416}],"chosen":{"id":"K1","name":"Kernel SVR","validation":7.123486206022417,"test":6.138349434017034},"rival":{"id":"F2","name":"Extra Trees","validation":7.286046218061103,"test":6.00059142475998},"review":"Reducing C to 3 and gamma to 0.02 may reduce sensitivity to individual training trips and lower validation MAE below 7.12349 minutes on later pickup dates."},{"key":"tips","name":"Restaurant tips","question":"What tip will this table leave?","input":"Estimate the tip in dollars from the bill, party size, weekday and meal.","split":"Keep matching bill amounts together. Remove one duplicate before splitting.","unit":"USD","rows":{"train":145,"validation":49,"test":49},"models":[{"id":"B0","name":"Boosted trees","validation":0.8112993601027487},{"id":"P1","name":"Quadratic ridge","validation":0.8457783958894045},{"id":"K2","name":"Smoother kernel SVR","validation":0.7965104881334697},{"id":"B2","name":"Absolute-error boosting","validation":0.7836181780177343}],"chosen":{"id":"B2","name":"Absolute-error boosting","validation":0.7836181780177343,"test":0.8595197514190668},"rival":{"id":"K2","name":"Smoother kernel SVR","validation":0.7965104881334697,"test":0.872462974846115},"review":"Median-targeted boosting will reduce bottom-quartile overprediction enough to lower validation MAE below 0.796510."},{"key":"penguins","name":"Penguins","question":"How heavy is this penguin?","input":"Estimate body mass from species, island, bill measurements and flipper length.","split":"Hold identical measurement groups together. Exclude the two records with no measured mass.","unit":"g","rows":{"train":206,"validation":68,"test":68},"models":[{"id":"B0","name":"Boosted trees","validation":290.5150553806137},{"id":"P1","name":"Quadratic ridge","validation":287.7048083254624},{"id":"K2","name":"Smoother kernel SVR","validation":286.92158783152576},{"id":"P2","name":"Regularized quadratic ridge","validation":296.87432842879343}],"chosen":{"id":"K2","name":"Smoother kernel SVR","validation":286.92158783152576,"test":239.00632859912798},"rival":{"id":"simple","name":"Linear ridge","validation":282.9868861869269,"test":255.79229353839187},"review":"Increasing ridge alpha from 10 to 100 may reduce overfitting in P1's quadratic features and lower validation MAE below K2's 286.922 g."}];
-const app=document.getElementById('app'), el=id=>document.getElementById(id)
-const money=(d,n)=>d.unit==='USD'?'$'+n.toFixed(3):n.toFixed(2)+' '+d.unit
-const root='https://github.com/jananthan30/ml-pipeline'
-const install=root+'#run-your-own-csv'
-const star='<a class="btn" href="'+root+'" target="_blank" rel="noopener">☆ Star on GitHub ↗</a>'
-const numbers=d=>d.rows.train+' train · '+d.rows.validation+' validation · '+d.rows.test+' test'
-let round=0,answers=[],view=0
-function resetFocus(){window.scrollTo(0,0);app.focus({preventScroll:true})}
-function home(index=0){
- view=index
- const d=studies[view], n=d.rows.train+d.rows.validation+d.rows.test
- const insight=[
- 'On the longest quarter of validation trips, the agent’s pick underestimated travel time by 12.33 minutes on average.',
- 'The reviewer suggested optimizing for absolute error. The fourth trial took the validation lead.',
- 'A simple linear model edged ahead on validation. On the unseen test set, the agent’s kernel model beat it by 16.79 g.'
- ][view]
- app.innerHTML='<div class="lead"><section><div class="eyebrow">ML Pipeline v1.2 · Autonomous ML</div>'+
- '<h1>Bring a CSV.<br>Ask a question.<br><span>Get a tested model.</span></h1>'+
- '<p class="intro">One command compares models, checks the winner on unseen data and gives you a report. AI reviews all four gates.</p>'+
- '<div class="actions"><button id="play" class="primary">Can you beat the AI? →</button><a class="btn" href="#run" id="showRun">Try the sample ↓</a></div>'+
- '<p class="small">No sign-in or upload to play. <a href="watch.html">Watch the 26-second video</a>, <a href="sample.html">see a finished report</a> or <a href="industry.html">compare 210 results</a>.</p>'+
- '<details id="run" class="setup"><summary>Run the sample on your computer</summary><p class="small">Use macOS or Linux with Python 3.11+, Git, curl, uv and a signed-in Codex CLI. This creates a fresh folder with 2,000 synthetic rows and tries three models in fast mode.</p>'+
- '<pre id="cmd">demo=$(mktemp -d ./ml-demo.XXXXXX) &amp;&amp;\ncurl -fsSL https://raw.githubusercontent.com/jananthan30/ml-pipeline/v1.2.0/examples/canary/canary.csv -o "$demo/canary.csv" &amp;&amp;\nuvx --from git+https://github.com/jananthan30/ml-pipeline@138704f7c35b6aada0b4e48f3f7e156ed90af742 ml-pipeline run "$demo/canary.csv" --target y --mode fast</pre>'+
- '<div class="line"><button id="copyCmd">Copy command</button><a class="small" href="'+install+'">Use your own CSV ↗</a></div>'+
- '<p class="small tight">Open canary-study/ml_pipeline/index.html inside the new ml-demo folder. Live reviews send column names and summaries to Codex and may incur charges.</p></details>'+
- '</section><section class="panel" aria-label="Recorded study">'+
- '<div class="line flexhead"><label for="dataset" class="badge">Recorded study</label><select id="dataset">'+studies.map((s,i)=>'<option value="'+i+'" '+(i===view?'selected':'')+'>'+s.name+'</option>').join('')+'</select></div>'+
- '<h2>'+d.question+'</h2><p class="small tight">'+d.input+'</p>'+
- '<div class="stat"><span class="small">Average absolute error on '+d.rows.test+' unseen examples</span><b>'+money(d,d.chosen.test)+'</b><span class="small">'+d.chosen.name+' · Planned strategy</span></div>'+
- '<ol class="steps"><li><div><b>Split '+n+' rows</b><p>'+d.split+'</p></div></li>'+
- '<li><div><b>Compare four candidates</b><p>Choose the lowest validation error among the four trials before opening the test set.</p></div></li>'+
- '<li><div><b>What stood out</b><p>'+insight+'</p></div></li></ol>'+
- '<details><summary>See the trials and AI review</summary><p class="small">'+numbers(d)+'</p><table><thead><tr><th>Candidate</th><th>Validation MAE</th></tr></thead><tbody>'+
- d.models.map(m=>'<tr class="'+(m.id===d.chosen.id?'win':'')+'"><td>'+m.name+(m.id===d.chosen.id?' ✓':'')+'</td><td>'+money(d,m.validation)+'</td></tr>').join('')+'</tbody></table>'+
- '<b class="small">Reviewer’s hypothesis before trial four</b><blockquote>'+d.review+'</blockquote></details>'+
- '<details><summary>How the replay works</summary><p class="small">These are three examples from a five-dataset comparison of model selection strategies. This page displays stored results. It runs no training and sends no data. These archived trials use the v1.0 benchmark. Live v1.1 CSV runs use a smaller fixed menu and a signed-in Codex CLI. Autonomous mode delegates four routine approval gates and can pause if it needs clarification or checks fail.</p><div class="actions">'+star+'</div></details></section></div>'
- el('dataset').onchange=e=>{home(Number(e.target.value));el('dataset').focus({preventScroll:true})}
- el('play').onclick=start
- el('showRun').onclick=e=>{e.preventDefault();el('run').open=true;el('run').scrollIntoView({block:'nearest'})}
- el('copyCmd').onclick=async()=>{
-  const code=el('cmd'),btn=el('copyCmd')
-  try{await navigator.clipboard.writeText(code.textContent);btn.textContent='Copied ✓'}
-  catch(e){window.getSelection().selectAllChildren(code);btn.textContent='Selected · copy manually'}
- }
-}
-const rivals=['uncertainty-aware selection','uncertainty-aware selection','baseline-eligible selection']
-const lessons=[
- 'Extra Trees edged out the validation leader on later pickup dates. The difference in average error was about eight seconds per ride.',
- 'The fourth trial targeted absolute error directly. It edged out the kernel model on validation and on the final test.',
- 'Simple ridge led on validation. The planned agent kept its best trial from the four candidates and did better on the test set.'
-]
-function start(){answers=[];round=0;question()}
-function pair(i){const d=studies[i];return i===1?[d.rival,d.chosen]:[d.chosen,d.rival]}
-function total(ai){return answers.reduce((sum,x,i)=>sum+Number(ai?studies[i].chosen.test<studies[i].rival.test:x.test===Math.min(studies[i].chosen.test,studies[i].rival.test)),0)}
-function shell(title,body){
- app.innerHTML='<div class="game"><div class="line"><button id="home">← Studies</button><span class="score">You '+total(false)+' · Agent '+total(true)+'</span></div><h1>'+title+'</h1>'+body+'</div>'
- el('home').onclick=()=>{home(view);resetFocus()}
- resetFocus()
-}
-function question(){
- const d=studies[round]
- shell('Can you beat the agent?', '<p>Pick the model you think will get the lowest error on unseen data. You and the agent each earn a point for choosing the better of the two.</p><section class="panel">'+
- '<div class="line"><span class="eyebrow">Round '+(round+1)+' / 3 · '+d.name+'</span><span class="badge">Recorded study</span></div>'+
- '<div class="progress">'+studies.map((_,i)=>'<i class="'+(i<=round?'on':'')+'"></i>').join('')+'</div>'+
- '<h2>'+d.question+'</h2><p class="tight">'+d.input+' '+d.split+'</p><h3>Which would you trust?</h3>'+
- '<p class="small">Each card shows average absolute error on validation data. Lower is better.</p>'+
- '<div class="choices">'+pair(round).map((m,i)=>'<button class="pick" id="pick'+i+'">'+m.name+'<b>'+money(d,m.validation)+'</b><span>Choose this model →</span></button>').join('')+'</div>'+
- '<p class="small">'+numbers(d)+'</p></section>'+
- '<p class="small">Each pair compares the planned agent’s pick with a different strategy on the same study. These three examples illustrate tradeoffs. The full benchmark covers five datasets and three seeds.</p>')
- for(let i=0;i<2;i++)el('pick'+i).onclick=()=>reveal(pair(round)[i])
-}
-function reveal(m){
- if(answers.length!==round)return
- answers.push(m)
- const d=studies[round],ok=m.test===Math.min(d.chosen.test,d.rival.test),same=m.id===d.chosen.id
- const title=ok?(same?'You both got it.':'You beat the agent!'):(same?'You both missed it.':'Point to the agent.')
- shell(title,'<section class="panel"><div class="eyebrow">'+d.name+' · Round '+(round+1)+' / 3</div>'+
- '<h2 class="tight">Results on '+d.rows.test+' unseen examples</h2><table><thead><tr><th>Model</th><th>Test MAE</th></tr></thead><tbody>'+
- pair(round).map(p=>'<tr class="'+(p.test===Math.min(d.chosen.test,d.rival.test)?'win':'')+'"><td>'+p.name+(p.id===m.id||p.id===d.chosen.id?'<br><span class="small">'+(p.id===m.id?(same?'You + agent':'You'):'Agent')+'</span>':'')+'</td><td>'+money(d,p.test)+'</td></tr>').join('')+
- '</tbody></table><p>'+lessons[round]+'</p><div class="actions"><button class="primary" id="next">'+(round<2?'Next round →':'See my score →')+'</button></div><p class="small">Planned validation versus '+rivals[round]+'. Lower mean absolute error (MAE) wins.</p></section>')
- el('next').onclick=()=>{round++;if(round===studies.length)finish();else question()}
-}
-function finish(){
- const y=total(false),a=total(true)
- const online=location.protocol==='https:'||location.protocol==='http:'
- const score='I scored '+y+'/3 against ML Pipeline’s '+a+'/3 on NYC taxis, restaurant tips and penguins. Can you pick the better model before you see the test results? '+(online?location.origin+location.pathname+'#play':root+'#readme')
- shell(y>a?'You beat the agent.':y===a?'It’s a tie.':'The agent wins this time.',
- '<section class="panel"><div class="eyebrow">Model challenge · Seed 17</div><div class="stat"><b>You '+y+'/3 &nbsp;·&nbsp; AI '+a+'/3</b><span>Three recorded head-to-head comparisons</span></div>'+
- '<table><thead><tr><th>Study</th><th>You</th><th>Agent</th></tr></thead><tbody>'+
- studies.map((d,i)=>'<tr><td>'+d.name+'</td><td>'+money(d,answers[i].test)+'</td><td>'+money(d,d.chosen.test)+'</td></tr>').join('')+'</tbody></table>'+
- '<p class="small">Average absolute error on unseen data. Each round compares two candidates. This score describes only these three choices.</p>'+
- '<div class="actions"><button id="copy" class="primary">Copy my score</button>'+star+'<button id="again">Play again</button></div>'+
- '<div id="status" role="status" class="small"></div><textarea hidden readonly id="manual" aria-label="Score to copy"></textarea></section>'+
- '<p>Want to see the full workflow? <a href="sample.html">See a sample report</a> · <a id="trySample" href="#run">Run the sample</a></p>')
- el('again').onclick=start
- el('trySample').onclick=e=>{e.preventDefault();if(location.hash==='#run')showEntry();else location.hash='run'}
- el('copy').onclick=async()=>{
-  const message=el('status'),box=el('manual')
-  try{await navigator.clipboard.writeText(score);message.textContent='Score copied. Share it wherever you like.'}
-  catch(e){box.value=score;box.hidden=false;box.focus();box.select();message.textContent='Your score is selected. Copy it with your usual shortcut.'}
- }
-}
-function showEntry(){
- if(location.hash==='#play'){start();return}
- home()
- if(location.hash==='#run'){el('run').open=true;el('run').scrollIntoView({block:'nearest'})}
-}
-showEntry()
-window.addEventListener('hashchange',showEntry)
-</script>
+<body >
+<a class="skip" href="#app">Skip to content</a>
+<header class="mast wrap">
+  <a href="./" class="brand" aria-label="ML Pipeline home"><img width="40" height="36" src="assets/mark.svg" alt="">ML Pipeline</a>
+  <nav aria-label="Main"><a href="./#play">Challenge</a><a href="industry.html">Benchmarks</a><a href="sample.html">Sample report</a><a href="./#run">Run locally</a></nav>
+  <a class="github" href="https://github.com/jananthan30/ml-pipeline"><svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="currentColor"><path d="M12 .7a11.6 11.6 0 0 0-3.67 22.6c.58.11.8-.25.8-.57v-2.16c-3.26.72-3.95-1.38-3.95-1.38-.53-1.35-1.3-1.7-1.3-1.7-1.06-.74.08-.73.08-.73 1.18.09 1.8 1.22 1.8 1.22 1.04 1.79 2.74 1.28 3.41.98.1-.76.41-1.28.74-1.58-2.6-.29-5.33-1.3-5.33-5.75 0-1.27.45-2.3 1.2-3.12-.12-.3-.52-1.48.12-3.08 0 0 .98-.31 3.2 1.2a11.2 11.2 0 0 1 5.83 0c2.22-1.51 3.2-1.2 3.2-1.2.64 1.6.24 2.78.12 3.08a4.5 4.5 0 0 1 1.2 3.12c0 4.47-2.74 5.45-5.35 5.74.42.37.8 1.09.8 2.2v3.16c0 .32.2.68.8.57A11.6 11.6 0 0 0 12 .7Z"/></svg>GitHub</a>
+</header>
+<main id="app" tabindex="-1">
+  <div id="intro">
+    <section class="opening wrap">
+      <div class="invite">
+        <h1>Can you beat<br>the agent?</h1>
+        <p>Pick a model for each of three real datasets. See who makes better predictions on unseen data.</p>
+        <div class="actions">
+          <a class="primary" id="play" href="#play">Play the challenge <svg aria-hidden="true" width="19" height="19" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m7 4 6 6-6 6"/></svg></a>
+          <a class="film" href="watch.html"><svg width="24" height="24" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.8" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 7.7v8.6l6.5-4.3Z" fill="currentColor"/></svg>Watch 26s</a>
+        </div>
+        <p class="aside">Free to play. No sign-in or uploads.</p>
+      </div>
+      <figure class="illustration">
+        <img src="assets/taxis.webp" id="scene" width="1536" height="1024" fetchpriority="high" alt="A New York yellow cab crossing the city with the Brooklyn Bridge behind it.">
+        <figcaption aria-label="Preview the three rounds">
+          <button type="button" id="prev" aria-label="Previous illustration"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button>
+          <span id="caption" aria-live="polite">Round 1 of 3 &nbsp; New York taxis</span>
+          <button type="button" id="forward" aria-label="Next illustration"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+        </figcaption>
+      </figure>
+    </section>
+    <noscript>Enable JavaScript to play. You can still read the <a href="sample.html">sample report</a>.</noscript>
+    <section class="explain">
+      <div class="wrap columns">
+        <div>
+          <h2>Inside ML Pipeline</h2>
+          <p>Start with a CSV and choose the column you want to predict. ML Pipeline compares models on your computer, tests its choice on unseen rows and writes a report.</p>
+          <p>Codex reviews four checkpoints and can stop the run if a check fails.</p>
+          <div class="actions"><a class="secondary" id="showRun" href="#run">Run a sample</a><a href="sample.html">Read the report</a></div>
+        </div>
+        <div class="trial">
+          <div class="line"><h3>Model selection</h3>
+            <select id="dataset" aria-label="Recorded study"><option value="0">New York taxis</option><option value="1">Restaurant tips</option><option value="2">Penguins</option></select>
+          </div>
+          <div id="example" aria-live="polite"></div>
+        </div>
+      </div>
+    </section>
+    <section class="wrap setup">
+      <details id="run">
+        <summary>Run a sample on your computer</summary>
+        <p>Use macOS or Linux with Python 3.11+, Git, curl, <a href="https://docs.astral.sh/uv/">uv</a> and a signed-in <a href="https://github.com/openai/codex">Codex CLI</a>. This creates a fresh folder, downloads 2,000 synthetic rows and compares three models in fast mode.</p>
+        <p>Live reviews send column names and summaries to Codex and may incur charges.</p>
+        <pre id="cmd">demo=$(mktemp -d ./ml-demo.XXXXXX) &amp;&amp;
+curl -fsSL https://raw.githubusercontent.com/jananthan30/ml-pipeline/v1.2.0/examples/canary/canary.csv -o "$demo/canary.csv" &amp;&amp;
+uvx --from git+https://github.com/jananthan30/ml-pipeline@138704f7c35b6aada0b4e48f3f7e156ed90af742 ml-pipeline run "$demo/canary.csv" --target y --mode fast</pre>
+        <div class="actions"><button class="primary" id="copyCmd">Copy command</button><a href="https://github.com/jananthan30/ml-pipeline#run-your-own-csv">Use your own CSV</a></div>
+        <p>Open <code>canary-study/ml_pipeline/index.html</code> inside the new <code>ml-demo</code> folder to see your report.</p>
+      </details>
+      <details><summary>What’s behind the challenge?</summary>
+        <p>The game replays three recorded v1.0 studies using seed 17. Pick the model with the lowest error on new examples to earn a point. The agent earns points by the same rule. Your browser runs no training and sends no data.</p>
+        <p><a href="https://github.com/jananthan30/ml-pipeline/blob/75e8876732c1f8ce35ae2ed3bce68f67c82f5503/benchmarks/calibrated/README.md">Study design</a> &nbsp; <a href="https://github.com/jananthan30/ml-pipeline/blob/75e8876732c1f8ce35ae2ed3bce68f67c82f5503/benchmarks/calibrated/results.json">Raw results</a></p>
+      </details>
+      <a href="industry.html">Compare seven methods on 30 datasets <span aria-hidden="true">↗</span></a>
+    </section>
+  </div>
+  <section id="game" class="wrap" hidden></section>
+</main>
+<script id="studies" type="application/json">[{"key":"taxis","name":"NYC taxis","question":"How long will this taxi trip take?","input":"Use pickup time, passenger count, taxi color and both boroughs. Assume the destination is known at pickup.","split":"Keep later pickup dates together. Exclude fares, tips, distance and dropoff time from the inputs.","unit":"min","rows":{"train":552,"validation":172,"test":175},"models":[{"id":"B0","name":"Boosted trees","validation":7.600352366262124},{"id":"F2","name":"Extra Trees","validation":7.286046218061103},{"id":"K1","name":"Kernel SVR","validation":7.123486206022417},{"id":"K2","name":"Smoother kernel SVR","validation":7.765839569588416}],"chosen":{"id":"K1","name":"Kernel SVR","validation":7.123486206022417,"test":6.138349434017034},"rival":{"id":"F2","name":"Extra Trees","validation":7.286046218061103,"test":6.00059142475998},"review":"Reducing C to 3 and gamma to 0.02 may reduce sensitivity to individual training trips and lower validation MAE below 7.12349 minutes on later pickup dates."},{"key":"tips","name":"Restaurant tips","question":"What tip will this table leave?","input":"Estimate the tip in dollars from the bill, party size, weekday and meal.","split":"Keep matching bill amounts together. Remove one duplicate before splitting.","unit":"USD","rows":{"train":145,"validation":49,"test":49},"models":[{"id":"B0","name":"Boosted trees","validation":0.8112993601027487},{"id":"P1","name":"Quadratic ridge","validation":0.8457783958894045},{"id":"K2","name":"Smoother kernel SVR","validation":0.7965104881334697},{"id":"B2","name":"Absolute-error boosting","validation":0.7836181780177343}],"chosen":{"id":"B2","name":"Absolute-error boosting","validation":0.7836181780177343,"test":0.8595197514190668},"rival":{"id":"K2","name":"Smoother kernel SVR","validation":0.7965104881334697,"test":0.872462974846115},"review":"Median-targeted boosting will reduce bottom-quartile overprediction enough to lower validation MAE below 0.796510."},{"key":"penguins","name":"Penguins","question":"How heavy is this penguin?","input":"Estimate body mass from species, island, bill measurements and flipper length.","split":"Hold identical measurement groups together. Exclude the two records with no measured mass.","unit":"g","rows":{"train":206,"validation":68,"test":68},"models":[{"id":"B0","name":"Boosted trees","validation":290.5150553806137},{"id":"P1","name":"Quadratic ridge","validation":287.7048083254624},{"id":"K2","name":"Smoother kernel SVR","validation":286.92158783152576},{"id":"P2","name":"Regularized quadratic ridge","validation":296.87432842879343}],"chosen":{"id":"K2","name":"Smoother kernel SVR","validation":286.92158783152576,"test":239.00632859912798},"rival":{"id":"simple","name":"Linear ridge","validation":282.9868861869269,"test":255.79229353839187},"review":"Increasing ridge alpha from 10 to 100 may reduce overfitting in P1's quadratic features and lower validation MAE below K2's 286.922 g."}]</script>
+<footer class="base wrap">
+  <span>ML Pipeline v1.2</span>
+  <nav aria-label="Project">
+    <a href="watch.html">Watch the demo</a>
+    <a href="efficiency.html">Timing study</a>
+    <a href="https://github.com/jananthan30/ml-pipeline/issues/new?template=first-run.yml">Give feedback</a>
+    <a href="https://github.com/jananthan30/ml-pipeline/blob/main/LICENSE">Apache 2.0</a>
+  </nav>
+</footer>
+<script src="assets/challenge.js"></script>
 </body>
 </html>

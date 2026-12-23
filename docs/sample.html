@@ -1,19 +1,54 @@
-<!doctype html><html lang=en><meta charset=utf-8>
-<meta name=viewport content="width=device-width,initial-scale=1"><title>ML Pipeline · Sample study</title>
-<style>body{font:17px/1.55 system-ui;background:#f5f8ff;color:#162344;margin:5% auto;
-max-width:760px;padding:0 5%;overflow-wrap:anywhere}h1{line-height:1.1}h2{font-size:1.28em}small{font-weight:700;letter-spacing:.06em}img{display:block;width:100%;height:auto}nav{margin:16px 0}summary{cursor:pointer}a{font-weight:650}h2,a,b{color:#2348bc}table{width:100%}
-td{border-bottom:1px solid #ccd7ee;padding:6px}article{background:white;padding:5%;border-radius:20px}</style>
-<nav><a href="./">← ML Pipeline</a> &nbsp; <a href="./#run">Try this sample</a></nav>
-<article><small>RECORDED STUDY · FAST MODE</small><h1>Can a model learn from noisy labels?</h1>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Can a model learn from noisy labels? | ML Pipeline</title>
+<meta name="description" content="An example report from a completed fast run on 2,000 synthetic rows.">
+<meta name="theme-color" content="#ffffff">
+<meta property="og:title" content="Can a model learn from noisy labels?">
+<meta property="og:description" content="An example report from a completed fast run on 2,000 synthetic rows.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://jananthan30.github.io/ml-pipeline/sample.html">
+<meta property="og:image" content="https://jananthan30.github.io/ml-pipeline/social-preview.png?v=2">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A yellow New York taxi and the ML Pipeline model challenge">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+<link rel="preload" href="assets/newsreader.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/dmsans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/site.css">
+
+</head>
+<body >
+<a class="skip" href="#app">Skip to content</a>
+<header class="mast wrap">
+  <a href="./" class="brand" aria-label="ML Pipeline home"><img width="40" height="36" src="assets/mark.svg" alt="">ML Pipeline</a>
+  <nav aria-label="Main"><a href="./#play">Challenge</a><a href="industry.html">Benchmarks</a><a href="sample.html" aria-current="page">Sample report</a><a href="./#run">Run locally</a></nav>
+  <a class="github" href="https://github.com/jananthan30/ml-pipeline"><svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="currentColor"><path d="M12 .7a11.6 11.6 0 0 0-3.67 22.6c.58.11.8-.25.8-.57v-2.16c-3.26.72-3.95-1.38-3.95-1.38-.53-1.35-1.3-1.7-1.3-1.7-1.06-.74.08-.73.08-.73 1.18.09 1.8 1.22 1.8 1.22 1.04 1.79 2.74 1.28 3.41.98.1-.76.41-1.28.74-1.58-2.6-.29-5.33-1.3-5.33-5.75 0-1.27.45-2.3 1.2-3.12-.12-.3-.52-1.48.12-3.08 0 0 .98-.31 3.2 1.2a11.2 11.2 0 0 1 5.83 0c2.22-1.51 3.2-1.2 3.2-1.2.64 1.6.24 2.78.12 3.08a4.5 4.5 0 0 1 1.2 3.12c0 4.47-2.74 5.45-5.35 5.74.42.37.8 1.09.8 2.2v3.16c0 .32.2.68.8.57A11.6 11.6 0 0 0 12 .7Z"/></svg>GitHub</a>
+</header>
+<main class="report narrow wrap" id="app"><section class="hero"><h1>Can a model learn from noisy labels?</h1>
 <p>This preview uses a completed run on 2,000 synthetic rows. The five input columns are available at prediction time. One in five target labels was randomly flipped. The agent trained on 1,200 rows, compared models on 400 and reserved another 400 for one test.</p>
-<p>Final audit complete. No deployment performed.</p><p>4 AI calls · 29.848 seconds in the study, excluding installation and startup ·
-Gates A, B, C, D</p>
-<h2>Which model ranked positive examples best?</h2>
+<p>The fast run took 29.848 seconds, excluding startup and installation. It passed four reviews and stopped before deployment.</p>
+</section><section><h2>Which model ranked positive examples best?</h2>
 <p>Higher average precision is better. It rewards models that place positive examples near the top of the list. A constant prediction scored 0.530 on validation.</p>
-<table><thead><tr><th scope="col">Model</th><th scope="col">Validation AP</th></tr></thead><tr><td>linear</td><td>0.74376</td></tr><tr><td>boosting</td><td>0.77818</td></tr><tr><td>extra trees</td><td>0.74782</td></tr></table>
-<h2>Selected model · boosting</h2><p>Misclassified 124 of 400 validation examples. Confidence minus accuracy -0.04715. Check minority-class overlap on new examples.</p>
+<table><thead><tr><th scope="col">Model</th><th scope="col">Validation AP</th></tr></thead><tr><td>linear</td><td>0.74376</td></tr><tr class="selected"><td>boosting</td><td>0.77818</td></tr><tr><td>extra trees</td><td>0.74782</td></tr></table>
+</section><section><h2>How boosting performed</h2><p>Misclassified 124 of 400 validation examples. Confidence minus accuracy -0.04715. Check minority-class overlap on new examples.</p>
 <p>Average precision fell from <b>0.7782</b> on validation to <b>0.7084</b> on the untouched test set. The model choice stayed frozen.</p>
 <details><summary>See validation errors and uncertainty</summary><p>On the validation set, 200 bootstrap resamples gave a descriptive interval of 0.7253 to 0.8472 for average precision. Selection used the same validation data, so this interval is no guarantee of future performance.</p>
 <a href="sample-validation.png"><img src="sample-validation.png" alt="Validation confusion matrix and ROC and precision-recall curves for the selected booster"></a></details>
-<h2>AI review</h2><p><b>A · PASS</b> The contract specifies binary target y, five observation-time features and average precision, with no leakage suspects in the training profile.</p><p><b>B · PASS</b> The random 1,200/400/400 split accounts for all 2,000 rows, with no identified time or group constraints, and preprocessing is fitted within training pipelines.</p><p><b>C · PASS</b> Boosting achieved the highest validation average precision (0.77818) among the three fixed candidates, with no holdout tuning.</p><p><b>D · PASS</b> One locked holdout evaluation achieved 0.708424 average precision, with drift monitoring and a predefined two-batch deterioration trigger requiring a fresh holdout.</p><details><summary>Monitoring</summary>Monitor null rates, input ranges and prediction drift. Check average_precision as labels arrive. If the metric worsens by 10% relative to validation on two consecutive batches, restart at step 1 with a new future holdout.</details>
-<nav><a href="./#run">Run this example</a> · <a href="industry.html">Explore 30 real datasets</a> · <a href="https://github.com/jananthan30/ml-pipeline/issues/new?template=first-run.yml">Send feedback</a></nav></article></html>
+</section><section><h2>Four AI reviews</h2><p><b>A passed</b> The contract specifies binary target y, five observation-time features and average precision, with no leakage suspects in the training profile.</p><p><b>B passed</b> The random 1,200/400/400 split accounts for all 2,000 rows, with no identified time or group constraints, and preprocessing is fitted within training pipelines.</p><p><b>C passed</b> Boosting achieved the highest validation average precision (0.77818) among the three fixed candidates, with no holdout tuning.</p><p><b>D passed</b> One locked holdout evaluation achieved 0.708424 average precision, with drift monitoring and a predefined two-batch deterioration trigger requiring a fresh holdout.</p><details><summary>Monitoring</summary>Monitor null rates, input ranges and prediction drift. Check average_precision as labels arrive. If the metric worsens by 10% relative to validation on two consecutive batches, restart at step 1 with a new future holdout.</details>
+<nav><a href="./#run">Run this example</a> <a href="industry.html">Explore 30 real datasets</a> <a href="https://github.com/jananthan30/ml-pipeline/issues/new?template=first-run.yml">Send feedback</a></nav></section></main>
+<footer class="base wrap">
+  <span>ML Pipeline v1.2</span>
+  <nav aria-label="Project">
+    <a href="watch.html">Watch the demo</a>
+    <a href="efficiency.html">Timing study</a>
+    <a href="https://github.com/jananthan30/ml-pipeline/issues/new?template=first-run.yml">Give feedback</a>
+    <a href="https://github.com/jananthan30/ml-pipeline/blob/main/LICENSE">Apache 2.0</a>
+  </nav>
+</footer>
+
+</body>
+</html>

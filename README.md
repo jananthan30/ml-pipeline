@@ -1,12 +1,14 @@
 # ML Pipeline
 
-**Give it a CSV and a target. Get a model, a held-out test score and a report explaining the choice.** Codex reviews four checkpoints automatically. The pipeline runs locally and stops if the evidence fails a check.
+Give ML Pipeline a CSV and a target column. It compares models locally, tests its choice on unseen data and writes a report. Codex reviews four checkpoints and can stop the run if a check fails.
 
-[**Play the 3-round challenge →**](https://jananthan30.github.io/ml-pipeline/#play) · [Watch the 26-second video](https://jananthan30.github.io/ml-pipeline/watch.html) · [See a sample report](https://jananthan30.github.io/ml-pipeline/sample.html) · [Compare 30 datasets](https://jananthan30.github.io/ml-pipeline/industry.html) · [Run your own CSV](#run-your-own-csv)
+[![Play the model challenge with New York taxi rides, restaurant tips and penguin weights](docs/assets/readme.webp)](https://jananthan30.github.io/ml-pipeline/#play)
+
+[**Play the challenge**](https://jananthan30.github.io/ml-pipeline/#play) · [Watch the 26-second film](https://jananthan30.github.io/ml-pipeline/watch.html) · [Read a sample report](https://jananthan30.github.io/ml-pipeline/sample.html) · [Compare 30 datasets](https://jananthan30.github.io/ml-pipeline/industry.html) · [Run your own CSV](#run-your-own-csv)
 
 ## Try it with no setup
 
-Which model predicts a taxi trip more accurately? Make three picks on real datasets and compare your score with the agent in the [browser challenge](https://jananthan30.github.io/ml-pipeline/#play). It replays recorded results with no sign-in, file upload or API usage.
+Can you beat the agent? [Make three picks](https://jananthan30.github.io/ml-pipeline/#play) before you see the test results. The game replays recorded v1.0 studies in your browser. It needs no account, upload or API calls.
 
 ## Run a sample locally
 

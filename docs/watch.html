@@ -3,61 +3,42 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Can you beat an ML agent? · ML Pipeline</title>
-<meta name="description" content="Which model better predicts the length of a New York taxi ride? Watch a 26-second replay or play all three rounds in your browser.">
-<meta name="theme-color" content="#2849e5">
-<meta property="og:title" content="Can you beat an ML agent?">
-<meta property="og:description" content="Pick a model. See who wins on 175 later taxi rides. Then try all three rounds for free.">
+<title>Which model would you trust? | ML Pipeline</title>
+<meta name="description" content="Watch the first round of the ML Pipeline challenge, then play all three rounds in your browser.">
+<meta name="theme-color" content="#ffffff">
+<meta property="og:title" content="Which model would you trust?">
+<meta property="og:description" content="Watch the first round of the ML Pipeline challenge, then play all three rounds in your browser.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://jananthan30.github.io/ml-pipeline/watch.html">
-<meta property="og:image" content="https://jananthan30.github.io/ml-pipeline/social-preview.png">
+<meta property="og:image" content="https://jananthan30.github.io/ml-pipeline/social-preview.png?v=2">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="A yellow cab in New York City. Can you beat an ML agent?">
+<meta property="og:image:alt" content="A yellow New York taxi and the ML Pipeline model challenge">
 <meta name="twitter:card" content="summary_large_image">
-<style>
-*{box-sizing:border-box}
-body{margin:0;background:#f5f7ff;color:#101e3b;font:17px/1.55 system-ui,sans-serif}
-header,main,footer{width:min(1120px,91%);margin:auto}
-header,footer{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;padding:21px 0;font-size:15px}
-header{border-bottom:1px solid #cbd6f1}
-a{color:#2446d8;text-underline-offset:4px;font-weight:650}
-a:hover{text-decoration-thickness:2px}
-.brand{font-weight:800;color:#101e3b;letter-spacing:-.04em;text-decoration:none;font-size:21px}
-main{display:grid;grid-template-columns:1.12fr 1fr;align-items:center;gap:clamp(24px,5vw,65px);padding:clamp(24px,5vw,64px) 0}
-video{display:block;width:100%;height:auto;aspect-ratio:1;border-radius:20px;box-shadow:0 14px 55px #192c601a;border:1px solid #cbd6f1;background:#fff}
-small{color:#2446d8;font:700 13px ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase}
-h1{font-size:clamp(38px,4.5vw,62px);line-height:1.02;letter-spacing:-.055em;margin:16px 0 21px}
-p{color:#425271;margin:12px 0}
-.play{display:inline-block;background:#2849e5;color:white;border-radius:13px;text-decoration:none;padding:14px 22px;margin:12px 0 3px}
-.play:hover{background:#182f9c}
-.note,details{font-size:15px}
-details{margin-top:21px}
-summary{cursor:pointer;font-weight:650}
-footer{border-top:1px solid #cbd6f1;justify-content:flex-start;gap:22px}
-:focus-visible{outline:3px solid #b05400;outline-offset:4px}
-@media(max-width:760px){
-  main{grid-template-columns:1fr;max-width:540px;gap:21px}
-  header{padding:12px 0}
-  h1{margin:9px 0;font-size:36px}
-  video{max-width:56svh;justify-self:center}
-  p{font-size:16px}
-}
-</style>
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+<link rel="preload" href="assets/newsreader.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/dmsans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/site.css">
+
 </head>
-<body>
-<header><a class="brand" href="./">ML Pipeline</a><a href="https://github.com/jananthan30/ml-pipeline">GitHub ↗</a></header>
-<main>
-<video controls playsinline preload="none" width="1080" height="1080" poster="square-cover.png" aria-label="Taxi prediction challenge, 26 seconds. All dialogue is on screen. Music only.">
+<body >
+<a class="skip" href="#app">Skip to content</a>
+<header class="mast wrap">
+  <a href="./" class="brand" aria-label="ML Pipeline home"><img width="40" height="36" src="assets/mark.svg" alt="">ML Pipeline</a>
+  <nav aria-label="Main"><a href="./#play">Challenge</a><a href="industry.html">Benchmarks</a><a href="sample.html">Sample report</a><a href="./#run">Run locally</a></nav>
+  <a class="github" href="https://github.com/jananthan30/ml-pipeline"><svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="currentColor"><path d="M12 .7a11.6 11.6 0 0 0-3.67 22.6c.58.11.8-.25.8-.57v-2.16c-3.26.72-3.95-1.38-3.95-1.38-.53-1.35-1.3-1.7-1.3-1.7-1.06-.74.08-.73.08-.73 1.18.09 1.8 1.22 1.8 1.22 1.04 1.79 2.74 1.28 3.41.98.1-.76.41-1.28.74-1.58-2.6-.29-5.33-1.3-5.33-5.75 0-1.27.45-2.3 1.2-3.12-.12-.3-.52-1.48.12-3.08 0 0 .98-.31 3.2 1.2a11.2 11.2 0 0 1 5.83 0c2.22-1.51 3.2-1.2 3.2-1.2.64 1.6.24 2.78.12 3.08a4.5 4.5 0 0 1 1.2 3.12c0 4.47-2.74 5.45-5.35 5.74.42.37.8 1.09.8 2.2v3.16c0 .32.2.68.8.57A11.6 11.6 0 0 0 12 .7Z"/></svg>GitHub</a>
+</header>
+<main class="screening wrap" id="app">
+<video controls playsinline preload="none" width="1080" height="1080" poster="square-cover.png?v=2" aria-label="Taxi prediction challenge, 26 seconds. On-screen text and music.">
   <source src="ml-pipeline-square.mp4" type="video/mp4">
   <track label="English" kind="captions" srclang="en" src="challenge.vtt">
   <a href="ml-pipeline-square.mp4">Open the video</a>
 </video>
 <section>
-<small>26 seconds · Round 1 of 3</small>
+
 <h1>Which model would you trust?</h1>
-<p>Two models predict how long a New York taxi ride will take. Make your pick before the video reveals the result.</p>
-<a class="play" href="./#play">Play all 3 rounds →</a>
+<p>Two models predict how long a New York taxi ride will take. Pick one before this 26-second clip reveals the result.</p>
+<a class="primary" href="./#play">Play all three rounds</a>
 <p class="note">Free in your browser. No sign-in or uploads.</p>
 <details>
 <summary>Read the transcript and results</summary>
@@ -66,13 +47,18 @@ footer{border-top:1px solid #cbd6f1;justify-content:flex-start;gap:22px}
 <p>This is a recorded v1.0 challenge. In v1.2, one local command lets you select a target column, compare models and get a report with a held-out score. Codex reviews four checkpoints and can stop a run. Live reviews require Codex access and may incur charges.</p>
 <p>Try all three rounds in your browser. If you find ML Pipeline useful, star the project on GitHub.</p>
 </details>
+<a class="download" href="ml-pipeline-square.mp4" download>Square video</a> &nbsp; <a class="download" href="https://github.com/jananthan30/ml-pipeline/releases/download/v1.2.0/ml-pipeline-illustrated-vertical.mp4">Vertical video</a>
 </section>
 </main>
-<footer>
-<a href="sample.html">Sample report</a>
-<a href="industry.html">30-dataset benchmark</a>
-<a href="./#run">Run a sample locally</a>
-<a href="ml-pipeline-square.mp4" download>Download video</a>
+<footer class="base wrap">
+  <span>ML Pipeline v1.2</span>
+  <nav aria-label="Project">
+    <a href="watch.html">Watch the demo</a>
+    <a href="efficiency.html">Timing study</a>
+    <a href="https://github.com/jananthan30/ml-pipeline/issues/new?template=first-run.yml">Give feedback</a>
+    <a href="https://github.com/jananthan30/ml-pipeline/blob/main/LICENSE">Apache 2.0</a>
+  </nav>
 </footer>
+
 </body>
 </html>
