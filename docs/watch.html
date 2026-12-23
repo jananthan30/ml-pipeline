@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Can you beat an ML agent? · ML Pipeline</title>
+<meta name="description" content="Which model better predicts the length of a New York taxi ride? Watch a 26-second replay or play all three rounds in your browser.">
+<meta name="theme-color" content="#2849e5">
+<meta property="og:title" content="Can you beat an ML agent?">
+<meta property="og:description" content="Pick a model. See who wins on 175 later taxi rides. Then try all three rounds for free.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://jananthan30.github.io/ml-pipeline/watch.html">
+<meta property="og:image" content="https://jananthan30.github.io/ml-pipeline/social-preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A yellow cab in New York City. Can you beat an ML agent?">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f7ff;color:#101e3b;font:17px/1.55 system-ui,sans-serif}
+header,main,footer{width:min(1120px,91%);margin:auto}
+header,footer{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;padding:21px 0;font-size:15px}
+header{border-bottom:1px solid #cbd6f1}
+a{color:#2446d8;text-underline-offset:4px;font-weight:650}
+a:hover{text-decoration-thickness:2px}
+.brand{font-weight:800;color:#101e3b;letter-spacing:-.04em;text-decoration:none;font-size:21px}
+main{display:grid;grid-template-columns:1.12fr 1fr;align-items:center;gap:clamp(24px,5vw,65px);padding:clamp(24px,5vw,64px) 0}
+video{display:block;width:100%;height:auto;aspect-ratio:1;border-radius:20px;box-shadow:0 14px 55px #192c601a;border:1px solid #cbd6f1;background:#fff}
+small{color:#2446d8;font:700 13px ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase}
+h1{font-size:clamp(38px,4.5vw,62px);line-height:1.02;letter-spacing:-.055em;margin:16px 0 21px}
+p{color:#425271;margin:12px 0}
+.play{display:inline-block;background:#2849e5;color:white;border-radius:13px;text-decoration:none;padding:14px 22px;margin:12px 0 3px}
+.play:hover{background:#182f9c}
+.note,details{font-size:15px}
+details{margin-top:21px}
+summary{cursor:pointer;font-weight:650}
+footer{border-top:1px solid #cbd6f1;justify-content:flex-start;gap:22px}
+:focus-visible{outline:3px solid #b05400;outline-offset:4px}
+@media(max-width:760px){
+  main{grid-template-columns:1fr;max-width:540px;gap:21px}
+  header{padding:12px 0}
+  h1{margin:9px 0;font-size:36px}
+  video{max-width:56svh;justify-self:center}
+  p{font-size:16px}
+}
+</style>
+</head>
+<body>
+<header><a class="brand" href="./">ML Pipeline</a><a href="https://github.com/jananthan30/ml-pipeline">GitHub ↗</a></header>
+<main>
+<video controls playsinline preload="none" width="1080" height="1080" poster="square-cover.png" aria-label="Taxi prediction challenge, 26 seconds. All dialogue is on screen. Music only.">
+  <source src="ml-pipeline-square.mp4" type="video/mp4">
+  <track label="English" kind="captions" srclang="en" src="challenge.vtt">
+  <a href="ml-pipeline-square.mp4">Open the video</a>
+</video>
+<section>
+<small>26 seconds · Round 1 of 3</small>
+<h1>Which model would you trust?</h1>
+<p>Two models predict how long a New York taxi ride will take. Make your pick before the video reveals the result.</p>
+<a class="play" href="./#play">Play all 3 rounds →</a>
+<p class="note">Free in your browser. No sign-in or uploads.</p>
+<details>
+<summary>Read the transcript and results</summary>
+<p>Can you beat an ML agent? On validation data, Kernel SVR averaged 7.12 minutes of absolute error. Extra Trees averaged 7.29. Lower is better. Which would you choose?</p>
+<p>The agent picked Kernel SVR. On 175 later rides, its average error was 6.14 minutes. Extra Trees averaged 6.00 minutes, about 8 seconds better per ride.</p>
+<p>This is a recorded v1.0 challenge. In v1.2, one local command lets you select a target column, compare models and get a report with a held-out score. Codex reviews four checkpoints and can stop a run. Live reviews require Codex access and may incur charges.</p>
+<p>Try all three rounds in your browser. If you find ML Pipeline useful, star the project on GitHub.</p>
+</details>
+</section>
+</main>
+<footer>
+<a href="sample.html">Sample report</a>
+<a href="industry.html">30-dataset benchmark</a>
+<a href="./#run">Run a sample locally</a>
+<a href="ml-pipeline-square.mp4" download>Download video</a>
+</footer>
+</body>
+</html>

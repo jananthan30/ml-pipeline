@@ -8,6 +8,11 @@
 <meta property="og:title" content="Can you beat the ML Pipeline agent?">
 <meta property="og:description" content="Three real datasets. Pick a model before you see the test results.">
 <meta property="og:type" content="website">
+<meta property="og:image" content="https://jananthan30.github.io/ml-pipeline/social-preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A yellow cab in New York City. Can you beat an ML agent?">
+<meta name="twitter:card" content="summary_large_image">
 <title>ML Pipeline · Can you beat the agent?</title>
 <style>
 :root{--ink:#17263a;--muted:#516379;--accent:#2446d8;--pale:#ebf1ff;--edge:#d6dee8;--teal:#006d58;--base:#f6f8fb}
@@ -113,7 +118,7 @@ function home(index=0){
  '<h1>Bring a CSV.<br>Ask a question.<br><span>Get a tested model.</span></h1>'+
  '<p class="intro">One command compares models, checks the winner on unseen data and gives you a report. AI reviews all four gates.</p>'+
  '<div class="actions"><button id="play" class="primary">Can you beat the AI? →</button><a class="btn" href="#run" id="showRun">Try the sample ↓</a></div>'+
- '<p class="small">No sign-in or upload to play. <a href="sample.html">See a finished report</a> or <a href="industry.html">compare 210 results</a>.</p>'+
+ '<p class="small">No sign-in or upload to play. <a href="watch.html">Watch the 26-second video</a>, <a href="sample.html">see a finished report</a> or <a href="industry.html">compare 210 results</a>.</p>'+
  '<details id="run" class="setup"><summary>Run the sample on your computer</summary><p class="small">Use macOS or Linux with Python 3.11+, Git, curl, uv and a signed-in Codex CLI. This creates a fresh folder with 2,000 synthetic rows and tries three models in fast mode.</p>'+
  '<pre id="cmd">demo=$(mktemp -d ./ml-demo.XXXXXX) &amp;&amp;\ncurl -fsSL https://raw.githubusercontent.com/jananthan30/ml-pipeline/v1.2.0/examples/canary/canary.csv -o "$demo/canary.csv" &amp;&amp;\nuvx --from git+https://github.com/jananthan30/ml-pipeline@138704f7c35b6aada0b4e48f3f7e156ed90af742 ml-pipeline run "$demo/canary.csv" --target y --mode fast</pre>'+
  '<div class="line"><button id="copyCmd">Copy command</button><a class="small" href="'+install+'">Use your own CSV ↗</a></div>'+

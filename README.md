@@ -2,7 +2,7 @@
 
 **Give it a CSV and a target. Get a model, a held-out test score and a report explaining the choice.** Codex reviews four checkpoints automatically. The pipeline runs locally and stops if the evidence fails a check.
 
-[**Play the 3-round challenge →**](https://jananthan30.github.io/ml-pipeline/#play) · [See a sample report](https://jananthan30.github.io/ml-pipeline/sample.html) · [Compare 30 datasets](https://jananthan30.github.io/ml-pipeline/industry.html) · [Run your own CSV](#run-your-own-csv)
+[**Play the 3-round challenge →**](https://jananthan30.github.io/ml-pipeline/#play) · [Watch the 26-second video](https://jananthan30.github.io/ml-pipeline/watch.html) · [See a sample report](https://jananthan30.github.io/ml-pipeline/sample.html) · [Compare 30 datasets](https://jananthan30.github.io/ml-pipeline/industry.html) · [Run your own CSV](#run-your-own-csv)
 
 ## Try it with no setup
 

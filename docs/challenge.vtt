@@ -1,0 +1,37 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:04.000
+[Music] Can you beat an ML agent?
+Predict how long a NYC taxi ride will take.
+
+00:00:04.000 --> 00:00:07.000
+Validation error in minutes
+A · Kernel SVR 7.12  /  B · Extra Trees 7.29
+
+00:00:07.000 --> 00:00:10.000
+Lower is better. Which model wins
+on 175 later rides?
+
+00:00:10.000 --> 00:00:12.500
+B wins by about 8 seconds per ride.
+A averaged 6.14 minutes of error. B averaged 6.00.
+
+00:00:12.500 --> 00:00:15.000
+The agent chose A for its lower validation error.
+This is a recorded v1.0 challenge.
+
+00:00:15.000 --> 00:00:17.500
+With ML Pipeline v1.2, pick a CSV target.
+Codex reviews four checkpoints.
+
+00:00:17.500 --> 00:00:20.000
+Failed checks can stop a run. Inspect the model
+and held-out score. Local runs need Codex access.
+
+00:00:20.000 --> 00:00:23.000
+Play all three rounds in your browser.
+No sign-in or upload needed.
+
+00:00:23.000 --> 00:00:26.000
+Useful? Star the repo on GitHub.
+github.com/jananthan30/ml-pipeline
