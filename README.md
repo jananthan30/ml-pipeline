@@ -1,7 +1,84 @@
 # ml-pipeline
 
-A 16-step ML workflow with a scientist, an independent reviewer and executable checks.
-Use the skill with manual gates by default, or explicitly start a managed study with Codex CLI.
+**Give a coding agent a prediction problem and a way to check its own work.** The scientist runs experiments, an independent reviewer can challenge the next decision, and Python checks the evidence before the workflow advances.
+
+[Explore a real comparison](#does-reflection-help) · [Run a study](#start-an-autonomous-study) · [Install the skill](#install) · [Inspect the safeguards](#hook-and-runtime-checks)
+
+```mermaid
+flowchart LR
+  A["Inspect and define"] --> B["Prepare and split"]
+  B --> C["Train and validate"]
+  C --> D{"Independent review"}
+  D -->|Revisit data| B
+  D -->|Test a hypothesis| C
+  D -->|Accept| E["Analyze errors"]
+  E --> F["Freeze and test once"]
+  F --> G["Report and monitor"]
+```
+
+The full workflow has [16 steps](skills/ml-pipeline/references/autonomous.md). An idea can arise at any step. The agent records the evidence, proposes a check and schedules it for the right time. After the final freeze, new ideas belong to a future study.
+
+## Does reflection help?
+
+We ran three search strategies on the same [UCI Bike Sharing data](https://doi.org/10.24432/C5W894). The task was to forecast **hourly rentals from the calendar at the start of each hour**. All three started with the same model and had four candidate fits each.
+
+**The original plan had the lowest overall error.** The reviewer improved on execution alone by 1.89% in this run. The estimated difference was −0.99 rentals per hour, with a paired 95% interval of −3.77 to +1.52. The interval includes zero, so a consistent advantage remains unproven.
+
+| Workflow | How the next trial was chosen | Validation MAE | Final MAE ↓ | AI calls |
+| --- | --- | ---: | ---: | ---: |
+| Original plan | Fixed start and three trials planned up front | **47.08** | **49.72** | 1 |
+| Execution only | Scientist used past validation results | 51.47 | 52.44 | 3 |
+| Reflection | Independent reviewer checked each new proposal | 50.80 | 51.45 | 6 |
+
+MAE is the average absolute miss in rentals per hour. Lower is better. AI calls count experiment selection and review in this controlled comparison. A full study includes additional work at each step.
+
+![Original plan led overall, execution led at commute peaks and reflection led during other workday hours](benchmarks/bike/scorecard.png)
+
+<details>
+<summary><strong>What did the reviewer catch on the last trial?</strong></summary>
+
+The scientist proposed growing larger trees, from 15 to 31 leaves. The reviewer spotted a sign change. After the model adjusted older training counts for growth in demand, it went from underestimating workday peaks by 31 rentals per hour to overestimating them by 42. The reviewer kept the smaller trees and switched the training objective from squared error to absolute error, the metric used to select the winner.
+
+| Validation trial | 1 | 2 | 3 | 4 |
+| --- | ---: | ---: | ---: | ---: |
+| Original plan | 62.13 | 51.47 | 58.83 | **47.08** |
+| Execution only | 62.13 | 54.74 | **51.47** | 54.59 |
+| Reflection | 62.13 | 54.74 | 51.47 | **50.80** |
+
+That change reduced validation peak bias to about +12. On future dates, the reflection model missed commute peaks by more than either alternative. Better validation bias did not guarantee better future peak forecasts.
+
+</details>
+
+<details>
+<summary><strong>Which hours changed the answer?</strong></summary>
+
+| Test segment | Hours | Original | Execution | Reflection |
+| --- | ---: | ---: | ---: | ---: |
+| Workday peak | 741 | 86.89 | **84.60** | 95.39 |
+| Other workday | 2,220 | 33.99 | 35.33 | **29.05** |
+| Weekend or holiday | 1,415 | **54.95** | 62.45 | 63.59 |
+
+Reflection gained 6.28 rentals per hour against execution on nonpeak workday hours and lost 10.79 at peaks. If peak availability drives a decision, define that priority before selecting the model.
+
+</details>
+
+<details>
+<summary><strong>How did you keep this comparison fair?</strong></summary>
+
+We used one ordered split, seed 42, the same calendar inputs, the same initial candidate and four fits per strategy. A common runner handled preparation and scoring. The AI decision policy changed between strategies. During inspection, the agent found that casual and registered rentals added up to the target in every training row. We excluded both counts and same-hour weather because they would be unavailable at forecast time. We froze all three selections before one joint evaluation on the final 4,376 recorded hours.
+
+This is one comparison of candidate selection after shared preparation. It does not estimate run-to-run variation or the effect of independently repeating all 16 steps. The reviewer added three calls and about 28 seconds compared with execution alone.
+
+</details>
+
+**Explore all twelve trials** in the [interactive Marimo notebook](benchmarks/bike/inspect_trials.py) or download [the standalone HTML explorer](benchmarks/bike/explore.html) and open it locally. Both read the recorded results without fitting models or calling an AI service.
+
+```bash
+python3 benchmarks/bike/verify.py
+marimo edit benchmarks/bike/inspect_trials.py
+```
+
+[Study methods and costs](benchmarks/bike/README.md) · [Trial settings and observations](benchmarks/bike/results.json) · [Daily errors](benchmarks/bike/daily-errors.csv)
 
 ## Start an autonomous study
 
@@ -71,8 +148,8 @@ python3 -m venv .venv
 .venv/bin/python -m unittest discover -s tests
 ```
 
-The controller tests use scripted responses and fixture scores. They verify decisions, recovery and
-guard behavior without using an AI subscription or measuring predictive performance.
+The offline unit tests use scripted responses to check decisions, recovery and guards.
+The separate bike benchmark used live Codex decisions and real model fits.
 
 ## Install
 
@@ -129,8 +206,7 @@ It also refuses to let understanding be skipped. `guard.profile()` writes a data
 kinds, missingness, duplicates, class balance, temporal coverage, and **leakage suspects** — and
 `guard.eda_figures()` draws the required figures with explanations computed from the data. Gate A
 can't be recorded without them; Gate B can't be recorded without a written model rationale (traits
-→ baseline → candidates → what was ruled out and why → metric). And five provably wrong applications
-are denied outright from the profile: a neural net on a small table, a random split on temporal
+→ baseline → candidates → what was ruled out and why → metric). The hook also flags five patterns for review, including a neural net on a small table, a random split on temporal
 data, a non-group split on grouped data, accuracy as the selection metric on an imbalanced target,
 and resampling before the split.
 

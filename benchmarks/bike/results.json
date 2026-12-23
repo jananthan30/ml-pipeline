@@ -1,0 +1,579 @@
+{
+  "dataset": "UCI Bike Sharing · hour.csv",
+  "source": "https://doi.org/10.24432/C5W894",
+  "sha256": "b70182d0d0508e9abbb79306ce5c0cec34869000f8220175ac83d11dbe845401",
+  "counts": [
+    10821,
+    2182,
+    4376
+  ],
+  "segment_counts": {
+    "peak": 741,
+    "offday": 1415,
+    "other_workday": 2220
+  },
+  "guard": {
+    "holdout": "4b83fdd254a35464239226866af105339c1197699d6d1b2e53a34f77deb52615",
+    "touches": 1
+  },
+  "seed": 42,
+  "paired": {
+    "difference": -0.9907833925586895,
+    "ci95": [
+      -3.77102904741109,
+      1.524813404071642
+    ],
+    "replicates": 2000,
+    "block_days": 7,
+    "seed": 42,
+    "dates": 184
+  },
+  "baselines": {
+    "mean": {
+      "mae": 187.42411,
+      "rmse": 244.48102,
+      "bias": -113.97908,
+      "peak_mae": 367.31313,
+      "peak_bias": -365.757,
+      "offday_mae": 198.98823,
+      "offday_bias": -123.97112,
+      "monthly_bias": [
+        -94.0649,
+        -114.67249,
+        -133.12142
+      ]
+    },
+    "ridge": {
+      "mae": 97.61044,
+      "rmse": 118.99232,
+      "bias": 9.15713,
+      "peak_mae": 128.52904,
+      "peak_bias": -89.06217,
+      "offday_mae": 107.86943,
+      "offday_bias": -5.85721,
+      "monthly_bias": [
+        -10.02819,
+        19.58107,
+        17.51777
+      ]
+    },
+    "calendar": {
+      "mae": 122.70599,
+      "rmse": 165.71974,
+      "bias": -114.92066,
+      "peak_mae": 223.05425,
+      "peak_bias": -210.85403,
+      "offday_mae": 141.15801,
+      "offday_bias": -131.20718,
+      "monthly_bias": [
+        -94.96771,
+        -115.59072,
+        -134.1258
+      ]
+    }
+  },
+  "ai_model": "gpt-6.3-astra",
+  "arms": [
+    {
+      "arm": "original",
+      "selected": 4,
+      "validation_mae": 47.0789,
+      "model_sha256": "b5d8de7e6592df0b4e9d295f628de5eddb71d9fd344e06342ce608bd5bf2362f",
+      "test": {
+        "mae": 49.72347,
+        "rmse": 77.91613,
+        "bias": -11.82406,
+        "peak_mae": 86.89439,
+        "peak_bias": -28.3457,
+        "offday_mae": 54.94501,
+        "offday_bias": -0.1103,
+        "monthly_bias": [
+          -0.56481,
+          -17.60332,
+          -41.9674,
+          -22.24755,
+          2.69075,
+          7.8313
+        ],
+        "other_workday_mae": 33.98828
+      },
+      "trials": [
+        {
+          "trial": 1,
+          "config": {
+            "features": "calendar",
+            "loss": "squared_error",
+            "leaves": 15,
+            "iterations": 150,
+            "minimum": 20,
+            "adjustment": 0
+          },
+          "hypothesis": "Establish the common starting point.",
+          "validation": {
+            "mae": 62.12614,
+            "rmse": 91.77664,
+            "bias": -30.77276,
+            "peak_mae": 90.94164,
+            "peak_bias": -40.90499,
+            "offday_mae": 82.7832,
+            "offday_bias": -53.50019,
+            "monthly_bias": [
+              -10.92613,
+              -35.52506,
+              -45.65354
+            ]
+          },
+          "fit_seconds": 0.141
+        },
+        {
+          "trial": 2,
+          "config": {
+            "features": "calendar",
+            "loss": "squared_error",
+            "leaves": 15,
+            "iterations": 150,
+            "minimum": 20,
+            "adjustment": 50
+          },
+          "hypothesis": "Partial Q1 growth adjustment will reduce validation MAE relative to the first candidate by correcting underprediction of 2012 demand.",
+          "validation": {
+            "mae": 51.47093,
+            "rmse": 85.95275,
+            "bias": 21.09171,
+            "peak_mae": 83.29019,
+            "peak_bias": 41.89694,
+            "offday_mae": 58.8754,
+            "offday_bias": 11.43749,
+            "monthly_bias": [
+              7.21806,
+              28.22901,
+              27.5516
+            ]
+          },
+          "fit_seconds": 0.1348
+        },
+        {
+          "trial": 3,
+          "config": {
+            "features": "extended",
+            "loss": "poisson",
+            "leaves": 15,
+            "iterations": 150,
+            "minimum": 20,
+            "adjustment": 0
+          },
+          "hypothesis": "Poisson loss with explicit hour-by-workday interactions will capture proportional demand growth and reduce validation MAE without rescaling historical labels.",
+          "validation": {
+            "mae": 58.83036,
+            "rmse": 89.19983,
+            "bias": -30.63403,
+            "peak_mae": 101.60352,
+            "peak_bias": -58.53423,
+            "offday_mae": 74.21378,
+            "offday_bias": -46.97995,
+            "monthly_bias": [
+              -12.9182,
+              -32.7411,
+              -46.12332
+            ]
+          },
+          "fit_seconds": 0.2127
+        },
+        {
+          "trial": 4,
+          "config": {
+            "features": "extended",
+            "loss": "absolute_error",
+            "leaves": 31,
+            "iterations": 250,
+            "minimum": 20,
+            "adjustment": 50
+          },
+          "hypothesis": "Median-focused training with richer calendar interactions and partial growth adjustment will reduce validation MAE by limiting sensitivity to unusually high rental counts.",
+          "validation": {
+            "mae": 47.0789,
+            "rmse": 79.72043,
+            "bias": -0.29591,
+            "peak_mae": 71.9254,
+            "peak_bias": 16.51372,
+            "offday_mae": 57.96824,
+            "offday_bias": -14.64983,
+            "monthly_bias": [
+              -0.96745,
+              1.58736,
+              -1.57228
+            ]
+          },
+          "fit_seconds": 0.5261
+        }
+      ],
+      "usage": {
+        "calls": 1,
+        "seconds": 11.63,
+        "reported_tokens": 19308,
+        "fit_seconds": 1.0146
+      }
+    },
+    {
+      "arm": "execution",
+      "selected": 3,
+      "validation_mae": 51.47093,
+      "model_sha256": "f9615a8a867c98331c3813b973141fcfeb87fd1d3c00360ed1621bc49b9f9e4d",
+      "test": {
+        "mae": 52.44495,
+        "rmse": 80.48972,
+        "bias": 1.23184,
+        "peak_mae": 84.60114,
+        "peak_bias": -21.23202,
+        "offday_mae": 62.4542,
+        "offday_bias": 17.37799,
+        "monthly_bias": [
+          22.57228,
+          -2.47447,
+          -26.89924,
+          -14.37044,
+          9.92121,
+          17.32622
+        ],
+        "other_workday_mae": 35.33197
+      },
+      "trials": [
+        {
+          "trial": 1,
+          "config": {
+            "features": "calendar",
+            "loss": "squared_error",
+            "leaves": 15,
+            "iterations": 150,
+            "minimum": 20,
+            "adjustment": 0
+          },
+          "hypothesis": "Establish the common starting point.",
+          "validation": {
+            "mae": 62.12614,
+            "rmse": 91.77664,
+            "bias": -30.77276,
+            "peak_mae": 90.94164,
+            "peak_bias": -40.90499,
+            "offday_mae": 82.7832,
+            "offday_bias": -53.50019,
+            "monthly_bias": [
+              -10.92613,
+              -35.52506,
+              -45.65354
+            ]
+          },
+          "fit_seconds": 0.135
+        },
+        {
+          "trial": 2,
+          "config": {
+            "features": "calendar",
+            "loss": "squared_error",
+            "leaves": 15,
+            "iterations": 150,
+            "minimum": 20,
+            "adjustment": 25
+          },
+          "hypothesis": "A 25% adjustment will reduce the persistent underprediction in May and June and lower validation MAE below 62.13.",
+          "validation": {
+            "mae": 54.73778,
+            "rmse": 83.42656,
+            "bias": -20.53753,
+            "peak_mae": 85.13438,
+            "peak_bias": -31.01412,
+            "offday_mae": 68.04315,
+            "offday_bias": -33.77316,
+            "monthly_bias": [
+              -8.44069,
+              -23.48481,
+              -29.55524
+            ]
+          },
+          "fit_seconds": 0.161
+        },
+        {
+          "trial": 3,
+          "config": {
+            "features": "calendar",
+            "loss": "squared_error",
+            "leaves": 15,
+            "iterations": 150,
+            "minimum": 20,
+            "adjustment": 50
+          },
+          "hypothesis": "Increasing the adjustment to 50% will reduce May and June underprediction and lower validation MAE below 54.74.",
+          "validation": {
+            "mae": 51.47093,
+            "rmse": 85.95275,
+            "bias": 21.09171,
+            "peak_mae": 83.29019,
+            "peak_bias": 41.89694,
+            "offday_mae": 58.8754,
+            "offday_bias": 11.43749,
+            "monthly_bias": [
+              7.21806,
+              28.22901,
+              27.5516
+            ]
+          },
+          "fit_seconds": 0.1629
+        },
+        {
+          "trial": 4,
+          "config": {
+            "features": "calendar",
+            "loss": "squared_error",
+            "leaves": 31,
+            "iterations": 150,
+            "minimum": 20,
+            "adjustment": 50
+          },
+          "hypothesis": "Increasing tree capacity to 31 leaves will better capture hour-by-workday interactions and reduce validation MAE below 51.47 while retaining the 50% adjustment.",
+          "validation": {
+            "mae": 54.58586,
+            "rmse": 91.34091,
+            "bias": 27.73314,
+            "peak_mae": 87.50056,
+            "peak_bias": 53.76479,
+            "offday_mae": 60.98494,
+            "offday_bias": 18.32322,
+            "monthly_bias": [
+              15.18754,
+              34.10834,
+              33.65619
+            ]
+          },
+          "fit_seconds": 0.2504
+        }
+      ],
+      "usage": {
+        "calls": 3,
+        "seconds": 31.41,
+        "reported_tokens": 58782,
+        "fit_seconds": 0.7093
+      }
+    },
+    {
+      "arm": "reflection",
+      "selected": 4,
+      "validation_mae": 50.79616,
+      "model_sha256": "97d681c1d8fd5f21340426c63bf4fcc2a0acc268397a4763636bfc4f6b02c16b",
+      "test": {
+        "mae": 51.45416,
+        "rmse": 82.08475,
+        "bias": 0.39565,
+        "peak_mae": 95.39305,
+        "peak_bias": -37.07762,
+        "offday_mae": 63.5932,
+        "offday_bias": 16.77275,
+        "monthly_bias": [
+          15.78251,
+          -4.45894,
+          -26.06969,
+          -14.5807,
+          11.82125,
+          18.74969
+        ],
+        "other_workday_mae": 29.0508
+      },
+      "trials": [
+        {
+          "trial": 1,
+          "config": {
+            "features": "calendar",
+            "loss": "squared_error",
+            "leaves": 15,
+            "iterations": 150,
+            "minimum": 20,
+            "adjustment": 0
+          },
+          "hypothesis": "Establish the common starting point.",
+          "validation": {
+            "mae": 62.12614,
+            "rmse": 91.77664,
+            "bias": -30.77276,
+            "peak_mae": 90.94164,
+            "peak_bias": -40.90499,
+            "offday_mae": 82.7832,
+            "offday_bias": -53.50019,
+            "monthly_bias": [
+              -10.92613,
+              -35.52506,
+              -45.65354
+            ]
+          },
+          "fit_seconds": 0.1342
+        },
+        {
+          "trial": 2,
+          "config": {
+            "features": "calendar",
+            "loss": "squared_error",
+            "leaves": 15,
+            "iterations": 150,
+            "minimum": 20,
+            "adjustment": 25
+          },
+          "hypothesis": "A 25% adjustment will lower validation MAE below 62.12614 and reduce absolute monthly bias in both May and June.",
+          "validation": {
+            "mae": 54.73778,
+            "rmse": 83.42656,
+            "bias": -20.53753,
+            "peak_mae": 85.13438,
+            "peak_bias": -31.01412,
+            "offday_mae": 68.04315,
+            "offday_bias": -33.77316,
+            "monthly_bias": [
+              -8.44069,
+              -23.48481,
+              -29.55524
+            ]
+          },
+          "fit_seconds": 0.1623,
+          "proposed": {
+            "config": {
+              "features": "calendar",
+              "loss": "squared_error",
+              "leaves": 15,
+              "iterations": 150,
+              "minimum": 20,
+              "adjustment": 25
+            },
+            "hypothesis": "A 25% adjustment will reduce the May and June underprediction and lower validation MAE below 62.13 while limiting April overshoot."
+          },
+          "review": {
+            "observation": "Trial 1 underpredicts by 10.93 rentals per hour in April, 35.53 in May and 45.65 in June, with larger overall underprediction on offdays (53.50) than at peaks (40.90).",
+            "implication": "Keep the scientist's proposal. A 25% adjustment raises 2011 labels by approximately 23.2%, testing whether partial growth correction improves MAE while holding model settings fixed. The Q1 ratio may reflect weather confounding, and April could overshoot. Three trials remain, leaving two to respond to the measured effect.",
+            "proposal": {
+              "config": {
+                "features": "calendar",
+                "loss": "squared_error",
+                "leaves": 15,
+                "iterations": 150,
+                "minimum": 20,
+                "adjustment": 25
+              },
+              "hypothesis": "A 25% adjustment will lower validation MAE below 62.12614 and reduce absolute monthly bias in both May and June."
+            }
+          },
+          "changed": false
+        },
+        {
+          "trial": 3,
+          "config": {
+            "features": "calendar",
+            "loss": "squared_error",
+            "leaves": 15,
+            "iterations": 150,
+            "minimum": 20,
+            "adjustment": 50
+          },
+          "hypothesis": "A 50% adjustment will lower validation MAE below 54.73778 and reduce absolute monthly bias below 23.48481 in May and 29.55524 in June.",
+          "validation": {
+            "mae": 51.47093,
+            "rmse": 85.95275,
+            "bias": 21.09171,
+            "peak_mae": 83.29019,
+            "peak_bias": 41.89694,
+            "offday_mae": 58.8754,
+            "offday_bias": 11.43749,
+            "monthly_bias": [
+              7.21806,
+              28.22901,
+              27.5516
+            ]
+          },
+          "fit_seconds": 0.1655,
+          "proposed": {
+            "config": {
+              "features": "calendar",
+              "loss": "squared_error",
+              "leaves": 15,
+              "iterations": 150,
+              "minimum": 20,
+              "adjustment": 50
+            },
+            "hypothesis": "Increasing the adjustment to 50% will lower validation MAE below 54.73778 and reduce absolute bias in May and June."
+          },
+          "review": {
+            "observation": "The 25% adjustment reduced MAE from 62.12614 to 54.73778 and improved bias in every month, but May and June still underpredict by 23.48 and 29.56 rentals per hour, respectively. April bias is already only -8.44.",
+            "implication": "Keep the proposed 50% adjustment to isolate its effect with two trials remaining. Persistent underprediction supports further scaling, but the potentially weather-confounded Q1 ratio creates an overshoot risk, particularly in April.",
+            "proposal": {
+              "config": {
+                "features": "calendar",
+                "loss": "squared_error",
+                "leaves": 15,
+                "iterations": 150,
+                "minimum": 20,
+                "adjustment": 50
+              },
+              "hypothesis": "A 50% adjustment will lower validation MAE below 54.73778 and reduce absolute monthly bias below 23.48481 in May and 29.55524 in June."
+            }
+          },
+          "changed": false
+        },
+        {
+          "trial": 4,
+          "config": {
+            "features": "calendar",
+            "loss": "absolute_error",
+            "leaves": 15,
+            "iterations": 150,
+            "minimum": 20,
+            "adjustment": 50
+          },
+          "hypothesis": "Switching to absolute-error loss at 50% adjustment will lower validation MAE below 51.47093 and reduce absolute peak bias below 41.89694.",
+          "validation": {
+            "mae": 50.79616,
+            "rmse": 84.23787,
+            "bias": 13.97549,
+            "peak_mae": 77.94741,
+            "peak_bias": 12.38437,
+            "offday_mae": 60.7626,
+            "offday_bias": 3.08947,
+            "monthly_bias": [
+              4.11021,
+              21.89159,
+              15.63338
+            ]
+          },
+          "fit_seconds": 0.2112,
+          "proposed": {
+            "config": {
+              "features": "calendar",
+              "loss": "squared_error",
+              "leaves": 31,
+              "iterations": 150,
+              "minimum": 20,
+              "adjustment": 50
+            },
+            "hypothesis": "Increasing leaves from 15 to 31 at 50% adjustment will capture finer hour-by-workday interactions and lower validation MAE below 51.47093."
+          },
+          "review": {
+            "observation": "Raising adjustment from 25 to 50 reduced MAE from 54.73778 to 51.47093 but reversed overall bias from -20.53753 to +21.09171 and peak bias from -31.01412 to +41.89694, while RMSE increased.",
+            "implication": "Replace the proposed increase in leaves. The residuals show overshooting without establishing that tree capacity is insufficient. With one trial remaining and a potentially confounded Q1 growth ratio, retain the best observed adjustment and test a loss aligned with MAE.",
+            "proposal": {
+              "config": {
+                "features": "calendar",
+                "loss": "absolute_error",
+                "leaves": 15,
+                "iterations": 150,
+                "minimum": 20,
+                "adjustment": 50
+              },
+              "hypothesis": "Switching to absolute-error loss at 50% adjustment will lower validation MAE below 51.47093 and reduce absolute peak bias below 41.89694."
+            }
+          },
+          "changed": true
+        }
+      ],
+      "usage": {
+        "calls": 6,
+        "seconds": 59.45,
+        "reported_tokens": 118388,
+        "fit_seconds": 0.6732
+      }
+    }
+  ]
+}
