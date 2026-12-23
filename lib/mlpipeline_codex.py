@@ -55,7 +55,7 @@ PLANNER = """Act as a read-only experimental planner. Inspect only development e
 Use the data profile, approved features, baselines and insight memory. Plan three materially different,
 feasible modeling approaches, each with a short distinct family label, a concrete action, a hypothesis
 and a check against the contracted validation metric. Include a simple competitive approach.
-For strategy adaptive return the exact action code and family from recipes, B0 for opening
+For strategy adaptive or calibrated return the exact action code and family from recipes, B0 for opening
 and two different non-boost families. The hypothesis and check remain descriptive.
 Do not rephrase one approach three ways or substitute tuning parameters for a different family.
 Do not fit models, change files, inspect holdout data or request deployment.
@@ -83,7 +83,14 @@ Give a concise reason citing specific evidence, including why a proposed idea wa
 
 
 def invoke(project, role, context, timeout):
-    instructions, response = {"auditor": (AUDITOR, AUDIT), "planner": (PLANNER, PLAN), "scientist": (WRITER, WORK),
+    if role in ("proposer", "proposal_review"):
+        action = obj(action=choice(*context["available"]), hypothesis=STRING)
+        instructions = ("Independently audit the proposal, keeping or replacing it." if role == "proposal_review"
+                        else "Choose the most informative untried fourth experiment.")
+        instructions += " Use only the supplied evidence. No tools. Give a falsifiable hypothesis for lower MAE."
+        response = action
+    else:
+        instructions, response = {"auditor": (AUDITOR, AUDIT), "planner": (PLANNER, PLAN), "scientist": (WRITER, WORK),
                               "challenger": (BLIND, CHALLENGE), "judge": (JUDGE, JUDGMENT),
                               "reviewer": (CRITIC, REVIEW)}[role]
     prompt = RULES + instructions + "\n" + json.dumps(context, ensure_ascii=False)
@@ -95,7 +102,7 @@ def invoke(project, role, context, timeout):
                    "--output-schema", str(schema), "--output-last-message", str(last), "-"]
         # No model-generated command strings and no shell interpolation.
         with (Path(tmp) / "stderr").open("w+") as errors:
-            cwd = tmp if role in ("challenger", "judge", "auditor") else project
+            cwd = tmp if role in ("challenger", "judge", "auditor", "proposer", "proposal_review") else project
             result = subprocess.run(command, input=prompt, text=True, cwd=cwd, timeout=timeout,
                                     stdout=subprocess.DEVNULL, stderr=errors)
             if result.returncode:

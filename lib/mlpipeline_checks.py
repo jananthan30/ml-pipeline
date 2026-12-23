@@ -143,7 +143,7 @@ def verify(root, run):
         verify_plan(root)
     if step >= 9:
         scores(root, "baseline.json", contract, ("dummy", "simple"))
-    if step == 9 and run.get("strategy") == "adaptive":
+    if step == 9 and run.get("strategy") in ("adaptive", "calibrated"):
         from mlpipeline_adaptive import baselines
         return baselines(root, run)["files"]
     if step >= 12:

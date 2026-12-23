@@ -2,7 +2,7 @@
 
 **Give a coding agent a prediction problem and a way to check its own work.** The scientist runs experiments, an independent reviewer can challenge the next decision, and Python checks the evidence before the workflow advances.
 
-[Adaptive search · v0.9](#can-memory-choose-better-experiments) · [Scientific memory · v0.8](#does-scientific-memory-help) · [Uncertainty results](#does-uncertainty-aware-selection-help) · [Planning study](#does-planning-improve-reflection) · [Bike forecast](#does-reflection-help) · [Run a study](#start-an-autonomous-study) · [Install the skill](#install) · [Inspect the safeguards](#hook-and-runtime-checks)
+[v1.0 decision](#is-the-agent-ready-for-use) · [Adaptive search · v0.9](#can-memory-choose-better-experiments) · [Scientific memory · v0.8](#does-scientific-memory-help) · [Uncertainty results](#does-uncertainty-aware-selection-help) · [Planning study](#does-planning-improve-reflection) · [Bike forecast](#does-reflection-help) · [Run a study](#start-an-autonomous-study) · [Install the skill](#install) · [Inspect the safeguards](#hook-and-runtime-checks)
 
 ```mermaid
 flowchart LR
@@ -17,6 +17,50 @@ flowchart LR
 ```
 
 The full workflow has [16 steps](skills/ml-pipeline/references/autonomous.md). An idea can arise at any step. The agent records the evidence, proposes a check and schedules it for the right time. After the final freeze, new ideas belong to a future study.
+
+## Is the agent ready for use?
+
+**Use planned validation for ordinary studies.** v1.0.0 adds an opt-in `calibrated` strategy for tabular regression. It estimates the benefit of a proposed fourth experiment and requires historical evidence plus a second opinion before replacing the reviewed choice.
+
+On five new datasets, calibrated search increased average test error by **1.40%** versus planned validation. It tied 12 times and lost three times. All three losses came from a single task. The release closes this research cycle with the conservative strategy still experimental.
+
+[Download the interactive decision report](benchmarks/calibrated/explore.html) · [Read the benchmark](benchmarks/calibrated/README.md) · [Get all 120 scores](benchmarks/calibrated/scores.csv) · [Verify the evidence](benchmarks/calibrated/verify.py)
+
+Open the downloaded HTML locally, choose a task and seed, and compare both hypotheses. The report shows predicted and observed validation gains separately from final test error.
+
+| Held-out MAE ↓ | Planned | v0.9 adaptive | v1.0 calibrated |
+| --- | ---: | ---: | ---: |
+| Penguin mass · g | **239.01** | 263.60 | 255.79 |
+| Restaurant tip · USD | 0.860 | 0.860 | 0.860 |
+| Geyser waiting time · min | **4.431** | 4.448 | **4.431** |
+| Monthly air passengers · thousands | 26.196 | 26.196 | 26.196 |
+| Taxi duration · min | 6.138 | **6.105** | 6.138 |
+
+<details>
+<summary><strong>Why did v1.0 keep all 15 planned fourth trials?</strong></summary>
+
+Six pairs of proposals agreed. Four comparisons had fewer than five independent historical pairs. Five had insufficient evidence of an advantage. With no replacements, this study provides no positive evidence for the ability to choose a better alternative.
+
+Allowing the baselines to compete changed three winners. Ridge narrowly won the penguin validation comparisons but had 7.02% higher error on unseen measurement groups. Baseline eligibility alone reproduced every v1.0 winner.
+
+The agent predicted a mean 10.90% validation gain from trial four and observed 0.71%. This is a warning about overly optimistic forecasts. The agent records each forecast error so future independent studies can adjust their estimates.
+
+</details>
+
+<details>
+<summary><strong>Run with AI gates and review the results</strong></summary>
+
+Follow the [environment setup](#start-an-autonomous-study). The recommended explicit invocation uses the planned strategy. Existing CLI defaults are preserved.
+
+```bash
+python3 lib/mlpipeline_agent.py --project /path/to/study run \
+  --mode autonomous --strategy planned --experiments 4 \
+  --objective "Use orders.csv to predict delivery hours from checkout fields. Hold out later dates and minimize MAE."
+```
+
+To test the experimental confidence rule, use `--strategy calibrated --dataset-id orders-v1 --memory "$HOME/.ml-pipeline/studies.sqlite"` in place of `--strategy planned`. Reuse the same ID across copies and splits. Keep the SQLite archive private. The controller records the selected experiment and its validation forecast error only after the final audit. Inspect `ml_pipeline/REPORT.md` for the comparison and `ml_pipeline/PIPELINE.md` for the evidence behind each gate.
+
+</details>
 
 ## Can memory choose better experiments?
 

@@ -131,10 +131,13 @@ def commit(root, run, receipt):
                   insights=run["insights"], selected=run["best"]["number"], test=receipt["score"],
                   receipt_hash=run["receipt_hash"], selection=run["selection"],
                   prior_hash=run["prior_hash"], version="0.8.0")
-    if run.get("strategy") == "adaptive":
+    if run.get("strategy") in ("adaptive", "calibrated"):
         record.update(version="0.9.0", strategy="adaptive", selected_recipe=run["best"]["recipe"],
                       baselines=run["references"]["models"], objective_review=run["audit"],
                       initial_plan=run["initial_plan"], correction=run["correction"])
+    if run.get("strategy") == "calibrated":
+        record.update(version="1.0.0", strategy="calibrated", forecast=run["forecast"],
+                      calibration=run["calibration"])
     append(Path(run["memory_path"]), run["study_id"], record)
 
 

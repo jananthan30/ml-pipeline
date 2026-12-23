@@ -195,3 +195,17 @@ it at Gate A, in validation and during error analysis. Never silently change the
    controller ranks by local evidence. Baselines may win without extra trials.
    At step 13 reload selected.path, which may be a baseline file. Validate the
    selected metric before the single final test. Never access the study archive.
+
+## Calibrated search in v1.0
+
+For strategy calibrated follow the adaptive tabular MAE, baseline, recipe,
+objective review and diagnostic requirements above. Preserve the three
+original planned recipes. After validating trial three, a separate proposal
+and review produce an ordinary fourth choice. The controller compares it
+with a competing hypothesis based on residuals. Use only the fourth
+recipe returned in search.required. Never fit both options for this decision.
+The controller compares predicted and observed validation improvement
+for the chosen trial, retaining the incumbent if the trial loses. Feedback
+becomes available to other studies after the final gate. Keep development
+and final metrics separate. Do not change a gate threshold after seeing
+outcomes. Report sparse or weak evidence as a reason for keeping the plan.

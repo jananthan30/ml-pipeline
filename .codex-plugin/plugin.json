@@ -1,6 +1,6 @@
 {
   "name": "ml-pipeline",
-  "version": "0.9.0",
+  "version": "1.0.0",
   "description": "Data-first ML in 16 steps with marimo notebooks, leakage checks and four gates. Use manual approvals by default or explicitly start a supervised or autonomous Codex workflow with independent reflection at every step.",
   "author": {
     "name": "Jananthan Paramsothy"
