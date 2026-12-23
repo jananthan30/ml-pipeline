@@ -112,12 +112,12 @@ function home(index=0){
  app.innerHTML='<div class="lead"><section><div class="eyebrow">ML Pipeline v1.2 · Autonomous ML</div>'+
  '<h1>Bring a CSV.<br>Ask a question.<br><span>Get a tested model.</span></h1>'+
  '<p class="intro">One command compares models, checks the winner on unseen data and gives you a report. AI reviews all four gates.</p>'+
- '<div class="actions"><button id="play" class="primary">Can you beat the AI? →</button><a class="btn" href="#run" id="showRun">Run your own CSV ↓</a></div>'+
- '<p class="small">Play three recorded rounds or <a href="industry.html">compare 210 benchmark results</a>. No signup or upload.</p>'+
- '<details id="run" class="setup"><summary>One-command quick start</summary><p class="small">On macOS or Linux with uv, Python 3.11+ and a signed-in Codex CLI, run this in the folder containing your CSV. Replace orders.csv and delivery_hours with your file and target column.</p>'+
- '<pre id="cmd">uvx --from git+https://github.com/jananthan30/ml-pipeline@v1.2.0 ml-pipeline run orders.csv --target delivery_hours</pre>'+
- '<div class="line"><button id="copyCmd">Copy command</button><a class="small" href="'+install+'" target="_blank" rel="noopener">Setup &amp; privacy ↗</a></div>'+
- '<p class="small tight">Live studies send summaries and column names to Codex and may incur charges. The local HTML report appears under orders-study/ml_pipeline/.</p></details>'+
+ '<div class="actions"><button id="play" class="primary">Can you beat the AI? →</button><a class="btn" href="#run" id="showRun">Try the sample ↓</a></div>'+
+ '<p class="small">No sign-in or upload to play. <a href="sample.html">See a finished report</a> or <a href="industry.html">compare 210 results</a>.</p>'+
+ '<details id="run" class="setup"><summary>Run the sample on your computer</summary><p class="small">Use macOS or Linux with Python 3.11+, Git, curl, uv and a signed-in Codex CLI. This creates a fresh folder with 2,000 synthetic rows and tries three models in fast mode.</p>'+
+ '<pre id="cmd">demo=$(mktemp -d ./ml-demo.XXXXXX) &amp;&amp;\ncurl -fsSL https://raw.githubusercontent.com/jananthan30/ml-pipeline/v1.2.0/examples/canary/canary.csv -o "$demo/canary.csv" &amp;&amp;\nuvx --from git+https://github.com/jananthan30/ml-pipeline@138704f7c35b6aada0b4e48f3f7e156ed90af742 ml-pipeline run "$demo/canary.csv" --target y --mode fast</pre>'+
+ '<div class="line"><button id="copyCmd">Copy command</button><a class="small" href="'+install+'">Use your own CSV ↗</a></div>'+
+ '<p class="small tight">Open canary-study/ml_pipeline/index.html inside the new ml-demo folder. Live reviews send column names and summaries to Codex and may incur charges.</p></details>'+
  '</section><section class="panel" aria-label="Recorded study">'+
  '<div class="line flexhead"><label for="dataset" class="badge">Recorded study</label><select id="dataset">'+studies.map((s,i)=>'<option value="'+i+'" '+(i===view?'selected':'')+'>'+s.name+'</option>').join('')+'</select></div>'+
  '<h2>'+d.question+'</h2><p class="small tight">'+d.input+'</p>'+
@@ -186,16 +186,22 @@ function finish(){
  '<p class="small">Average absolute error on unseen data. Each round compares two candidates. This score describes only these three choices.</p>'+
  '<div class="actions"><button id="copy" class="primary">Copy my score</button>'+star+'<button id="again">Play again</button></div>'+
  '<div id="status" role="status" class="small"></div><textarea hidden readonly id="manual" aria-label="Score to copy"></textarea></section>'+
- '<p>Ready to test a question of your own? <a href="'+install+'" target="_blank" rel="noopener">Set up an autonomous study ↗</a></p>')
+ '<p>Want to see the full workflow? <a href="sample.html">See a sample report</a> · <a id="trySample" href="#run">Run the sample</a></p>')
  el('again').onclick=start
+ el('trySample').onclick=e=>{e.preventDefault();if(location.hash==='#run')showEntry();else location.hash='run'}
  el('copy').onclick=async()=>{
   const message=el('status'),box=el('manual')
   try{await navigator.clipboard.writeText(score);message.textContent='Score copied. Share it wherever you like.'}
   catch(e){box.value=score;box.hidden=false;box.focus();box.select();message.textContent='Your score is selected. Copy it with your usual shortcut.'}
  }
 }
-if(location.hash==='#play')start();else home()
-window.addEventListener('hashchange',()=>{if(location.hash==='#play')start();else home()})
+function showEntry(){
+ if(location.hash==='#play'){start();return}
+ home()
+ if(location.hash==='#run'){el('run').open=true;el('run').scrollIntoView({block:'nearest'})}
+}
+showEntry()
+window.addEventListener('hashchange',showEntry)
 </script>
 </body>
 </html>

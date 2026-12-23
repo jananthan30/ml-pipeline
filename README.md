@@ -1,8 +1,28 @@
 # ML Pipeline
 
-**One command turns a CSV into a tested model and an audit trail.** The agent compares models, explains the errors, checks the winner once on unseen data and saves a local report. Codex reviews all four gates automatically.
+**Give it a CSV and a target. Get a model, a held-out test score and a report explaining the choice.** Codex reviews four checkpoints automatically. The pipeline runs locally and stops if the evidence fails a check.
 
-[**Explore 30 datasets × 7 methods →**](https://jananthan30.github.io/ml-pipeline/industry.html) · [Play the three-round challenge](https://jananthan30.github.io/ml-pipeline/#play) · [Run your CSV](#run-your-own-csv) · [Serve and monitor](deploy/README.md)
+[**Play the 3-round challenge →**](https://jananthan30.github.io/ml-pipeline/#play) · [See a sample report](https://jananthan30.github.io/ml-pipeline/sample.html) · [Compare 30 datasets](https://jananthan30.github.io/ml-pipeline/industry.html) · [Run your own CSV](#run-your-own-csv)
+
+## Try it with no setup
+
+Which model predicts a taxi trip more accurately? Make three picks on real datasets and compare your score with the agent in the [browser challenge](https://jananthan30.github.io/ml-pipeline/#play). It replays recorded results with no sign-in, file upload or API usage.
+
+## Run a sample locally
+
+On macOS or Linux with Python 3.11+, Git, curl, [uv](https://docs.astral.sh/uv/) and a [signed-in Codex CLI](https://github.com/openai/codex), paste this block into your terminal. It creates a new folder and runs fast mode on 2,000 synthetic examples. Live reviews send column names and aggregate evidence to Codex and may incur charges.
+
+```bash
+demo=$(mktemp -d ./ml-demo.XXXXXX) &&
+curl -fsSL https://raw.githubusercontent.com/jananthan30/ml-pipeline/v1.2.0/examples/canary/canary.csv -o "$demo/canary.csv" &&
+uvx --from git+https://github.com/jananthan30/ml-pipeline@138704f7c35b6aada0b4e48f3f7e156ed90af742 ml-pipeline run "$demo/canary.csv" --target y --mode fast
+```
+
+Open `canary-study/ml_pipeline/index.html` inside the new `ml-demo.*` folder. Look at the validation scores, the frozen model’s test score and the reasons behind the four reviews. The [sample data](examples/canary/) includes deliberate label noise. The report uses average precision, which measures ranking quality and differs from accuracy.
+
+The quick start pins the [reviewer fix after v1.2.0](https://github.com/jananthan30/ml-pipeline/commit/138704f7c35b6aada0b4e48f3f7e156ed90af742). It distinguishes the training sample from the full CSV when checking partition sizes.
+
+**How did your first run go?** [Share feedback](https://github.com/jananthan30/ml-pipeline/issues/new?template=first-run.yml) without posting data or credentials. If you found the project useful, [star it on GitHub](https://github.com/jananthan30/ml-pipeline) to find it again.
 
 ## Does more search help?
 
@@ -36,7 +56,7 @@ Pick a dataset in the [interactive report](https://jananthan30.github.io/ml-pipe
 On macOS or Linux, use Python 3.11+, Git, [uv](https://docs.astral.sh/uv/) and a current [Codex CLI](https://github.com/openai/codex) signed in with `codex login`. In the folder containing your CSV, replace the filename and target below.
 
 ```bash
-uvx --from git+https://github.com/jananthan30/ml-pipeline@v1.2.0 ml-pipeline run orders.csv --target delivery_hours
+uvx --from git+https://github.com/jananthan30/ml-pipeline@138704f7c35b6aada0b4e48f3f7e156ed90af742 ml-pipeline run orders.csv --target delivery_hours --mode fast
 ```
 
 In a checkout with the dependencies available, use `./ml-pipeline run orders.csv --target delivery_hours`. The launcher can also resolve dependencies through uvx. To install from the checkout into a virtual environment, run `python -m pip install .` once.

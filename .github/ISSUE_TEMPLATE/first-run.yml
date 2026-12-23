@@ -1,0 +1,38 @@
+name: First run feedback
+description: Tell us what got in the way or what made ML Pipeline useful.
+title: "[First run] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This is a public issue. Keep datasets, credentials, private column names, local paths, screen captures of sensitive data and model files out of your report.
+  - type: dropdown
+    id: entry
+    attributes:
+      label: Where did you start?
+      options:
+        - Browser challenge
+        - Interactive benchmark
+        - Sample CSV
+        - My own CSV
+    validations:
+      required: true
+  - type: dropdown
+    id: outcome
+    attributes:
+      label: How far did you get?
+      options:
+        - I explored the browser demo
+        - I got stuck during setup
+        - I started a study but it stopped
+        - I opened my report
+        - I used the model
+    validations:
+      required: true
+  - type: textarea
+    id: story
+    attributes:
+      label: What happened, and what would make you come back?
+      placeholder: Mention your OS and version if relevant. Include only a short, redacted error message.
+    validations:
+      required: true

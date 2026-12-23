@@ -1,0 +1,19 @@
+<!doctype html><html lang=en><meta charset=utf-8>
+<meta name=viewport content="width=device-width,initial-scale=1"><title>ML Pipeline · Sample study</title>
+<style>body{font:17px/1.55 system-ui;background:#f5f8ff;color:#162344;margin:5% auto;
+max-width:760px;padding:0 5%;overflow-wrap:anywhere}h1{line-height:1.1}h2{font-size:1.28em}small{font-weight:700;letter-spacing:.06em}img{display:block;width:100%;height:auto}nav{margin:16px 0}summary{cursor:pointer}a{font-weight:650}h2,a,b{color:#2348bc}table{width:100%}
+td{border-bottom:1px solid #ccd7ee;padding:6px}article{background:white;padding:5%;border-radius:20px}</style>
+<nav><a href="./">← ML Pipeline</a> &nbsp; <a href="./#run">Try this sample</a></nav>
+<article><small>RECORDED STUDY · FAST MODE</small><h1>Can a model learn from noisy labels?</h1>
+<p>This preview uses a completed run on 2,000 synthetic rows. The five input columns are available at prediction time. One in five target labels was randomly flipped. The agent trained on 1,200 rows, compared models on 400 and reserved another 400 for one test.</p>
+<p>Final audit complete. No deployment performed.</p><p>4 AI calls · 29.848 seconds in the study, excluding installation and startup ·
+Gates A, B, C, D</p>
+<h2>Which model ranked positive examples best?</h2>
+<p>Higher average precision is better. It rewards models that place positive examples near the top of the list. A constant prediction scored 0.530 on validation.</p>
+<table><thead><tr><th scope="col">Model</th><th scope="col">Validation AP</th></tr></thead><tr><td>linear</td><td>0.74376</td></tr><tr><td>boosting</td><td>0.77818</td></tr><tr><td>extra trees</td><td>0.74782</td></tr></table>
+<h2>Selected model · boosting</h2><p>Misclassified 124 of 400 validation examples. Confidence minus accuracy -0.04715. Check minority-class overlap on new examples.</p>
+<p>Average precision fell from <b>0.7782</b> on validation to <b>0.7084</b> on the untouched test set. The model choice stayed frozen.</p>
+<details><summary>See validation errors and uncertainty</summary><p>On the validation set, 200 bootstrap resamples gave a descriptive interval of 0.7253 to 0.8472 for average precision. Selection used the same validation data, so this interval is no guarantee of future performance.</p>
+<a href="sample-validation.png"><img src="sample-validation.png" alt="Validation confusion matrix and ROC and precision-recall curves for the selected booster"></a></details>
+<h2>AI review</h2><p><b>A · PASS</b> The contract specifies binary target y, five observation-time features and average precision, with no leakage suspects in the training profile.</p><p><b>B · PASS</b> The random 1,200/400/400 split accounts for all 2,000 rows, with no identified time or group constraints, and preprocessing is fitted within training pipelines.</p><p><b>C · PASS</b> Boosting achieved the highest validation average precision (0.77818) among the three fixed candidates, with no holdout tuning.</p><p><b>D · PASS</b> One locked holdout evaluation achieved 0.708424 average precision, with drift monitoring and a predefined two-batch deterioration trigger requiring a fresh holdout.</p><details><summary>Monitoring</summary>Monitor null rates, input ranges and prediction drift. Check average_precision as labels arrive. If the metric worsens by 10% relative to validation on two consecutive batches, restart at step 1 with a new future holdout.</details>
+<nav><a href="./#run">Run this example</a> · <a href="industry.html">Explore 30 real datasets</a> · <a href="https://github.com/jananthan30/ml-pipeline/issues/new?template=first-run.yml">Send feedback</a></nav></article></html>
