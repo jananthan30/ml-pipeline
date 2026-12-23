@@ -1,37 +1,40 @@
 WEBVTT
 
-00:00:00.000 --> 00:00:04.500
-Use ML Pipeline to predict wheat variety.
-Codex handles all four reviews.
+00:00:00.000 --> 00:00:04.400
+Could you tell three kinds of wheat apart
+just by measuring the grains?
 
-00:00:04.500 --> 00:00:08.000
-Codex returns the arguments for the installed
-launcher. Waiting time is shortened.
+00:00:04.400 --> 00:00:08.000
+We gave Codex a spreadsheet
+and a single request.
 
-00:00:08.000 --> 00:00:12.000
-Gate A checks the target and seven
-measurements for 210 wheat kernels.
+00:00:08.000 --> 00:00:11.920
+Predict the variety,
+and handle all four reviews.
 
-00:00:12.000 --> 00:00:16.000
-Gate B checks the split. There are 126 training,
-42 validation and 42 held-out rows.
+00:00:11.920 --> 00:00:16.000
+The plugin set aside 42 samples
+for the final test.
 
-00:00:16.000 --> 00:00:20.300
-The plugin fits logistic regression,
-boosting and Extra Trees locally.
+00:00:16.000 --> 00:00:20.100
+Then it compared three different models
+on the remaining samples.
 
-00:00:20.300 --> 00:00:23.000
-Gate C reviews validation scores.
-Logistic regression leads with 0.9771 macro F1.
+00:00:20.100 --> 00:00:23.120
+The winner was a bit of a surprise.
 
-00:00:23.000 --> 00:00:27.500
-The plugin tests the selected model once.
-Gate D checks the result and monitoring plan.
+00:00:23.120 --> 00:00:27.400
+Logistic regression came out ahead
+of both alternatives.
 
-00:00:27.500 --> 00:00:35.500
-Held-out macro F1 is 0.9344.
-All four reviews passed in this 35.1-second study.
+00:00:27.400 --> 00:00:32.320
+On the unseen samples,
+it scored 0.934 on macro F1.
 
-00:00:35.500 --> 00:00:40.500
-Install ML Pipeline and ask for the bundled
-Seeds example with autonomous gates.
+00:00:32.320 --> 00:00:35.630
+You can read every decision
+in the report.
+
+00:00:35.630 --> 00:00:40.490
+Want to try it? Ask the plugin
+to run the same experiment.

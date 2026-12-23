@@ -32,16 +32,19 @@
 <section>
 <h1>Which wheat variety?</h1>
 <p>Follow one real Codex run from a prediction request to a tested model. The video shows the prompt, the command Codex returned and the local report as it updated.</p>
-<p class="note">41 seconds · Silent with captions · Waiting time shortened</p>
+<p class="note">41 seconds · AI narration · English captions · Waiting time shortened</p>
+<p class="short-links">More stories <a href="#biopsy">Breast biopsy data</a> <a href="#story">The blocked run</a></p>
 </section>
 <video controls playsinline preload="metadata" width="1440" height="900" poster="assets/run-poster.png" aria-label="Live Codex run on UCI Seeds">
-  <source src="plugin-demo.mp4" type="video/mp4">
-  <track label="English" kind="captions" srclang="en" src="plugin-demo.vtt">
-  <a href="plugin-demo.mp4">Open the video</a>
+  <source src="plugin-demo.mp4?v=2" type="video/mp4">
+  <track label="English" kind="captions" srclang="en" src="plugin-demo.vtt?v=2">
+  <a href="plugin-demo.mp4?v=2">Open the video</a>
 </video>
 <section>
-<div class="actions"><a class="primary" href="./#install">Install plugin</a><a href="plugin-demo.mp4" download>Download video</a><a href="./#results">Compare results</a></div>
-<details><summary>Read the transcript</summary>
+<div class="actions"><a class="primary" href="./#install">Install plugin</a><a href="plugin-demo.mp4?v=2" download>Download video</a><a href="./#results">Compare results</a></div>
+<details><summary>Read the transcript and study notes</summary>
+<p>Could you tell three kinds of wheat apart just by measuring the grains? We gave Codex a spreadsheet and a single request. Predict the variety, and handle all four reviews. The plugin set aside 42 samples for the final test. Then it compared three different models on the remaining samples. The winner was a bit of a surprise. Logistic regression came out ahead of both alternatives. On the unseen samples, it scored 0.934 on macro F1. You can read every decision in the report. Want to try it? Ask the plugin to run the same experiment.</p>
+<h3>Study notes</h3>
 <p>The prompt asks Codex to predict wheat variety in fast mode and handle all gates. The installed plugin runs the command Codex supplied on the UCI Seeds dataset.</p>
 <p>Gate A checks the prediction task. Gate B checks the split of 126 training, 42 validation and 42 test rows. The worker compares logistic regression, boosting and Extra Trees.</p>
 <p>Logistic regression wins with 0.9771 validation macro F1. Gate C approves selection. The model scores 0.9344 on the previously unseen rows. Gate D checks the single final test and the monitoring plan. The study reports 35.1 seconds after startup.</p>
@@ -49,6 +52,39 @@
 </details>
 <p class="note">Data from <a href="https://archive.ics.uci.edu/dataset/236/seeds">UCI Seeds</a> by Charytanowicz et al. (2010), <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Column names added and whitespace converted to CSV.</p>
 </section>
+<div class="short-films">
+<article id="biopsy">
+  <h2>Six mistakes</h2>
+  <video controls playsinline preload="none" width="1080" height="1350" poster="assets/six-mistakes.jpg" aria-label="Six mistakes in a breast biopsy study, 43 seconds">
+    <source src="six-mistakes.mp4" type="video/mp4">
+    <track label="English" kind="captions" srclang="en" src="six-mistakes.vtt">
+    <a href="six-mistakes.mp4">Open the video</a>
+  </video>
+  <p>ML Pipeline v1.2 got 132 of 138 biopsy records right. The published scores leave open how many of the six errors were false negatives.</p>
+  <a href="industry.html?task=biopsy#compare">Inspect the biopsy benchmark →</a>
+  <details><summary>Transcript and sources</summary>
+    <p>Our model got six breast biopsy records wrong. How many of those were actually malignant? 95.7% accuracy sounds great. But it can’t tell you that. We used a public dataset from Wisconsin, with nearly 700 records. And one detail stood out. 46 sample codes appeared more than once. Split the rows at random, and the same code could turn up on both sides. So we told ML Pipeline to keep each code together, and leave it out of the model. On the final test, it got 132 out of 138 right. This was a research benchmark, not a clinical trial. The next thing I’d ask for? A breakdown of those six mistakes.</p>
+    <p class="note">The <a href="https://stat.ethz.ch/R-manual/R-devel/library/MASS/html/biopsy.html">MASS biopsy dataset</a> has 699 rows and 645 distinct sample codes. We grouped by code and removed eight duplicates. The illustrations use fictional codes. Research only. Data from W. Wolberg, <a href="https://doi.org/10.24432/C5HP4Z">Breast Cancer Wisconsin (Original)</a>, UCI, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+    <a download href="six-mistakes.mp4">Download video</a>
+  </details>
+</article>
+<article id="story">
+  <h2>A 19-second stop</h2>
+  <video controls playsinline preload="none" width="1080" height="1350" poster="assets/ml-pipeline-story.jpg" aria-label="The AI refused to train, 41 seconds">
+    <source src="ml-pipeline-story.mp4" type="video/mp4">
+    <track label="English" kind="captions" srclang="en" src="ml-pipeline-story.vtt">
+    <a href="ml-pipeline-story.mp4">Open the video</a>
+  </video>
+  <p>Codex stopped before training. The report said matching computers stayed together. Where was the proof?</p>
+  <a href="https://github.com/jananthan30/ml-pipeline/tree/v1.3.0/benchmarks/hosts">Compare the two attempts →</a>
+  <details><summary>Transcript and sources</summary>
+    <p>Nineteen seconds in, the AI refused to train the model. And honestly? Good call. We asked ML Pipeline to predict how fast a computer would be. Here’s the catch. Some machines had identical specs. If you train on one and test on its twin, how fair is that test? The code kept the twins together. But the reviewer wanted proof. So we added a check and ran it again. Same data. Same split. Zero overlap. This time, three models competed. Only the winner took the final test. Want to see what it catches in your data? Try the open source plugin on GitHub.</p>
+    <p class="note">Illustrated from the <a href="https://github.com/jananthan30/ml-pipeline/blob/v1.3.0/benchmarks/hosts/codex-cpu-study.json">blocked review</a> and the <a href="https://github.com/jananthan30/ml-pipeline/blob/v1.3.0/benchmarks/hosts/codex-cpu-verified.json">verified rerun</a>. Data from J. Feldmesser, <a href="https://doi.org/10.24432/C5830D">Computer Hardware</a>, UCI, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+    <a download href="ml-pipeline-story.mp4">Download video</a>
+  </details>
+</article>
+</div>
+<p class="note">Both illustrated stories have AI narration and English captions.</p>
 </main>
 <footer class="base wrap">
   <span>ML Pipeline v1.3</span>

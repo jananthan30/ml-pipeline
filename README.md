@@ -5,7 +5,7 @@
   </picture>
 </a>
 
-**[Watch the 41-second run](https://jananthan30.github.io/ml-pipeline/watch.html)** · [Play without installing](https://jananthan30.github.io/ml-pipeline/#play) · [Explore 30 datasets](https://jananthan30.github.io/ml-pipeline/industry.html) · [See the evidence](benchmarks/hosts/)
+**[Watch the narrated demo](https://jananthan30.github.io/ml-pipeline/watch.html)** · [Play without installing](https://jananthan30.github.io/ml-pipeline/#play) · [Explore 30 datasets](https://jananthan30.github.io/ml-pipeline/industry.html) · [See the evidence](benchmarks/hosts/)
 
 ## Install
 

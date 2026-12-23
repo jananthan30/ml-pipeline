@@ -1,0 +1,59 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:03.470
+Our model got six breast biopsy
+records wrong.
+
+00:00:03.470 --> 00:00:07.150
+How many of those were
+actually malignant?
+
+00:00:07.150 --> 00:00:09.950
+95.7% accuracy sounds great.
+
+00:00:09.950 --> 00:00:11.800
+But it can’t tell you that.
+
+00:00:11.800 --> 00:00:14.300
+We used a public dataset
+from Wisconsin,
+
+00:00:14.300 --> 00:00:16.450
+with nearly 700 records.
+
+00:00:16.450 --> 00:00:17.920
+And one detail stood out.
+
+00:00:17.920 --> 00:00:20.830
+46 sample codes appeared
+more than once.
+
+00:00:20.830 --> 00:00:22.690
+Split the rows at random,
+
+00:00:22.690 --> 00:00:25.350
+and the same code could turn up
+on both sides.
+
+00:00:25.350 --> 00:00:28.390
+So we told ML Pipeline to keep
+each code together,
+
+00:00:28.390 --> 00:00:30.120
+and leave it out of the model.
+
+00:00:30.120 --> 00:00:31.450
+On the final test,
+
+00:00:31.450 --> 00:00:34.920
+it got 132 out of 138 right.
+
+00:00:34.920 --> 00:00:38.220
+This was a research benchmark,
+not a clinical trial.
+
+00:00:38.220 --> 00:00:40.280
+The next thing I’d ask for?
+
+00:00:40.280 --> 00:00:43.100
+A breakdown of those six mistakes.

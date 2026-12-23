@@ -1,0 +1,59 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:01.480
+Nineteen seconds in,
+
+00:00:01.480 --> 00:00:04.010
+the AI refused to train the model.
+
+00:00:04.010 --> 00:00:06.310
+And honestly? Good call.
+
+00:00:06.310 --> 00:00:08.250
+We asked ML Pipeline to predict
+
+00:00:08.250 --> 00:00:10.620
+how fast a computer would be.
+
+00:00:10.620 --> 00:00:11.860
+Here’s the catch.
+
+00:00:11.860 --> 00:00:14.250
+Some machines had identical specs.
+
+00:00:14.250 --> 00:00:17.300
+If you train on one
+and test on its twin,
+
+00:00:17.300 --> 00:00:19.750
+how fair is that test?
+
+00:00:19.750 --> 00:00:21.750
+The code kept the twins together.
+
+00:00:21.750 --> 00:00:24.000
+But the reviewer wanted proof.
+
+00:00:24.000 --> 00:00:27.180
+So we added a check
+and ran it again.
+
+00:00:27.180 --> 00:00:29.750
+Same data. Same split.
+
+00:00:29.750 --> 00:00:31.060
+Zero overlap.
+
+00:00:31.060 --> 00:00:33.080
+This time, three models competed.
+
+00:00:33.080 --> 00:00:35.540
+Only the winner took the final test.
+
+00:00:35.540 --> 00:00:38.430
+Want to see what it catches
+in your data?
+
+00:00:38.430 --> 00:00:41.200
+Try the open source plugin
+on GitHub.
