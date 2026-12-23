@@ -85,7 +85,7 @@ textarea{resize:vertical;min-height:116px}
 </head>
 <body>
 <div class="wrapper">
-<header><div class="brand"><svg aria-hidden="true" viewBox="0 0 36 36" width="34" height="34" fill="none" stroke="white" stroke-width="2.6" stroke-linecap="round"><path d="M8 25V16L18 23L28 10M18 23V28M22 10H28V16"/><circle cx="8" cy="12" r="2" fill="white" stroke="none"/></svg>ML Pipeline</div><div class="line"><a href="efficiency.html">Speed test</a><a href="https://github.com/jananthan30/ml-pipeline" target="_blank" rel="noopener">GitHub ↗</a></div></header>
+<header><div class="brand"><svg aria-hidden="true" viewBox="0 0 36 36" width="34" height="34" fill="none" stroke="white" stroke-width="2.6" stroke-linecap="round"><path d="M8 25V16L18 23L28 10M18 23V28M22 10H28V16"/><circle cx="8" cy="12" r="2" fill="white" stroke="none"/></svg>ML Pipeline</div><div class="line"><a href="industry.html">30 datasets</a><a href="https://github.com/jananthan30/ml-pipeline" target="_blank" rel="noopener">GitHub ↗</a></div></header>
 <main id="app" tabindex="-1"></main>
 <noscript>This interactive replay requires JavaScript. The report below contains the original results.</noscript>
 <footer class="foot"><span>v1.0 benchmark · Seed 17 · Runs offline</span><div><a href="https://github.com/jananthan30/ml-pipeline/blob/75e8876732c1f8ce35ae2ed3bce68f67c82f5503/benchmarks/calibrated/README.md" target="_blank" rel="noopener">Full benchmark ↗</a><a href="https://github.com/jananthan30/ml-pipeline/blob/75e8876732c1f8ce35ae2ed3bce68f67c82f5503/benchmarks/calibrated/results.json" target="_blank" rel="noopener">Raw results ↗</a></div></footer>
@@ -109,13 +109,13 @@ function home(index=0){
  'The reviewer suggested optimizing for absolute error. The fourth trial took the validation lead.',
  'A simple linear model edged ahead on validation. On the unseen test set, the agent’s kernel model beat it by 16.79 g.'
  ][view]
- app.innerHTML='<div class="lead"><section><div class="eyebrow">ML Pipeline v1.1 · Autonomous ML</div>'+
+ app.innerHTML='<div class="lead"><section><div class="eyebrow">ML Pipeline v1.2 · Autonomous ML</div>'+
  '<h1>Bring a CSV.<br>Ask a question.<br><span>Get a tested model.</span></h1>'+
  '<p class="intro">One command compares models, checks the winner on unseen data and gives you a report. AI reviews all four gates.</p>'+
  '<div class="actions"><button id="play" class="primary">Can you beat the AI? →</button><a class="btn" href="#run" id="showRun">Run your own CSV ↓</a></div>'+
- '<p class="small">Play three recorded rounds. No signup, upload or API key.</p>'+
+ '<p class="small">Play three recorded rounds or <a href="industry.html">compare 210 benchmark results</a>. No signup or upload.</p>'+
  '<details id="run" class="setup"><summary>One-command quick start</summary><p class="small">On macOS or Linux with uv, Python 3.11+ and a signed-in Codex CLI, run this in the folder containing your CSV. Replace orders.csv and delivery_hours with your file and target column.</p>'+
- '<pre id="cmd">uvx --from git+https://github.com/jananthan30/ml-pipeline@v1.1.0 ml-pipeline run orders.csv --target delivery_hours</pre>'+
+ '<pre id="cmd">uvx --from git+https://github.com/jananthan30/ml-pipeline@v1.2.0 ml-pipeline run orders.csv --target delivery_hours</pre>'+
  '<div class="line"><button id="copyCmd">Copy command</button><a class="small" href="'+install+'" target="_blank" rel="noopener">Setup &amp; privacy ↗</a></div>'+
  '<p class="small tight">Live studies send summaries and column names to Codex and may incur charges. The local HTML report appears under orders-study/ml_pipeline/.</p></details>'+
  '</section><section class="panel" aria-label="Recorded study">'+

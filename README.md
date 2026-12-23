@@ -1,24 +1,80 @@
 # ML Pipeline
 
-**Bring a CSV. Ask a question. Get a tested model.**
+**One command turns a CSV into a tested model and an audit trail.** The agent compares models, explains the errors, checks the winner once on unseen data and saves a local report. Codex reviews all four gates automatically.
 
-[**Play the three-round challenge →**](https://jananthan30.github.io/ml-pipeline/#play) · [Replay a real study](https://jananthan30.github.io/ml-pipeline/) · [Run your own CSV](#run-your-own-csv) · [Explore the speed test](https://jananthan30.github.io/ml-pipeline/efficiency.html)
+[**Explore 30 datasets × 7 methods →**](https://jananthan30.github.io/ml-pipeline/industry.html) · [Play the three-round challenge](https://jananthan30.github.io/ml-pipeline/#play) · [Run your CSV](#run-your-own-csv) · [Serve and monitor](deploy/README.md)
 
-One command runs a 16-step tabular study, compares three models and saves a local report. Python checks the evidence at each step. Codex reviews all four gates. No routine approval prompts.
+## Does more search help?
 
-**Try it in your browser.** Pick a model for NYC taxis, restaurant tips and penguins before seeing the test scores. Compare your picks with the agent, inspect its reviewer’s hypotheses and copy your score. The browser replays [three archived v1.0 studies](benchmarks/calibrated/README.md) with no sign-in, upload, training or AI charges.
+**v1.2 balanced won 7, tied 16 and lost 7** against the v1.1 model menu on the same corrected splits. Mean accuracy across 16 classification datasets rose from **71.20% to 72.48%**. Median paired fit-and-validation time rose **4.62×**. Use `--mode fast` for quick studies and balanced mode to explore more models. The added search helps some datasets and hurts others.
+
+| Opponent | v1.2 wins / ties / losses | Median paired time, v1.2 ÷ opponent |
+|---|---:|---:|
+| [v1.1](https://jananthan30.github.io/ml-pipeline/industry.html?method=v1.1&task=fgl) | 7 / 16 / 7 | 4.62× |
+| [AutoGluon](https://jananthan30.github.io/ml-pipeline/industry.html?method=AutoGluon&task=flights) | 15 / 0 / 15 | 0.32× |
+| [FLAML](https://jananthan30.github.io/ml-pipeline/industry.html?method=FLAML&task=email) | 20 / 0 / 10 | 0.08× |
+| [CatBoost](https://jananthan30.github.io/ml-pipeline/industry.html?method=CatBoost&task=movies) | 21 / 0 / 9 | 13.11× |
+| [LightGBM](https://jananthan30.github.io/ml-pipeline/industry.html?method=LightGBM&task=dataCar) | 21 / 0 / 9 | 22.74× |
+| [XGBoost](https://jananthan30.github.io/ml-pipeline/industry.html?method=XGBoost&task=HousePrices) | 21 / 0 / 9 | 20.24× |
+
+Wins use mean absolute error, average precision or macro F1. Each dataset has one vote. Lower time ratios are faster. The short CPU study used all three optional boosters, fixed 64-round single models and six-second targets for AutoGluon and FLAML. Timings exclude AI calls and common preparation. The largest task had 327,337 usable rows. [Protocol, uncertainty, limitations and all 210 results →](benchmarks/industry/README.md)
+
+<details>
+<summary><b>Where did the score change?</b></summary>
+
+- [Glass identification](https://jananthan30.github.io/ml-pipeline/industry.html?task=fgl) improved from 0.481 to 0.615 macro F1. The test had 43 rows.
+- [Baseball salaries](https://jananthan30.github.io/ml-pipeline/industry.html?task=Hitters) improved from 173.12 to 146.96 mean absolute error.
+- [House prices](https://jananthan30.github.io/ml-pipeline/industry.html?task=HousePrices) worsened from 10,544 to 12,411 mean absolute error.
+- [NYC flights](https://jananthan30.github.io/ml-pipeline/industry.html?task=flights) showed a small validation gain that reversed on the final test. More search can overfit validation.
+
+Pick a dataset in the [interactive report](https://jananthan30.github.io/ml-pipeline/industry.html), sort by score, runtime or memory and copy a link to your comparison. The browser uses recorded results. No upload, sign-in or AI usage is needed.
+
+</details>
 
 ## Run your own CSV
 
 On macOS or Linux, use Python 3.11+, Git, [uv](https://docs.astral.sh/uv/) and a current [Codex CLI](https://github.com/openai/codex) signed in with `codex login`. In the folder containing your CSV, replace the filename and target below.
 
 ```bash
-uvx --from git+https://github.com/jananthan30/ml-pipeline@v1.1.0 ml-pipeline run orders.csv --target delivery_hours
+uvx --from git+https://github.com/jananthan30/ml-pipeline@v1.2.0 ml-pipeline run orders.csv --target delivery_hours
 ```
 
 In a checkout with the dependencies available, use `./ml-pipeline run orders.csv --target delivery_hours`. The launcher can also resolve dependencies through uvx. To install from the checkout into a virtual environment, run `python -m pip install .` once.
 
 **Open `orders-study/ml_pipeline/index.html`** when the run finishes. It shows the validation comparison, selected model, test score, AI decisions and elapsed time. The same folder contains four editable marimo notebooks, figures, a Markdown ledger, machine-readable evidence and the fitted preprocessing and model pipeline named in `inference.json`. The command leaves the CSV unchanged and refuses to overwrite a previous study. No model is deployed.
+
+<details open>
+<summary><b>Choose speed or deeper search</b></summary>
+
+| Mode | Search | Best use |
+|---|---|---|
+| `--mode fast` | Linear, shallow boosting, Extra Trees | Quick first run with the corrected data boundary |
+| `--mode balanced` (default) | Up to three training folds and an eight-second portfolio target | Check whether alternative tree models or a blend help |
+| `--mode best` | Up to five folds, two promoted configurations, 60-second target | Explore a wider search space when training time is available |
+
+The basic install uses scikit-learn. To reproduce the full model menu from a checkout, install the open-source boosting extras. On macOS, install OpenMP with `brew install libomp` if needed.
+
+```bash
+python -m pip install '.[boost]'
+ml-pipeline run orders.csv --target delivery_hours --mode balanced --threads 1 --seconds 8
+```
+
+The portfolio tries Extra Trees and the available LightGBM, CatBoost and XGBoost engines. It promotes promising settings, tries bounded numeric interactions and missing indicators, and stops weaker configurations after losing folds. `--threads` and `--seconds` govern the portfolio only. A fit in progress and the final refit can exceed the time target. `search.json` shows which engines ran, the fold scores and why search stopped.
+
+**How the eight upgrades work together**
+
+1. The worker reserves partitions without using label values. Data profiling, feature exclusions and type inference use training rows. One frozen test receipt protects the final result.
+2. Optional boosters compete with the built-in tree model.
+3. The training-fold leader gets a second configuration with changed leaf size or depth, more trees and engineered inputs.
+4. Losing candidates can stop early between folds.
+5. Cross-validation uses the training partition, honors declared groups and respects chronological cutoffs.
+6. A blend is eligible only if its out-of-fold score beats both candidates.
+7. Compute limits bound search breadth and parallelism.
+8. The portfolio checks classification temperature scaling on out-of-fold probabilities. The selected model gets validation diagnostics in `uncertainty.json`. Time splits omit the exchangeable bootstrap. Intervals after selection are descriptive.
+
+The outer validation comparison still lets a simpler model win. Only the chosen model sees the final test in a normal CSV study. Run `ml-pipeline monitor orders-study/ml_pipeline next.csv` to check an incoming batch. The [serving guide](deploy/README.md) covers the authenticated prediction endpoint, container, alerts and rollback.
+
+</details>
 
 <details>
 <summary><b>Which columns should I use?</b></summary>
@@ -49,7 +105,7 @@ ml-pipeline run orders.csv --target delivery_hours --time ordered_at --group cus
 
 The default CSV run makes four AI calls on a clean pass. Use `--experiments 4` to let the reviewer request a shallower booster or larger tree leaves and reassess Gate C. The default cap is five AI calls. Use `--max-calls` to set a hard cap and `--timeout` for seconds per call. A refusal, failed check, incomplete review or exhausted budget stops the run. A passing audit never grants permission to deploy.
 
-Continuous numeric targets with more than 20 distinct values use mean absolute error. Binary targets use average precision for the last sorted class. Other classification targets up to 20 classes use macro F1. The agent compares regularized linear, shallow boosting and randomized trees against a dummy reference. Low-cardinality numeric regression, text, images, custom forecasting and less conventional tasks belong in the general workflow.
+Continuous numeric targets with more than 20 distinct values use mean absolute error. Binary targets use average precision for the last sorted class. Other classification targets up to 20 classes use macro F1. The agent compares a regularized linear model, shallow boosting and an alternative tree candidate against a dummy reference. Low-cardinality numeric regression, text, images, custom forecasting and less conventional tasks belong in the general workflow.
 
 </details>
 
@@ -60,7 +116,7 @@ Model fitting and artifact generation are local. The CSV reviewer receives colum
 
 </details>
 
-## Did batching the reviews save time?
+## Did batching the reviews save time in v1.1?
 
 [**Compare the runs and read the AI gate decisions →**](https://jananthan30.github.io/ml-pipeline/efficiency.html)
 
@@ -85,7 +141,7 @@ Both controllers ran the same fixed Python operations, splits and candidate menu
 
 [v1.0 decision](#is-the-agent-ready-for-use) · [Adaptive search](#can-memory-choose-better-experiments) · [Scientific memory](#does-scientific-memory-help) · [Uncertainty](#does-uncertainty-aware-selection-help) · [Planning](#does-planning-improve-reflection) · [Reflection](#does-reflection-help) · [Install the skill](#install) · [Safeguards](#hook-and-runtime-checks)
 
-The following sections cover the [general controller](lib/mlpipeline_agent.py), its research strategies and historical results. Its scientist and independent reviewer run at every step. The v1.1 CSV command uses fixed Python operations between AI gate reviews.
+The following sections cover the [general controller](lib/mlpipeline_agent.py), its research strategies and historical results. Its scientist and independent reviewer run at every step. The CSV command uses bounded Python operations between AI gate reviews.
 
 ```mermaid
 flowchart LR

@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>30 datasets, 7 methods · ML Pipeline</title>
+<meta name="description" content="Explore 210 paired tabular ML results. See which method won on held-out data, how long it took and where more search hurt.">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6fa;color:#10263e;font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+main,nav,footer{width:min(1100px,92vw);margin:auto}nav,header,.line{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}nav,footer{padding:22px 0}a{color:#204dba;text-decoration-thickness:1px;text-underline-offset:3px}nav a{font-weight:700;text-decoration:none}nav strong{letter-spacing:-.5px;font-size:19px}nav strong:before{content:"";display:inline-block;background:#335adc;border-radius:50%;width:12px;height:12px;margin-right:9px}
+section{border:1px solid #dae2ee;background:#fff;padding:clamp(16px,3vw,35px);border-radius:22px;margin:0 0 18px;min-width:0}h1,h2,p{margin:0 0 12px}h1{font-size:clamp(32px,5vw,58px);line-height:1.1;letter-spacing:-.05em;max-width:720px}h2{font-size:clamp(23px,3vw,30px);letter-spacing:-.04em;line-height:1.16}label,.eyebrow{font-size:12px;font-weight:750;letter-spacing:.08em;text-transform:uppercase;display:block}
+.hero{background:#112948;color:white;position:relative;overflow:hidden;border:0}.hero p{max-width:700px;color:#d6e1f1}.eyebrow{color:#86e4c3;margin-bottom:13px}.hero a{color:#c3d6ff}.hero .line{justify-content:flex-start;margin-top:22px}
+label{color:#445875;margin-bottom:4px}.controls{display:grid;grid-template-columns:1fr 1fr;gap:15px;margin:18px 0}.controls>div{min-width:0}
+button,select{border:1px solid #b9c9df;background:white;color:#132e50;font:inherit;font-weight:650;padding:10px;border-radius:10px;cursor:pointer;max-width:100%}select{width:100%}button:hover,select:hover{border-color:#385ec3}button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #648fff;outline-offset:3px}
+#stripe{display:flex;height:16px;border-radius:5px;overflow:hidden;background:#d6dfea;margin-bottom:14px;gap:2px}.win{background:#0c816a}.tie{background:#d1daea}.loss{background:#bc5734}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:16px 0}.cards>div{padding:16px;border-radius:12px;background:#f2f6fd;font-size:14px;color:#425878}.cards b{display:block;font-size:clamp(21px,3vw,35px);color:#163970;letter-spacing:-.04em;line-height:1.25}p:last-child{margin-bottom:0}.muted,footer,small,details{font-size:14px;color:#50617a}.table{overflow:auto}table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:15px}th,td{text-align:right;border-bottom:1px solid #e0e6ef;padding:11px 9px}th{font-size:13px;color:#475b76}th:first-child,td:first-child{text-align:left}tbody tr:first-child{font-weight:700;background:#eaf8f4;color:#07634f}td:nth-child(2){background:linear-gradient(90deg,#c4e4f5 var(--p),transparent var(--p))}td:last-child{text-align:left}summary{cursor:pointer;font-weight:650}details{margin-top:16px}details p{margin-top:8px}#outcome{font-weight:650}#link{background:#2e54cc;border:0;color:white;padding:10px 18px}footer{padding-bottom:38px}#target{overflow-wrap:anywhere}
+@media(max-width:620px){.controls{grid-template-columns:1fr}.cards{gap:5px}.cards>div{font-size:12px;padding:9px}.cards b{font-size:20px}nav{font-size:14px;gap:6px}nav strong{font-size:16px}th,td{padding:9px 6px}table{font-size:14px}.hero .line{gap:10px}section{border-radius:15px}#link{width:100%}}
+</style></head>
+<body><nav><strong>ML Pipeline</strong><div class="line"><a href="./#play">Play the challenge</a><a href="https://github.com/jananthan30/ml-pipeline">GitHub ↗</a></div></nav>
+<main>
+<section class="hero"><div class="eyebrow">Release 1.2.0 · Open benchmark</div><h1>When does more search pay off?</h1>
+<p>30 public datasets. Seven methods. One locked test per dataset. Pick a comparison to see where the agent gained accuracy, where it lost and how much time it spent.</p>
+<div class="line"><a href="#compare">Compare results ↓</a><a href="https://github.com/jananthan30/ml-pipeline/tree/main/benchmarks/industry">Read the protocol and code ↗</a></div></section>
+<section id="compare"><h2>ML Pipeline v1.2 vs. the field</h2>
+<div class="controls"><div><label for="method">Compare against</label><select id="method"></select></div><div><label for="scope">Task type</label><select id="scope"><option value="">All 30 datasets</option><option value="mae">Regression · MAE</option><option value="average_precision">Binary · Average precision</option><option value="macro_f1">Multiclass · Macro F1</option></select></div></div>
+<div class="cards"><div><b id="wins"></b>v1.2 wins</div><div><b id="ties"></b>Ties</div><div><b id="losses"></b>v1.2 losses</div></div>
+<div id="stripe" aria-hidden="true"></div><p id="outcome" aria-live="polite"></p><p class="muted">Wins use each task’s primary metric. Time is the median of paired fit-and-validation ratios. Lower is faster. Mean accuracy weights each classification dataset equally.</p>
+</section>
+<section><header><h2>Inspect a dataset</h2><button id="link">Copy result link</button></header>
+<div class="controls"><div><label for="task">Dataset</label><select id="task"></select></div><div><label for="order">Rank by</label><select id="order"><option value="test">Primary test metric</option><option value="seconds">Fit + validation time</option><option value="predict_ms_1k">Batch prediction time</option><option value="peak_rss_mib">Peak process memory</option></select></div></div>
+<p id="target"></p><p class="muted" id="partition"></p>
+<div class="table" tabindex="0" role="region" aria-label="All seven methods, scroll for additional columns"><table>
+<thead><tr><th>Method</th><th id="metric"></th><th>Accuracy</th><th>Fit (s)</th><th>ms / 1k</th><th>RSS MiB</th><th>Selected</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p class="muted" id="insight" aria-live="polite"></p>
+<details><summary>How did the agent choose?</summary><p id="search"></p><p id="features"></p><a id="source">Dataset documentation ↗</a></details>
+<details><summary>What did the AI gates check?</summary><div id="gates"></div></details></section>
+<section><h2>Read these results in context</h2><p>v1.2 used balanced mode and the three optional boosters. v1.1 used its original model menu on the corrected partitions. FLAML and AutoGluon used short six-second search targets. The individual boosters used 64 rounds each.</p>
+<p class="muted">One run per method on an Apple M1, up to two tasks running at once. Timings exclude imports, shared preparation, AI reviews and serialization. Peak RSS includes previously allocated process memory. The bars show relative primary performance within the selected dataset. A single split is sensitive to sampling, especially on the smallest tests. No data is uploaded or fitted in your browser.</p>
+<a href="https://github.com/jananthan30/ml-pipeline/blob/main/benchmarks/industry/results.json">Inspect the raw results ↗</a></section>
+</main><footer>Apache 2.0 · <a href="https://github.com/jananthan30/ml-pipeline#run-your-own-csv">Run your own CSV</a> · <a href="efficiency.html">Earlier AI timing study</a></footer>
+<script>
+const report=__DATA__;
+const $=id=>document.getElementById(id), q=new URLSearchParams(location.search);
+const text=(id,t)=>$(id).textContent=t;
+const metric={mae:'MAE ↓',average_precision:'Avg. precision ↑',macro_f1:'Macro F1 ↑'};
+const show=n=>n.toLocaleString('en-US',{maximumSignificantDigits:5});
+const mean=a=>a.reduce((x,y)=>x+y,0)/a.length;
+const median=a=>{a.sort((x,y)=>x-y);return (a[(a.length-1)>>1]+a[a.length>>1])/2};
+function set(id,value){if([...$(id).options].some(o=>o.value===value))$(id).value=value}
+function fill(id,values){$(id).replaceChildren(...values.map(v=>new Option(v,v)))}
+function compare(){
+ let method=$('method').value, list=report.tasks.filter(r=>!$('scope').value||r.metric===$('scope').value);
+ let a=list.map(r=>r.arms['v1.2']),b=list.map(r=>r.arms[method]);
+ let diffs=list.map((r,i)=>(a[i].test-b[i].test)*(r.metric==='mae'?-1:1));
+ let counts=[diffs.filter(x=>x>1e-8).length,diffs.filter(x=>Math.abs(x)<=1e-8).length,diffs.filter(x=>x< -1e-8).length];
+ let stripe=$('stripe');stripe.replaceChildren();
+ counts.forEach((n,i)=>{let k=['win','tie','loss'][i];text(['wins','ties','losses'][i],n);if(n){let div=document.createElement('div');div.className=k;div.style.flex=n;stripe.append(div)}});
+ let accuracy=x=>x.filter(v=>v.accuracy!=null).map(v=>v.accuracy);
+ let speed=median(a.map((v,i)=>v.seconds/b[i].seconds));
+ text('outcome','v1.2 used '+speed.toFixed(2)+'× the time of '+method+'. '+(accuracy(a).length?'Mean accuracy was '+(100*mean(accuracy(a))).toFixed(2)+'% vs. '+(100*mean(accuracy(b))).toFixed(2)+'% across '+accuracy(a).length+' classification tasks.':'MAE is measured in each target’s original units.'));
+ let prev=$('task').value; fill('task',list.map(t=>t.dataset).sort());set('task',prev);draw();
+}
+function draw(){
+ const r=report.tasks.find(t=>t.dataset===$('task').value),s=r.split,k=$('order').value,reg=r.metric==='mae';
+ text('target',r.dataset+' · Predict '+r.target+' · '+metric[r.metric]);
+ text('partition',s.split+' split · '+show(s.n_train)+' training · '+show(s.n_val)+' validation · '+show(s.n_test)+' test · '+show(s.duplicates_dropped)+' duplicates removed');
+ text('metric',metric[r.metric]);
+ const sorted=Object.entries(r.arms).sort((a,b)=>(a[1][k]-b[1][k])*(k==='test'&&!reg?-1:1));
+ const vals=sorted.map(x=>x[1].test),min=Math.min(...vals),max=Math.max(...vals);
+ $('rows').replaceChildren();
+ sorted.forEach(([name,v])=>{
+ let row=$('rows').insertRow();let pct=max===min?1:(reg?max-v.test:v.test-min)/(max-min);
+ [name,show(v.test),v.accuracy==null?'—':(v.accuracy*100).toFixed(2)+'%',v.seconds.toFixed(3),show(v.predict_ms_1k),Math.round(v.peak_rss_mib),v.choice].forEach(t=>row.insertCell().textContent=t);
+ row.cells[1].style.setProperty('--p',pct*100+'%');
+ });
+ const c=r.arms['v1.2'],other=$('method').value;
+ text('insight',sorted[0][0]+' leads this ranking (including possible ties). v1.2 selected '+c.choice+' on validation. Its test score was '+show(c.test)+' vs. '+show(r.arms[other].test)+' for '+other+'.');
+ text('search','The portfolio completed '+r.search.trials.length+' configurations across '+r.search.fold_count+' training folds. It nominated '+r.search.selected.map(a=>a[0]+' ('+a[1]+' trees)').join(' + ')+'. Validation compared this candidate with the linear and shallow boosting models.');
+ text('features','Inputs · '+r.features.join(', '));$('source').href='https://vincentarelbundock.github.io/Rdatasets/doc/'+r.source+'.html';
+ text('link','Copy result link');
+}
+function url(){let u=new URL(location.href);['task','method','order','scope'].forEach(k=>u.searchParams.set(k,$(k).value));u.hash='compare';return u.href}
+$('link').onclick=async()=>{try{await navigator.clipboard.writeText(url());text('link','Copied ✓')}catch{window.prompt('Copy this result link',url())}};
+Object.entries(report.gates).forEach(([g,s])=>{let p=document.createElement('p');p.textContent='Gate '+g+' · '+s;$('gates').append(p)});
+fill('method',Object.keys(report.summary).filter(k=>k!=='v1.2'));
+['method','scope','order'].forEach(k=>set(k,q.get(k)));
+$('method').onchange=$('scope').onchange=compare;$('order').onchange=$('task').onchange=draw;
+compare();set('task',q.get('task')||'fgl');draw();
+</script></body></html>
