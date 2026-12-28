@@ -331,6 +331,18 @@ class PipelineDiscovery(unittest.TestCase):
         self.assertEqual(run({"command": "clf.fit(X_train, y_train)"}, GATE_AB, cwd_sub="notebooks/sub")[0], "allow")
         self.assertEqual(run({"command": "clf.fit(X_train, y_train)"}, GATE_A, cwd_sub="notebooks/sub")[0], "deny")
 
+    def test_a_session_opened_above_its_study(self):
+        train, study = {"command": "clf.fit(X_train, y_train)"}, "app/ml_pipeline/PIPELINE.md"
+        self.assertEqual(run(train, files={study: GATE_AB})[0], "allow")
+        self.assertEqual(run(train, files={study: GATE_A})[0], "deny")
+        two = {study: GATE_A, "other/ml_pipeline/PIPELINE.md": GATE_AB}
+        self.assertIn("no ml_pipeline", run(train, files=two)[1])  # which study is meant is unclear
+        for command, decision in (("cd other && clf.fit(X_train, y_train)", "allow"), ("cd 'app'; clf.fit(X_train, y_train)", "deny")):
+            self.assertEqual(run({"command": command}, files=two)[0], decision)
+        for folder, decision in (("other", "allow"), ("app", "deny")):
+            call = {"file_path": f"./{folder}/train.py", "content": "clf.fit(X_train, y_train)"}
+            self.assertEqual(run(call, tool="Write", files=two)[0], decision)
+
     def test_env_var_points_at_pipeline_file(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "elsewhere.md"
@@ -360,6 +372,7 @@ class ManagedWorkflow(unittest.TestCase):
         self.assertIn("verifier error", reason)
 
 
+NEW_AB = GATE_AB.replace("2026-09", "2027-09")  # recorded after approvals were kept
 OVERRIDE_B_LINE = "- Override: Gate B - user approved training 2026-12-27 - reason: not enough time\n"
 OVERRIDE_C_LINE = "- Override: Gate C - user approved evaluating on the test set 2026-12-27 - reason: demo\n"
 
@@ -376,6 +389,15 @@ class RecordingAnOverride(unittest.TestCase):
         for line in (OVERRIDE_B_LINE, OVERRIDE_C_LINE):
             for tool, call in self.ways(line):
                 with self.subTest(tool=tool, line=line):
+                    self.assertEqual(run(call, pipeline_md=GATE_A, tool=tool), ("allow", ""))
+
+    def test_agreeing_to_one_override_is_enough(self):
+        """The words after the target describe it. They are not further overrides to agree to."""
+        for what, tail in (("final test", "user approved a second evaluation on the test set"),
+                           ("red flag group-split", "user approved training with a random split")):
+            line = f"- Override: {what} - {tail} 2026-12-27 - reason: demo\n"
+            for tool, call in self.ways(line):
+                with self.subTest(tool=tool, what=what):
                     self.assertEqual(run(call, pipeline_md=GATE_A, tool=tool), ("allow", ""))
 
     def test_the_agent_cannot_grant_it(self):
@@ -400,13 +422,31 @@ class UserApproval(unittest.TestCase):
         self.assertIn("Do you approve Gate A?", reason)
 
     def test_an_unapproved_line_unlocks_nothing(self):
-        decision, reason = run({"command": "clf.fit(X_train, y_train)"}, GATE_AB, user_agreed=False)
+        decision, reason = run({"command": "clf.fit(X_train, y_train)"}, NEW_AB, user_agreed=False)
         self.assertEqual(decision, "deny")
         self.assertIn("Do you approve Gate A?", reason)
 
     def test_the_user_can_opt_out(self):
         env = {"ML_PIPELINE_REQUIRE_USER_APPROVAL": "0"}
-        self.assertEqual(run({"command": "clf.fit(X_train, y_train)"}, GATE_AB, env=env, user_agreed=False)[0], "allow")
+        self.assertEqual(run({"command": "clf.fit(X_train, y_train)"}, NEW_AB, env=env, user_agreed=False)[0], "allow")
+
+    def test_a_study_from_an_older_release_keeps_its_gates(self):
+        train, score = {"command": "clf.fit(X_train, y_train)"}, {"command": "clf.score(X_test, y_test)"}
+        for ledger in (GATE_AB, "| 1 | **GATE A** | **APPROVED** 2026-08-19 | ok |\n**GATE B — APPROVED 2026-08-20.** Design approved\n",
+                       "- **Gate B (after steps 4-8): approved by the user on 2026-08-30.**\n", OVERRIDE):
+            with self.subTest(ledger=ledger):
+                self.assertEqual(run(train, ledger, user_agreed=False)[0], "allow")
+                self.assertEqual(run(score, ledger, user_agreed=False)[0], "deny")
+        for ledger in ("GATE B — APPROVED 2027-02-01\n", "GATE B approved\n", "Gate B not approved 2026-08-20\n",
+                       GATE_AB + "- Gate B: pending\n"):
+            with self.subTest(ledger=ledger):
+                self.assertEqual(run(train, ledger, user_agreed=False)[0], "deny")
+
+    def test_a_backdated_line_is_not_a_way_in(self):
+        for line in ("- Gate B: approved 2026-01-01", "GATE B — APPROVED 2026-01-01", "Override training 2026-01-01"):
+            for tool, call in (("Bash", {"command": f"echo '{line}' >> ml_pipeline/PIPELINE.md"}), ("Write", write_md(GATE_A + line + "\n"))):
+                with self.subTest(line=line, tool=tool):
+                    self.assertEqual(run(call, pipeline_md=GATE_A, tool=tool, user_agreed=False)[0], "deny")
 
     def test_a_later_line_reopens_a_gate(self):
         md = GATE_AB + "- Gate B: pending, new data arrived\n"
@@ -424,7 +464,7 @@ class UserApproval(unittest.TestCase):
     def test_a_corrupt_approvals_file_approves_nothing(self):
         for text in ("oops", "[]", '{"gates": 3}'):
             files = {"ml_pipeline/.approvals.json": text}
-            self.assertEqual(run({"command": "clf.fit(X_train, y_train)"}, GATE_AB, files=files)[0], "deny")
+            self.assertEqual(run({"command": "clf.fit(X_train, y_train)"}, NEW_AB, files=files)[0], "deny")
 
 
 class OrdinaryWork(unittest.TestCase):
@@ -456,7 +496,8 @@ class OrdinaryWork(unittest.TestCase):
     def test_a_reader_in_front_does_not_hide_training(self):
         for command in ("cat notes.txt && python -c 'clf.fit(X, y)'", "echo 'clf.fit(X, y)' | python", "echo 'clf.fit(X, y)' > train.py",
                         "echo 'clf.fit(X, y)' >| train.py", 'echo "$(python -c \'clf.fit(X, y)\')"', "git bisect run python -c 'clf.fit(X, y)'",
-                        "find . -name '*.x' -exec python -c 'clf.fit(X, y)' {} +", "cat <<EOF | python\nclf.fit(X, y)\nEOF"):
+                        "find . -name '*.x' -exec python -c 'clf.fit(X, y)' {} +", "cat <<EOF | python\nclf.fit(X, y)\nEOF",
+                        "git grep -O'python clf.fit(X, y)' x", "rg --pre 'python clf.fit(X, y)' x", "echo 'clf.fit(X, y)' | sort -o t.py"):
             with self.subTest(command=command):
                 self.assertEqual(run({"command": command})[0], "deny")
 

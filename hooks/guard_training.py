@@ -107,6 +107,14 @@ OVERRIDE_LINE = re.compile(
     re.I | re.M,
 )
 NEGATED = re.compile(r"\b(?:not|pending|awaiting|waiting|todo|unapproved|blocked|in progress)\b", re.I)
+# Releases up to v1.3.0 took any wording and kept no record of the user's reply. A study begun with one keeps its
+# gates: a line dated before this day counts as it did then. New lines are checked when they are written.
+APPROVALS_SINCE = "2026-12-29"
+OLD_GATE = re.compile(r"^(?=.*\bapproved\b).*?\bgate\s*[\[(]?([abcd])\b", re.I)
+OLD_OVERRIDE = re.compile(r"\boverrid(?:e|den)\b", re.I)
+OLD_TARGETS = (("gate b", re.compile(r"\b(?:gate\s*b|train|training|models?)\b", re.I)),
+               ("gate c", re.compile(r"\b(?:gate\s*c|final test|test set)\b", re.I)))
+DATE = re.compile(r"\b20\d\d-\d\d-\d\d\b")
 
 # ------------------------------------------------------------------ messages
 NO_PIPELINE_MSG = (
@@ -141,7 +149,7 @@ TEST_MSG = (
 
 NO_PROOF_MSG = (
     "ml-pipeline: the user has not {1} {0} yet. Show them what was done and ask `{2}` in chat. "
-    "A yes is recorded automatically, then this works. A gate recorded by an older plugin version needs one new yes."
+    "A yes is recorded automatically, then this works."
 )
 STATE_MSG = (
     "ml-pipeline: {0} is written by the guard library and by the user's own replies, never by hand. "
@@ -190,6 +198,26 @@ def load_approvals(state_dir: Path) -> dict | None:
         return {"gates": set(data["gates"]), "overrides": set(data["overrides"])}
     except (OSError, ValueError, KeyError, TypeError):
         return {"gates": set(), "overrides": set()}
+
+
+def from_older_release(markdown: str) -> tuple[set[str], set[str]]:
+    """(gates, overrides) that a ledger recorded before approvals were kept, in whatever wording it used."""
+    gates: set[str] = set()
+    overrides: set[str] = set()
+    for line in markdown.splitlines():
+        dates = DATE.findall(line)
+        if not dates or max(dates) >= APPROVALS_SINCE:
+            continue
+        exact = overrides_in(line)
+        if exact:
+            overrides.update(exact)
+        elif NEGATED.search(line):
+            continue
+        elif OLD_OVERRIDE.search(line):
+            overrides.update(what for what, pattern in OLD_TARGETS if pattern.search(line))
+        elif OLD_GATE.search(line):
+            gates.add(OLD_GATE.search(line).group(1).upper())
+    return gates, overrides
 
 
 def unproven(gates: list[str], overrides: list[str], approvals: dict | None) -> str | None:
@@ -249,7 +277,7 @@ def _state_dir_for(tool_input: dict, cwd: str) -> Path:
     target = str(tool_input.get("file_path") or "")
     if target.endswith("PIPELINE.md"):
         return Path(target).resolve().parent
-    found = find_pipeline(cwd)
+    found = pipeline_for(tool_input, cwd)
     return found.parent if found else Path(cwd or ".").resolve() / "ml_pipeline"
 
 
@@ -285,8 +313,8 @@ def _load_profile(state_dir: Path) -> dict | None:
 
 def overridden_flags(markdown: str, approvals: dict | None = None) -> set[str]:
     """Red flags the ledger overrides, limited to those the user agreed to when ``approvals`` is given."""
-    return {what[len("red flag "):] for what in overrides_in(markdown)
-            if what.startswith("red flag ") and not unproven([], [what], approvals)}
+    agreed = {what for what in overrides_in(markdown) if not unproven([], [what], approvals)}
+    return {what[len("red flag "):] for what in agreed | from_older_release(markdown)[1] if what.startswith("red flag ")}
 
 
 def red_flag(code: str, traits: dict, overrides: set[str]) -> str | None:
@@ -394,11 +422,15 @@ def analyse(text: str, strict: bool = True) -> dict[str, str | None]:
 def gate_state(markdown: str, approvals: dict | None = None) -> dict:
     """Which gates count: recorded in PIPELINE.md and, when ``approvals`` is given, approved by the user."""
     gates, overrides = approved_gates_in(markdown), overrides_in(markdown)
-    state = {gate: gate in gates and not unproven([gate], [], approvals) for gate in "ABCD"}
-    state["override"] = "gate b" in overrides and not unproven([], ["gate b"], approvals)
-    state["override_c"] = "gate c" in overrides and not unproven([], ["gate c"], approvals)
+    old_gates, old_overrides = from_older_release(markdown)
+    # The strict lines have the last word, so "Gate B: pending" reopens a gate whatever its age.
+    old_gates -= {m.group(1).upper() for m in GATE_LINE.finditer(markdown)} - set(gates)
+    state = {gate: gate in old_gates or gate in gates and not unproven([gate], [], approvals) for gate in "ABCD"}
+    for key, what in (("override", "gate b"), ("override_c", "gate c")):
+        state[key] = what in old_overrides or what in overrides and not unproven([], [what], approvals)
     # Explains a locked gate that the ledger already claims.
-    state["unproven"] = unproven(gates, [o for o in overrides if o in ("gate b", "gate c")], approvals)
+    state["unproven"] = unproven([g for g in gates if not state[g]], [
+        what for key, what in (("override", "gate b"), ("override_c", "gate c")) if what in overrides and not state[key]], approvals)
     return state
 
 
@@ -416,6 +448,26 @@ def find_pipeline(cwd: str) -> Path | None:
             break
         here = here.parent
     return None
+
+
+def working_dir(tool_input: dict, cwd: str) -> str:
+    """Where this call works: beside the file it writes, or the folder a command first changes into."""
+    target = str(tool_input.get("file_path") or tool_input.get("notebook_path") or "")
+    if target:
+        folder = (Path(cwd) / target).parent
+        return str(folder) if folder.is_dir() else cwd
+    moved = re.match(r"\s*cd\s+(\"[^\"]+\"|'[^']+'|[^\s;&|]+)\s*(?:&&|;|\n)", str(tool_input.get("command") or ""))
+    folder = Path(cwd) / os.path.expanduser(moved.group(1).strip("\"'")) if moved else Path(cwd)
+    return str(folder) if folder.is_dir() else cwd
+
+
+def pipeline_for(tool_input: dict, cwd: str) -> Path | None:
+    """The study a call belongs to. A session opened just above a single study belongs to that study."""
+    found = find_pipeline(working_dir(tool_input, cwd)) or find_pipeline(cwd)
+    if found or os.environ.get("ML_PIPELINE_FILE"):
+        return found
+    below = list(Path(cwd or ".").glob(f"*/{PIPELINE_REL}"))
+    return below[0].resolve() if len(below) == 1 else None
 
 
 def decide(found: dict[str, str | None], gates: dict | None) -> str | None:
@@ -511,7 +563,12 @@ def reads_only(command: str) -> bool:
                 rest = rest[2:]
             if not rest or rest[0] not in RECORDERS[program]:
                 return False
-        elif program not in READERS or program == "find" and any(w.startswith(("-exec", "-ok", "-delete")) for w in rest):
+            # These options run a program or write a file.
+            if any(w.startswith(("-O", "--open-files", "--output", "--ext-diff", "--exec")) for w in rest):
+                return False
+        elif program not in READERS or program == "find" and any(w.startswith(("-exec", "-ok", "-delete", "-fprint", "-fls")) for w in rest):
+            return False
+        elif program in ("sort", "tree", "rg") and any(w.startswith(("-o", "--output", "--pre")) for w in rest):
             return False
     return bool(segments)
 
@@ -571,14 +628,16 @@ def recording_problem(tool_input: dict, text: str, cwd: str, approvals: dict | N
     target = str(tool_input.get("file_path") or tool_input.get("notebook_path") or "")
     if target and not target.endswith("PIPELINE.md"):
         return None  # a gate line in another file records nothing
-    if not (approved_gates_in(text) or overrides_in(text)):
+    if not (approved_gates_in(text) or overrides_in(text) or any(from_older_release(text))):
         return None
     state_dir = _state_dir_for(tool_input, cwd)
     ledger = state_dir / "PIPELINE.md"
     existing = ledger.read_text(encoding="utf-8", errors="replace") if ledger.is_file() else ""
     after = _after(tool_input, existing, text)
-    gates = [g for g in approved_gates_in(after) if g not in approved_gates_in(existing)]
-    overrides = [o for o in overrides_in(after) if o not in overrides_in(existing)]
+    # Old wording counts here too, or a backdated line would unlock a gate.
+    had, has = from_older_release(existing), from_older_release(after)
+    gates = sorted({*approved_gates_in(after), *has[0]} - {*approved_gates_in(existing), *had[0]})
+    overrides = sorted({*overrides_in(after), *has[1]} - {*overrides_in(existing), *had[1]})
     for gate in gates:
         problems = gate_problems(gate, state_dir, existing + "\n" + after)
         if problems:
@@ -626,7 +685,7 @@ def main() -> int:
         target = str(tool_input.get("file_path") or tool_input.get("notebook_path") or "")
         if target and Path(target).suffix.lower() in DOC_SUFFIXES | OTHER_LANGUAGE_SUFFIXES:
             return _emit(None)
-        pipeline = find_pipeline(cwd)
+        pipeline = pipeline_for(tool_input, cwd)
         if command is not None and (managed or pipeline):
             text += "\n" + scripts_run_by(command, cwd)
         # 2b. Red flags: wrong applications the data profile can prove.

@@ -35,8 +35,9 @@ NEGATION = re.compile(r"\b(?:not|don'?t|no|never|wait|hold|stop|reject(?:ed)?|de
 CONDITION = re.compile(r"\b(?:if|unless|until|once|when|after|before|provided|but|except|first|instead|however|only)\b", re.I)
 QUESTION = re.compile(r"^\s*(?:(?:ok(?:ay)?|so|and|but|then)[,\s]+)?(?:is|are|was|were|what|why|how|when|where|which|who|should|shall|"
                       r"can|could|would|will|do|does|did|may|might|explain|tell\s+me|show\s+me|describe)\b", re.I)
-YES = re.compile(r"^\W*(?:yes|yep|yeah|y|approved?|ok(?:ay)?|go(?:\s+(?:ahead|on))?|proceed|continue|lgtm|sounds\s+good|looks\s+good|"
-                 r"confirm(?:ed)?|do\s+it|agreed?|override|sure)\b", re.I)
+YES = re.compile(r"^\W*(?:please\s+|i\s+)?(?:yes|yep|yeah|y|approved?|ok(?:ay)?|go(?:\s+(?:ahead|on))?|proceed|continue|lgtm|"
+                 r"sounds\s+good|looks\s+(?:good|fine)|all\s+good|confirm(?:ed)?|do\s+it|agreed?|override|sure|absolutely|"
+                 r"definitely|perfect|fine|great)\b|^\s*\U0001F44D", re.I)
 ASKS = re.compile(r"\b(?:approv\w*|sign\s+off|proceed|continue|go\s+ahead|move\s+on|pass)\b", re.I)
 GATES = re.compile(r"\b" + _GATES, re.I)
 MAX_YES_WORDS = 12

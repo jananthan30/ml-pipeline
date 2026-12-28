@@ -641,8 +641,8 @@ approved the gate. The hook also reads the local scripts and notebooks a command
 Only you can approve a gate. A second hook records your own reply, such as "approve gate B" or a
 "yes" to "Do you approve Gate B?", in `ml_pipeline/.approvals.json`. A gate line the agent writes
 without that record is denied. To skip ahead, reply "override gate B". An override needs your
-agreement and none of the gate's figures or records. A study started with an older release needs one
-new approval per gate. Set `ML_PIPELINE_REQUIRE_USER_APPROVAL=0` to accept the ledger alone.
+agreement and none of the gate's figures or records. Gates that a study recorded
+with v1.3.0 or earlier keep counting. Set `ML_PIPELINE_REQUIRE_USER_APPROVAL=0` to accept the ledger alone.
 
 Outside a pipeline project the hook looks for a second sign of machine learning before it denies a
 call, and it ignores commands that only read, print or commit text. A `PostToolUse` hook warns when a metric looks too good to be honest or a split

@@ -35,7 +35,8 @@ class Parse(unittest.TestCase):
         self.check("yes", (), ["red flag group-split"], "Do you want to override red flag group-split?")
 
     def test_a_short_yes_answers_the_last_question(self):
-        for reply in ("yes", "Yes!", "ok", "go ahead", "yes, looks great", "Approve (Recommended)", "Yes, continue to training"):
+        for reply in ("yes", "Yes!", "ok", "go ahead", "yes, looks great", "Approve (Recommended)", "Yes, continue to training",
+                      "I approve", "please proceed", "absolutely", "all good", "looks fine to me", "\U0001F44D"):
             self.check(reply, "B", (), ASK)
         self.check("yes", (), (), "Should I also plot the residuals?")
         self.check("yes", (), (), "Do you approve Gate B? Or should I first drop the outliers?")
@@ -44,6 +45,7 @@ class Parse(unittest.TestCase):
     def test_what_is_not_an_approval(self):
         for reply in ("no", "don't approve gate B", "not yet", "is gate B approved?", "what does gate B mean",
                       "approve gate B once you fix the split", "yes but drop income first", "wait", "then we talk about gate B",
+                      "just train it", "ok but why", "great, what is gate B?", "I",
                       "yes " + "and here is a long story " * 5):
             self.check(reply, (), (), ASK)
 
