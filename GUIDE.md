@@ -170,8 +170,11 @@ ml-pipeline run orders.csv --target delivery_hours --time ordered_at --group cus
 ```
 
 - `--time` takes ISO timestamps. It holds out later dates. The guard refuses a split that cuts through an entity when grouping is also required.
-- `--group` keeps an entity entirely within a partition. The launcher recognizes common ID names and unambiguous timestamp columns. Check these guesses in the contract.
-- `--drop` can be repeated. Suspected leakage, IDs, free text and high-cardinality categorical columns are screened out automatically. Review the feature list, since a strong legitimate predictor can also be flagged.
+- `--group` keeps an entity entirely within a partition. The launcher recognizes common ID names and unambiguous timestamp columns. A numeric `response_time` is treated as a measurement. Check these guesses in the contract.
+- `--drop` can be repeated. Suspected leakage, IDs, free text and high-cardinality categorical columns are screened out automatically. The terminal and the report list every column left out with the reason.
+- `--keep` returns a screened column to the predictors, since a strong legitimate predictor can also be flagged. Use it only for values known at prediction time. It can be repeated.
+- `--positive` names the class to score when the target has two classes.
+- A cell such as `?`, `-` or `unknown` counts as missing in a column that otherwise holds numbers.
 - `--objective` supplies context to the reviewer. The CSV path uses the fixed tasks and metrics below. For custom objectives or engineered features, use the [general agent](#start-an-autonomous-study).
 - `--output` names a **new** study directory. A hard stop preserves the existing report and reason. Resolve the issue before starting a new study. Never reuse a consumed test set for tuning.
 
@@ -189,7 +192,7 @@ ml-pipeline run orders.csv --target delivery_hours --time ordered_at --group cus
 
 The default CSV run makes four AI calls on a clean pass. Use `--experiments 4` to let the reviewer request a shallower booster or larger tree leaves and reassess Gate C. The default cap is five AI calls. Use `--max-calls` to set a hard cap and `--timeout` for seconds per call. A refusal, failed check, incomplete review or exhausted budget stops the run. A passing audit never grants permission to deploy.
 
-Continuous numeric targets with more than 20 distinct values use mean absolute error. Binary targets use average precision for the last sorted class. Other classification targets up to 20 classes use macro F1. The agent compares a regularized linear model, shallow boosting and an alternative tree candidate against a dummy reference. Low-cardinality numeric regression, text, images, custom forecasting and less conventional tasks belong in the general workflow.
+Continuous numeric targets with more than 20 distinct values use mean absolute error. Binary targets use average precision for one class, chosen from the training rows and shown in the report: the larger number, the affirmative label such as `yes`, or otherwise the rarer class. Set `--positive` to choose it yourself. Releases up to v1.3.0 always scored the last class in sorted order. Other classification targets up to 20 classes use macro F1. The agent compares a regularized linear model, shallow boosting and an alternative tree candidate against a dummy reference. Low-cardinality numeric regression, text, images, custom forecasting and less conventional tasks belong in the general workflow.
 
 </details>
 
@@ -633,7 +636,16 @@ In Claude Code the plugin ships hooks. Before any command, file write, or notebo
 `PreToolUse` hook scans the code and **denies**: any fitting before Gate A; model training before
 Gate B; evaluating on the test split before Gate C; fitting on the test split, ever. A denied call
 tells the agent exactly which steps are missing — so "just train it" fails closed until you have
-approved the gate. A `PostToolUse` hook warns when a metric looks too good to be honest or a split
+approved the gate. The hook also reads the local scripts and notebooks a command runs.
+
+Only you can approve a gate. A second hook records your own reply, such as "approve gate B" or a
+"yes" to "Do you approve Gate B?", in `ml_pipeline/.approvals.json`. A gate line the agent writes
+without that record is denied. To skip ahead, reply "override gate B". An override needs your
+agreement and none of the gate's figures or records. A study started with an older release needs one
+new approval per gate. Set `ML_PIPELINE_REQUIRE_USER_APPROVAL=0` to accept the ledger alone.
+
+Outside a pipeline project the hook looks for a second sign of machine learning before it denies a
+call, and it ignores commands that only read, print or commit text. A `PostToolUse` hook warns when a metric looks too good to be honest or a split
 ignores class balance or time. And at step 6 the agent switches to `guard.split()` /
 `guard.final_test()`, a small runtime library that drops duplicates, refuses random splits on
 temporal data, and lets the frozen test set be scored exactly once.

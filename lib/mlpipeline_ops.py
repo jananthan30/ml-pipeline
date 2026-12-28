@@ -10,6 +10,7 @@ from pathlib import Path
 
 import joblib
 import mlpipeline_checks as checks
+import mlpipeline_guard as guard
 import numpy as np
 import pandas as pd
 from mlpipeline_checks import artifact, digest, read, require
@@ -38,16 +39,24 @@ def reference(study):
         target=study.y,
         validation=study.metric_fn(study.val[study.y], study.predict(study.best, study.val)),
         classes=None if study.reg else study.classes.tolist(),
+        positive=study.classes.tolist()[study.pos] if study.metric == "average_precision" else None,
         model_sha256=digest(study.retained),
     )
 
 
+SIGMAS = 4  # sampling error a batch may show before a difference counts as drift
+
+
 def drift(name, x, ref):
+    """Compare a batch with training. Small batches vary by chance, so they need a larger difference."""
     alerts = []
-    if abs(x.isna().mean() - ref["missing"]) > 0.1:
+    rate = ref["missing"]
+    chance = SIGMAS * np.sqrt(rate * (1 - rate) / len(x)) + 1 / len(x)
+    if abs(x.isna().mean() - rate) > max(0.1, chance):
         alerts.append(name + " missing rate")
     if ref["numeric"]:
-        if abs(x.mean() - ref["mean"]) > max(0.5 * ref["sd"], 1e-12):
+        seen = max(int(x.notna().sum()), 1)
+        if abs(x.mean() - ref["mean"]) > max(ref["sd"] * max(0.5, SIGMAS / np.sqrt(seen)), 1e-12):
             alerts.append(name + " mean shift")
     elif len(x.dropna()) and (~x.dropna().astype(str).isin(ref["levels"])).mean() > 0.05:
         alerts.append(name + " unseen levels")
@@ -84,16 +93,17 @@ class Runtime:
         alerts = []
         for c, r in cols.items():
             if r["numeric"]:
-                X[c] = pd.to_numeric(X[c], errors="raise").astype(float)
+                X[c] = pd.to_numeric(guard.mask_placeholders(X[c]), errors="raise").astype(float)
                 require(np.isfinite(X[c].dropna()).all(), "nonfinite numeric input")
             else:
                 X[c] = X[c].map(lambda v: str(v) if pd.notna(v) else np.nan)
             alerts += drift(c, X[c], r)
         metric = ref["metric"]
         cls = ref["classes"]
-        pred = (
-            self.model.predict_proba(X)[:, -1] if metric == "average_precision" else self.model.predict(X)
-        )
+        binary = metric == "average_precision"
+        # Studies saved before the scored class was recorded always used the last one.
+        positive = (cls[-1] if ref.get("positive") is None else ref["positive"]) if binary else None
+        pred = self.model.predict_proba(X)[:, cls.index(positive)] if binary else self.model.predict(X)
         alerts += drift("predictions", pd.Series(pred), ref["prediction"])
         score = None
         if y in data:
@@ -106,7 +116,7 @@ class Runtime:
                 score = metrics.mean_absolute_error(pd.to_numeric(truth), pred)
             elif metric == "average_precision":
                 require(truth.nunique() == 2, "average precision needs both classes")
-                score = metrics.average_precision_score(truth == cls[-1], pred)
+                score = metrics.average_precision_score(truth == positive, pred)
             else:
                 score = metrics.f1_score(truth, pred, labels=cls, average="macro", zero_division=0)
             delta = (score - ref["validation"]) * (1 if metric == "mae" else -1)

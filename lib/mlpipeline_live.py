@@ -53,6 +53,13 @@ def render(study, data, titles, active=None):
         f'<span class="{"passed" if g in data["gates"] else ""}">{g} {"✓" if g in data["gates"] else ""}</span>'
         for g in "ABCD"
     )
+    scored = data.get("contract", {}).get("positive_class")
+    if scored is not None:
+        info = data["scored_class"]
+        scored = f"<br>Scored class &nbsp; <b>{esc(scored)}</b> ({esc(info['rule'])}, {info['training_share']:.1%} of training rows)"
+    left_out = "".join(
+        f"<tr><td>{esc(name)}</td><td>{esc(why)}</td></tr>" for name, why in data.get("excluded", {}).items()
+    )
     page = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">{refresh}
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{status} | ML Pipeline</title>
@@ -76,7 +83,8 @@ summary{{cursor:pointer;font-weight:600}}details,nav{{margin:18px 0}}
 <div><section><p>Predict {esc(study.y)} &nbsp; / &nbsp; {label}</p><h1>{status}</h1>
 <progress value="{len(completed)}" max="16" aria-label="Completed steps"></progress><p>{reason}</p>
 <div class="result">Selected model &nbsp; <b>{esc(data.get("selected", "Pending selection"))}</b><br>
-Held-out {metric} &nbsp; <b>{outcome}</b></div>
+Held-out {metric} &nbsp; <b>{outcome}</b>{scored or ""}</div>
+{f"<h2>Columns left out</h2><table><tr><th>Column</th><th>Reason</th></tr>{left_out}</table><p>Use --keep for a column that is known at prediction time.</p>" if left_out else ""}
 {f"<h2>Validation</h2><table><tr><th>Model</th><th>{metric}</th></tr>{rows}</table>" if rows else ""}
 <h2>AI decisions</h2>{log or "<p>Waiting for the first review.</p>"}
 <p>{data["ai_calls"]} AI calls · {data["seconds"]} seconds</p>

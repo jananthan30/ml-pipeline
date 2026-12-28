@@ -1,5 +1,5 @@
 {
-  "description": "ml-pipeline enforcement: deny model training until ml_pipeline/PIPELINE.md records the approved gate",
+  "description": "ml-pipeline enforcement: deny model training until ml_pipeline/PIPELINE.md records a gate the user approved",
   "hooks": {
     "PreToolUse": [
       {
@@ -32,6 +32,27 @@
           {
             "type": "command",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/post_tool_warn.py\"",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "AskUserQuestion",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/record_approval.py\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/record_approval.py\"",
             "timeout": 10
           }
         ]

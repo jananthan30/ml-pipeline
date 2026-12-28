@@ -33,12 +33,24 @@ def _stdin(text: str):
         sys.stdin = old
 
 
-def run(tool_input, pipeline_md=None, tool="Bash", env=None, cwd_sub="", files=None):
-    """Run the hook against a temp project. Returns (decision, reason)."""
+def grants(*texts):
+    """An approvals file in which the user agreed to every gate and override the texts record."""
+    text = "\n".join(str(t) for t in texts if t)
+    return json.dumps({"version": 1, "gates": {g: {} for g in hook.approved_gates_in(text)},
+                       "overrides": {o: {} for o in hook.overrides_in(text)}})
+
+
+def run(tool_input, pipeline_md=None, tool="Bash", env=None, cwd_sub="", files=None, user_agreed=True):
+    """Run the hook against a temp project. Returns (decision, reason).
+
+    ``user_agreed`` stores the user's approval of every gate the ledger or the call records.
+    """
     with tempfile.TemporaryDirectory() as tmp:
         if pipeline_md is not None:
             (Path(tmp) / "ml_pipeline").mkdir(exist_ok=True)
             (Path(tmp) / "ml_pipeline" / "PIPELINE.md").write_text(pipeline_md)
+            if user_agreed:
+                (Path(tmp) / "ml_pipeline" / hook.APPROVALS_FILE).write_text(grants(pipeline_md, *tool_input.values()))
         for rel, data in (files or {}).items():
             path = Path(tmp) / rel
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -51,6 +63,7 @@ def run(tool_input, pipeline_md=None, tool="Bash", env=None, cwd_sub="", files=N
         saved = dict(os.environ)
         os.environ.pop("ML_PIPELINE_ENFORCE", None)
         os.environ.pop("ML_PIPELINE_FILE", None)
+        os.environ.pop("ML_PIPELINE_REQUIRE_USER_APPROVAL", None)
         os.environ.update(env or {})
         out = io.StringIO()
         try:
@@ -322,6 +335,7 @@ class PipelineDiscovery(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "elsewhere.md"
             path.write_text(GATE_AB)
+            (Path(tmp) / hook.APPROVALS_FILE).write_text(grants(GATE_AB))
             decision, _ = run({"command": "clf.fit(X_train, y_train)"}, env={"ML_PIPELINE_FILE": str(path)})
         self.assertEqual(decision, "allow")
 
@@ -344,6 +358,139 @@ class ManagedWorkflow(unittest.TestCase):
                                files={"ml_pipeline/workflow.json": "invalid json"})
         self.assertEqual(decision, "deny")
         self.assertIn("verifier error", reason)
+
+
+OVERRIDE_B_LINE = "- Override: Gate B - user approved training 2026-12-27 - reason: not enough time\n"
+OVERRIDE_C_LINE = "- Override: Gate C - user approved evaluating on the test set 2026-12-27 - reason: demo\n"
+
+
+class RecordingAnOverride(unittest.TestCase):
+    """Issue 16. An override exists for when the gate's artifacts do not, so it never needs them."""
+
+    def ways(self, line):
+        yield "Write", write_md(GATE_A + line)
+        yield "Edit", {"file_path": "./ml_pipeline/PIPELINE.md", "old_string": "# Pipeline\n", "new_string": "# Pipeline\n" + line}
+        yield "Bash", {"command": f"echo '{line.strip()}' >> ml_pipeline/PIPELINE.md"}
+
+    def test_the_line_from_the_denial_message_is_accepted(self):
+        for line in (OVERRIDE_B_LINE, OVERRIDE_C_LINE):
+            for tool, call in self.ways(line):
+                with self.subTest(tool=tool, line=line):
+                    self.assertEqual(run(call, pipeline_md=GATE_A, tool=tool), ("allow", ""))
+
+    def test_the_agent_cannot_grant_it(self):
+        for tool, call in self.ways(OVERRIDE_B_LINE):
+            decision, reason = run(call, pipeline_md=GATE_A, tool=tool, user_agreed=False)
+            self.assertEqual(decision, "deny")
+            self.assertIn("Do you want to override Gate B?" if tool != "Write" else "Do you want to override", reason)
+
+    def test_a_reason_containing_a_negation_still_unlocks(self):
+        self.assertEqual(run({"command": "clf.fit(X_train, y_train)"}, GATE_A + OVERRIDE_B_LINE)[0], "allow")
+        refused = GATE_A + "- Override: Gate B - not agreed yet\n"
+        self.assertEqual(run({"command": "clf.fit(X_train, y_train)"}, refused)[0], "deny")
+
+
+class UserApproval(unittest.TestCase):
+    """A gate line counts only when the user approved that gate."""
+
+    def test_recording_needs_the_user(self):
+        call = write_md(LEDGER_A + "- Gate A: approved 2026-09-16\n")
+        decision, reason = run(call, pipeline_md="", tool="Write", files=ARTIFACTS_A, user_agreed=False)
+        self.assertEqual(decision, "deny")
+        self.assertIn("Do you approve Gate A?", reason)
+
+    def test_an_unapproved_line_unlocks_nothing(self):
+        decision, reason = run({"command": "clf.fit(X_train, y_train)"}, GATE_AB, user_agreed=False)
+        self.assertEqual(decision, "deny")
+        self.assertIn("Do you approve Gate A?", reason)
+
+    def test_the_user_can_opt_out(self):
+        env = {"ML_PIPELINE_REQUIRE_USER_APPROVAL": "0"}
+        self.assertEqual(run({"command": "clf.fit(X_train, y_train)"}, GATE_AB, env=env, user_agreed=False)[0], "allow")
+
+    def test_a_later_line_reopens_a_gate(self):
+        md = GATE_AB + "- Gate B: pending, new data arrived\n"
+        self.assertEqual(run({"command": "clf.fit(X_train, y_train)"}, md)[0], "deny")
+
+    def test_rewriting_the_ledger_does_not_recheck_old_gates(self):
+        self.assertEqual(run(write_md(GATE_A + "- Step 4 done\n"), pipeline_md=GATE_A, tool="Write")[0], "allow")
+
+    def test_the_approvals_file_is_not_the_agents_to_write(self):
+        path = "./ml_pipeline/.approvals.json"
+        self.assertEqual(run({"file_path": path, "content": "{}"}, GATE_A, tool="Write")[0], "deny")
+        self.assertEqual(run({"command": "echo '{}' > ml_pipeline/.approvals.json"}, GATE_A)[0], "deny")
+        self.assertEqual(run({"command": "cat ml_pipeline/.approvals.json"}, GATE_A)[0], "allow")
+
+    def test_a_corrupt_approvals_file_approves_nothing(self):
+        for text in ("oops", "[]", '{"gates": 3}'):
+            files = {"ml_pipeline/.approvals.json": text}
+            self.assertEqual(run({"command": "clf.fit(X_train, y_train)"}, GATE_AB, files=files)[0], "deny")
+
+
+class OrdinaryWork(unittest.TestCase):
+    """The plugin is on in every project, so it must stay out of work that trains nothing."""
+
+    def allowed(self, tool_input, tool="Bash", **kwargs):
+        with self.subTest(call=str(tool_input)[:70]):
+            self.assertEqual(run(tool_input, tool=tool, **kwargs), ("allow", ""))
+
+    def test_other_languages(self):
+        self.allowed({"file_path": "/x/term.ts", "content": "fitAddon.fit();"}, "Write")
+        self.allowed({"file_path": "/x/map.js", "content": "map.fit(bounds)"}, "Write")
+
+    def test_python_that_is_not_machine_learning(self):
+        for code in ("layout.fit(widget)", "assert rules.evaluate(test_case) == 3", "register.fit()", "judge.score(test_result)"):
+            self.allowed({"file_path": "/x/tool.py", "content": code}, "Write")
+
+    def test_reading_and_committing_text(self):
+        body = 'git commit -m "$(cat <<\'EOF\'\nExplain "model.fit(X_train, y_train)" and `clf.score(X_test, y_test)`\n\nEOF\n)"'
+        for command in ("grep -rn 'model.fit(X_train' src/ 2>/dev/null | head -5", "git add -A && git commit -m 'use model.fit(X, y)'",
+                        "git -C repo log --grep 'clf.fit(X_train)'", "gh pr create --body 'calls model.fit(X, y)'", body):
+            self.allowed({"command": command})
+            self.allowed({"command": command}, pipeline_md="- Gate A: todo\n")
+
+    def test_reading_or_committing_a_gate_line_records_nothing(self):
+        for command in ("grep 'Gate B: approved' ml_pipeline/PIPELINE.md", "git commit -m 'Gate B: approved 2026-12-27'"):
+            self.allowed({"command": command}, pipeline_md=GATE_A, user_agreed=False)
+
+    def test_a_reader_in_front_does_not_hide_training(self):
+        for command in ("cat notes.txt && python -c 'clf.fit(X, y)'", "echo 'clf.fit(X, y)' | python", "echo 'clf.fit(X, y)' > train.py",
+                        "echo 'clf.fit(X, y)' >| train.py", 'echo "$(python -c \'clf.fit(X, y)\')"', "git bisect run python -c 'clf.fit(X, y)'",
+                        "find . -name '*.x' -exec python -c 'clf.fit(X, y)' {} +", "cat <<EOF | python\nclf.fit(X, y)\nEOF"):
+            with self.subTest(command=command):
+                self.assertEqual(run({"command": command})[0], "deny")
+
+
+class TrainingThatUsedToSlipThrough(unittest.TestCase):
+    def test_cross_validation_trains(self):
+        for code in ("lgb.cv(params, dtrain)", "xgb.cv(params, dtrain)", "cross_val_score(LogisticRegression(), X, y)"):
+            with self.subTest(code=code):
+                self.assertEqual(run({"command": f"python -c '{code}'"}, GATE_A)[0], "deny")
+                self.assertEqual(run({"command": f"python -c '{code}'"}, GATE_AB)[0], "allow")
+
+    def test_other_names_for_the_test_split(self):
+        for code in ("model.score(X_holdout, y_holdout)", "model.predict(X_te)", "guard.final_test(model.predict, frozen)",
+                     "brier_score_loss(y_test, p)"):
+            with self.subTest(code=code):
+                decision, reason = run({"command": f"python -c '{code}'"}, GATE_AB)
+                self.assertEqual(decision, "deny")
+                self.assertIn("Gate C", reason)
+                self.assertEqual(run({"command": f"python -c '{code}'"}, GATE_ABC)[0], "allow")
+
+    def test_settings_are_not_the_test_split(self):
+        self.assertEqual(run({"command": "python -c 'cross_val_score(clf, X, y, cv=ShuffleSplit(test_size=0.2))'"}, GATE_AB)[0], "allow")
+
+    def test_a_script_is_judged_by_what_it_contains(self):
+        files = {"train.py": "clf.fit(X_train, y_train)", "go.sh": "python train.py\n", "plot.py": "print(1)",
+                 "nb.ipynb": json.dumps({"cells": [{"cell_type": "code", "source": ["clf.fit(X_train, y_train)"]}]})}
+        for command in ("python train.py", "uv run python train.py", "python -m train", "bash go.sh", "./go.sh",
+                        "jupyter nbconvert --execute nb.ipynb"):
+            with self.subTest(command=command):
+                self.assertEqual(run({"command": command}, GATE_A, files=files)[0], "deny")
+                self.assertEqual(run({"command": command}, GATE_AB, files=files)[0], "allow")
+        self.assertEqual(run({"command": "python plot.py"}, GATE_A, files=files)[0], "allow")
+        # Without a pipeline this project never opted in.
+        self.assertEqual(run({"command": "python train.py"}, files=files)[0], "allow")
 
 
 class FailOpen(unittest.TestCase):

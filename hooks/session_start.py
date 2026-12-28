@@ -24,6 +24,7 @@ def main() -> int:
         f"playbook at {os.path.join(root, 'skills', 'ml-pipeline', 'references', 'model-selection.md')} (read at step 3 "
         f"and before Gate B); canary dataset generator at {os.path.join(lib, 'mlpipeline_canary.py')} "
         "(use verdict() for the sampling tolerance). "
+        "End each gate report by asking exactly 'Do you approve Gate X?'; the user's yes is recorded and unlocks the gate. "
         f"For an explicitly requested managed study use {os.path.join(lib, 'mlpipeline_agent.py')}."
     )
     print(json.dumps({"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": context}}))

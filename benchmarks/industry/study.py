@@ -8,7 +8,8 @@ from pathlib import Path
 
 import joblib
 import mlpipeline_csv as csv
-from mlpipeline_csv import digest
+import pandas as pd
+from mlpipeline_csv import digest, guard
 from tasks import TASKS, prepare
 
 
@@ -21,6 +22,10 @@ def start(name, root):
     path, y, time, group = prepare(Path.cwd(), name)
     args = csv.parse(["run", str(path), "--target", y])
     args.time, args.group = time, group
+    # The published comparison scored the last sorted class for every arm.
+    labels = guard.numbers_or_text(pd.read_csv(path, dtype=str)[y].dropna())
+    if labels.nunique() == 2:
+        args.positive = str(labels.max())
     w = csv.Study(args, root)
     w.note("# " + name + " · AI reviewed paired study")
     w.summary["sha256"] = digest(Path("data") / path.name)

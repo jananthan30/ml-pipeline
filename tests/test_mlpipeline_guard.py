@@ -163,6 +163,32 @@ class Profile(unittest.TestCase):
         self.assertEqual(kinds["patient_id"], "id")
         self.assertEqual(kinds["admitted_at"], "datetime")
 
+    def test_measurements_are_not_ids(self):
+        rng = np.random.default_rng(5)
+        n = 600
+        df = pd.DataFrame({
+            "income": rng.choice(np.arange(20_000, 200_000), n, replace=False),     # unique integers, a measurement
+            "population": rng.integers(1_000, 9_000_000, n).astype(float),
+            "row": rng.permutation(n),                                               # a counter under any name
+            "account_number": rng.choice(np.arange(10**7, 10**8), n, replace=False),
+            "customerID": rng.choice(np.arange(10**7, 10**8), n, replace=False),
+            "y": rng.integers(0, 2, n),
+        })
+        for frame_ in (df, df.sample(frac=0.6, random_state=1)):
+            kinds = {c: i["kind"] for c, i in guard.profile(frame_, target="y", state_dir=self.state)["columns"].items()}
+            self.assertEqual({c for c, k in kinds.items() if k == "id"}, {"row", "account_number", "customerID"})
+            self.assertEqual({kinds["income"], kinds["population"]}, {"numeric"})
+
+    def test_names(self):
+        for name in ("id", "ID", "customer_id", "customerID", "CustomerId", "CUSTOMER_ID", "userid", "ORDERID", "site-id"):
+            self.assertTrue(guard.id_name(name), name)
+        for name in ("PAID", "paid", "valid", "malic_acid", "COVID", "idle", "humid"):
+            self.assertFalse(guard.id_name(name), name)
+        for name in ("final_status", "FinalStatus", "discharge_outcome", "testresult", "days_after", "total_y"):
+            self.assertTrue(guard._leak_name(name), name)
+        for name in ("aftermarket_price", "factual", "y_position", "age"):
+            self.assertFalse(guard._leak_name(name), name)
+
     def test_shape_target_and_file(self):
         p = guard.profile(self._df(), target="y", time_col="admitted_at", state_dir=self.state)
         self.assertEqual(p["shape"]["n_rows"], 1000)

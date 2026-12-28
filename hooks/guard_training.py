@@ -2,8 +2,10 @@
 """PreToolUse hook: no model training until the pipeline gates say so.
 
 Claude Code runs this before each matched tool call and pipes the call to stdin as
-JSON. Every string in ``tool_input`` is scanned for fitting/training calls, and the
-call is denied unless ``ml_pipeline/PIPELINE.md`` records the gate that unlocks it:
+JSON. Every string in ``tool_input`` is scanned for fitting/training calls, together with
+the local scripts a shell command runs. The call is denied unless ``ml_pipeline/PIPELINE.md``
+records the gate that unlocks it AND the user approved that gate, as recorded by
+``record_approval.py`` in ``ml_pipeline/.approvals.json``:
 
     no gate approved  ->  nothing is fit; the data is still being understood
     Gate A approved   ->  preprocessing fits (scalers, encoders, imputers) allowed
@@ -11,8 +13,12 @@ call is denied unless ``ml_pipeline/PIPELINE.md`` records the gate that unlocks 
     Gate C approved   ->  evaluating on the test split allowed (once, at step 14)
     always            ->  fitting on the test split is denied
 
-Managed workflows fail closed. Manual sessions report unexpected hook errors. Set
-``ML_PIPELINE_ENFORCE=0`` to switch it off for projects that are not ML pipelines.
+The plugin runs in every project. Where no pipeline exists, only calls that show other signs of
+machine learning are denied, and commands that merely read or print text are never scanned.
+
+Managed workflows fail closed and take their gates from workflow.json. Manual sessions report
+unexpected hook errors. The user sets ``ML_PIPELINE_ENFORCE=0`` to switch the hook off, or
+``ML_PIPELINE_REQUIRE_USER_APPROVAL=0`` to accept gate lines without a recorded approval.
 Stdlib only; no subprocesses, no network.
 """
 from __future__ import annotations
@@ -20,12 +26,19 @@ from __future__ import annotations
 import json
 import os
 import re
+import shlex
 import sys
 from pathlib import Path
 
 PIPELINE_REL = Path("ml_pipeline") / "PIPELINE.md"
 SEARCH_UP = 4  # look in cwd and this many parent directories
 DOC_SUFFIXES = {".md", ".markdown", ".rst", ".txt", ".json", ".yaml", ".yml", ".toml", ".cfg", ".ini"}
+# Fitting a map to its bounds or a terminal to its window is not model training.
+OTHER_LANGUAGE_SUFFIXES = {
+    ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".vue", ".svelte", ".html", ".htm", ".css", ".scss", ".java",
+    ".kt", ".go", ".rs", ".c", ".h", ".cc", ".cpp", ".hpp", ".cs", ".swift", ".rb", ".php", ".dart", ".lua", ".sql",
+}
+APPROVALS_FILE = ".approvals.json"
 SKIP_KEYS = {"old_string", "file_path", "path", "notebook_path", "description", "url", "pattern", "glob", "cwd"}
 SNIPPET = 80
 
@@ -34,16 +47,20 @@ SNIPPET = 80
 FIT_CALL = re.compile(r"(?:\b([A-Za-z_]\w*)\s*(?:\([^()]*\))?)?\.fit(?:_transform|_predict)?\s*\(")
 # APIs that only ever train models.
 TRAIN_API = re.compile(
-    r"\b(?:xgb|xgboost|lgb|lightgbm)\.train\s*\(|\btrainer\.train\s*\(|\bTrainer\s*\(|"
-    r"\.fit_generator\s*\(|\.fit_one_cycle\s*\(|\bloss\.backward\s*\(|\boptimizer\.step\s*\("
+    r"\b(?:xgb|xgboost|lgb|lightgbm|catboost)\.(?:train|cv)\s*\(|\btrainer\.train\s*\(|\bTrainer\s*\(|"
+    r"\.fit_generator\s*\(|\.fit_one_cycle\s*\(|\bloss\.backward\s*\(|\boptimizer\.step\s*\(|"
+    # These fit a model for every fold.
+    r"\b(?:cross_val_score|cross_validate|cross_val_predict|learning_curve|validation_curve|"
+    r"permutation_test_score)\s*\("
 )
 # Evaluating a model: predict/score methods and the usual sklearn metric functions.
 EVAL_CALL = re.compile(
-    r"(?:\.(?:predict|predict_proba|decision_function|score|evaluate)|"
+    r"(?:\.(?:predict|predict_proba|predict_log_proba|decision_function|score|evaluate)|(?<!def )\bfinal_test|"
     r"\b(?:accuracy_score|balanced_accuracy_score|roc_auc_score|average_precision_score|f1_score|"
     r"precision_score|recall_score|log_loss|mean_squared_error|mean_absolute_error|"
     r"root_mean_squared_error|r2_score|classification_report|confusion_matrix|cross_val_score|"
-    r"cross_validate))\s*\("
+    r"cross_validate|matthews_corrcoef|brier_score_loss|cohen_kappa_score|"
+    r"mean_absolute_percentage_error))\s*\("
 )
 ESTIMATOR = re.compile(
     r"\b\w*(?:Classifier|Regressor|Regression|Ridge|Lasso|ElasticNet|SVC|SVR|NB|KNeighbors|MLP|"
@@ -59,22 +76,44 @@ TRANSFORMER_VAR = re.compile(
     r"svd|preproc|preprocessor|prep|ct|transformer|selector|poly|binner|pipe_prep)\w*$",
     re.I,
 )
-TEST_SPLIT = re.compile(r"\b(?:\w+_test|test_\w+|test)\b")
+# test_size=0.2 is a setting, not the test split.
+TEST_SPLIT = re.compile(
+    r"\b(?:\w+_test|test_(?!(?:size|ratio|frac\w*|split|fold\w*|index|idx)\b)\w+|test|\w*hold_?out\w*|"
+    r"[A-Za-z]+_te|te_[A-Za-z]+|\w+_tst)\b"
+)
 COMMENT = re.compile(r"#[^\n]*")
 
+# Outside a pipeline project a bare .fit( or .evaluate( proves nothing. Look for a second sign.
+ML_LIBRARY = re.compile(
+    r"\b(?:sklearn|xgboost|xgb|lightgbm|lgb|catboost|torch|tensorflow|keras|statsmodels|transformers|autogluon|"
+    r"flaml|fastai|lightning|prophet)\b"
+)
+ML_RECEIVER = re.compile(
+    r"^(?:\w*model|\w*clf|\w*classifier|reg|\w*regressor|\w*estimator|pipe|\w*pipeline|net|learner|"
+    r"booster|bst|gbm|rf|lr|svm|knn|automl)(?:_\w+|\d*)$", re.I
+)
+ML_ARGS = re.compile(
+    r"\b(?:X|X_\w+|y_\w+|\w*train\w*|df_test|test_(?:df|data|dataset|set|ds|loader|x|y|features|labels)|"
+    r"\w*hold_?out\w*)\b"
+)
+ML_METHOD = re.compile(r"\.(?:predict_proba|predict_log_proba|decision_function)\s*\(|^\w+\s*\(")
+
 # ------------------------------------------------------------------ gate state
-GATE_LINE = re.compile(r"^.*\bgate\s*[\[(]?([abcd])\b.*$", re.I | re.M)
-APPROVED = re.compile(r"\b(?:approved|approved-gate|overridden|override)\b", re.I)
+# A ledger line starts the line, or follows the quote in `echo '- Gate A: approved ...' >> PIPELINE.md`.
+_LINE = r"(?:^|(?<=['\"]))[ \t]*(?:[-*][ \t]*)?(?:\[[xX]\][ \t]*)?\**"
+GATE_LINE = re.compile(_LINE + r"Gate[ \t]+([A-D])\**[ \t]*:\**[ \t]*([^\n]*)", re.I | re.M)
+OVERRIDE_LINE = re.compile(
+    _LINE + r"Override\**[ \t]*:\**[ \t]*(gate[ \t]+[a-d]|red[ \t]+flag[ \t]+[a-z][a-z-]*[a-z]|final[ \t]+test)\b([^\n]*)",
+    re.I | re.M,
+)
 NEGATED = re.compile(r"\b(?:not|pending|awaiting|waiting|todo|unapproved|blocked|in progress)\b", re.I)
-OVERRIDE_LINE = re.compile(r"^.*\boverrid(?:e|den)\b.*\b(?:train|training|model|models|gate\s*b)\b.*$", re.I | re.M)
-OVERRIDE_C_LINE = re.compile(r"^.*\boverrid(?:e|den)\b.*\b(?:gate\s*c|final test|test set)\b.*$", re.I | re.M)
 
 # ------------------------------------------------------------------ messages
 NO_PIPELINE_MSG = (
     "ml-pipeline: model training detected ({0!r}) but there is no ml_pipeline/PIPELINE.md. "
     "Training starts at step 1, not step 10 - run the ml-pipeline skill: inspect the data, do EDA, "
     "define the prediction problem, and get the user's approval at Gate A. "
-    "Not an ML project? Set ML_PIPELINE_ENFORCE=0."
+    "Not an ML project? The user can set ML_PIPELINE_ENFORCE=0."
 )
 GATE_A_MSG = (
     "ml-pipeline: nothing is fit before Gate A ({0!r}). Finish steps 1-3 (data inspection, EDA, "
@@ -84,18 +123,29 @@ GATE_A_MSG = (
 GATE_B_MSG = (
     "ml-pipeline: model training is locked until Gate B ({0!r}). Finish steps 4-8 (cleaning, "
     "engineering, split, features, preprocessing), get the user's explicit approval, and record "
-    "`Gate B: approved YYYY-MM-DD` in ml_pipeline/PIPELINE.md. If the user explicitly chose to skip "
-    "ahead, record `Override: Gate B - user approved training YYYY-MM-DD - reason: ...` instead."
+    "`Gate B: approved YYYY-MM-DD` in ml_pipeline/PIPELINE.md. If the user wants to skip ahead, explain the "
+    "risk and ask `Do you want to override Gate B?`. After a yes, record "
+    "`Override: Gate B - user approved training YYYY-MM-DD - reason: ...` instead."
 )
 GATE_C_MSG = (
     "ml-pipeline: evaluating on the test split is locked until Gate C ({0!r}). The test set is touched "
     "exactly once, at step 14, after the user approves Gate C - tune and select on validation only. "
-    "Record `Gate C: approved YYYY-MM-DD` in ml_pipeline/PIPELINE.md first, or, if the user explicitly "
-    "chose otherwise, `Override: Gate C - user approved evaluating on the test set YYYY-MM-DD - reason: ...`."
+    "Record `Gate C: approved YYYY-MM-DD` in ml_pipeline/PIPELINE.md first. If the user wants otherwise, ask "
+    "`Do you want to override Gate C?`. After a yes, record "
+    "`Override: Gate C - user approved evaluating on the test set YYYY-MM-DD - reason: ...`."
 )
 TEST_MSG = (
     "ml-pipeline: this fits on the test split ({0!r}). The test set is touched exactly once, at "
     "step 14, and is never fit on. Fit on the training split only."
+)
+
+NO_PROOF_MSG = (
+    "ml-pipeline: the user has not {1} {0} yet. Show them what was done and ask `{2}` in chat. "
+    "A yes is recorded automatically, then this works. A gate recorded by an older plugin version needs one new yes."
+)
+STATE_MSG = (
+    "ml-pipeline: {0} is written by the guard library and by the user's own replies, never by hand. "
+    "Ask the user in chat instead."
 )
 
 # ------------------------------------------------------------------ gate recording
@@ -116,13 +166,44 @@ GATE_RECORD_MSG = "ml-pipeline: Gate {0} can't be recorded: {1}."
 
 
 def approved_gates_in(text: str) -> list[str]:
-    """Gate letters that ``text`` records as approved (non-negated lines only)."""
-    gates = []
+    """Gate letters that ``text`` records as approved. The last line about a gate decides."""
+    status = {}
     for match in GATE_LINE.finditer(text):
-        line = match.group(0)
-        if APPROVED.search(line) and not NEGATED.search(line):
-            gates.append(match.group(1).upper())
-    return gates
+        status[match.group(1).upper()] = (
+            re.match(r"(?:approved|overridden)\b", match.group(2), re.I) and not NEGATED.search(match.group(2)))
+    return [gate for gate, approved in status.items() if approved]
+
+
+def overrides_in(text: str) -> list[str]:
+    """Targets of the override lines in ``text``: 'gate b', 'red flag group-split', 'final test'."""
+    return [" ".join(m.group(1).lower().split()) for m in OVERRIDE_LINE.finditer(text)
+            if not NEGATED.search(re.split(r"\breason\s*:", m.group(2), flags=re.I)[0])]
+
+
+# ------------------------------------------------------------------ the user's own approvals
+def load_approvals(state_dir: Path) -> dict | None:
+    """What the user approved. None means recorded approvals are not required."""
+    if os.environ.get("ML_PIPELINE_REQUIRE_USER_APPROVAL", "1").strip().lower() in {"0", "false", "off", "no"}:
+        return None
+    try:
+        data = json.loads((state_dir / APPROVALS_FILE).read_text(encoding="utf-8"))
+        return {"gates": set(data["gates"]), "overrides": set(data["overrides"])}
+    except (OSError, ValueError, KeyError, TypeError):
+        return {"gates": set(), "overrides": set()}
+
+
+def unproven(gates: list[str], overrides: list[str], approvals: dict | None) -> str | None:
+    """Why these ledger lines do not count yet, or None when the user stands behind all of them."""
+    if approvals is None:
+        return None
+    for gate in gates:
+        if gate not in approvals["gates"]:
+            return NO_PROOF_MSG.format(f"Gate {gate}", "approved", f"Do you approve Gate {gate}?")
+    for what in overrides:
+        if what not in approvals["overrides"]:
+            name = "Gate " + what[-1].upper() if what.startswith("gate") else what
+            return NO_PROOF_MSG.format(name, "agreed to override", f"Do you want to override {name}?")
+    return None
 
 
 def rationale_missing(text: str) -> list[str]:
@@ -188,8 +269,8 @@ RED_FLAGS = [
      "the minority class is {minority_pct} of rows, so accuracy rewards ignoring it - select on average_precision, f1, or balanced_accuracy"),
 ]
 RESAMPLE = re.compile(r"fit_resample\s*\(([^)]*)\)")
-OVERRIDE_FLAG = re.compile(r"^.*\boverrid(?:e|den)\b.*\bred flag\s+([a-z-]+)\b.*$", re.I | re.M)
-RED_FLAG_MSG = "ml-pipeline: red flag {0}: {1}. Override with '- Override: red flag {0} - ...' in ml_pipeline/PIPELINE.md."
+RED_FLAG_MSG = ("ml-pipeline: red flag {0}: {1}. If the user prefers it anyway, ask `Do you want to override red flag {0}?`. "
+                "After a yes, record '- Override: red flag {0} - ...' in ml_pipeline/PIPELINE.md.")
 
 
 def _load_profile(state_dir: Path) -> dict | None:
@@ -202,8 +283,10 @@ def _load_profile(state_dir: Path) -> dict | None:
         return None
 
 
-def overridden_flags(markdown: str) -> set[str]:
-    return {m.group(1).lower() for m in OVERRIDE_FLAG.finditer(markdown) if not NEGATED.search(m.group(0))}
+def overridden_flags(markdown: str, approvals: dict | None = None) -> set[str]:
+    """Red flags the ledger overrides, limited to those the user agreed to when ``approvals`` is given."""
+    return {what[len("red flag "):] for what in overrides_in(markdown)
+            if what.startswith("red flag ") and not unproven([], [what], approvals)}
 
 
 def red_flag(code: str, traits: dict, overrides: set[str]) -> str | None:
@@ -271,15 +354,27 @@ def _classify(receiver: str, before: str, args: str) -> str:
     return "model"
 
 
-def analyse(text: str) -> dict[str, str | None]:
-    """First matching snippet for each kind of finding, or None."""
+def _looks_like_ml(receiver: str, call: str, args: str, library: bool) -> bool:
+    return bool(library or ML_RECEIVER.match(receiver) or ESTIMATOR.search(receiver) or TRANSFORMER.search(receiver)
+                or ML_ARGS.search(args) or ML_METHOD.search(call))
+
+
+def analyse(text: str, strict: bool = True) -> dict[str, str | None]:
+    """First matching snippet for each kind of finding, or None.
+
+    ``strict`` counts every unknown receiver as a model. Without it a call needs a second sign of
+    machine learning: a library, an estimator, a model-like name or X/y/train arguments.
+    """
     code = COMMENT.sub("", text)
+    library = strict or bool(ML_LIBRARY.search(code) or ESTIMATOR.search(code))
     found: dict[str, str | None] = {"model": None, "transformer": None, "fit_on_test": None, "eval_on_test": None}
     api = TRAIN_API.search(code)
     if api:
         found["model"] = api.group(0)
     for match in FIT_CALL.finditer(code):
         args = _args(code, match.end())
+        if not _looks_like_ml(match.group(1) or "", "", args, library):
+            continue
         snippet = code[match.start(): match.end() + len(args) + 1][:SNIPPET]
         if TEST_SPLIT.search(args) and found["fit_on_test"] is None:
             found["fit_on_test"] = snippet
@@ -288,24 +383,22 @@ def analyse(text: str) -> dict[str, str | None]:
             found[kind] = snippet
     for match in EVAL_CALL.finditer(code):
         args = _args(code, match.end())
-        if TEST_SPLIT.search(args) and found["eval_on_test"] is None:
+        receiver = re.search(r"\w*$", code[max(0, match.start() - 80): match.start()]).group(0)
+        if not _looks_like_ml(receiver, match.group(0), args, library):
+            continue
+        if (TEST_SPLIT.search(args) or match.group(0).startswith("final_test")) and found["eval_on_test"] is None:
             found["eval_on_test"] = code[match.start(): match.end() + len(args) + 1][:SNIPPET]
     return found
 
 
-def gate_state(markdown: str) -> dict[str, bool]:
-    """Which gates PIPELINE.md records as approved. A negated line never counts."""
-    state = {"A": False, "B": False, "C": False, "D": False, "override": False, "override_c": False}
-    for match in GATE_LINE.finditer(markdown):
-        line = match.group(0)
-        if APPROVED.search(line) and not NEGATED.search(line):
-            state[match.group(1).upper()] = True
-    for match in OVERRIDE_LINE.finditer(markdown):
-        if not NEGATED.search(match.group(0)):
-            state["override"] = True
-    for match in OVERRIDE_C_LINE.finditer(markdown):
-        if not NEGATED.search(match.group(0)):
-            state["override_c"] = True
+def gate_state(markdown: str, approvals: dict | None = None) -> dict:
+    """Which gates count: recorded in PIPELINE.md and, when ``approvals`` is given, approved by the user."""
+    gates, overrides = approved_gates_in(markdown), overrides_in(markdown)
+    state = {gate: gate in gates and not unproven([gate], [], approvals) for gate in "ABCD"}
+    state["override"] = "gate b" in overrides and not unproven([], ["gate b"], approvals)
+    state["override_c"] = "gate c" in overrides and not unproven([], ["gate c"], approvals)
+    # Explains a locked gate that the ledger already claims.
+    state["unproven"] = unproven(gates, [o for o in overrides if o in ("gate b", "gate c")], approvals)
     return state
 
 
@@ -325,8 +418,14 @@ def find_pipeline(cwd: str) -> Path | None:
     return None
 
 
-def decide(found: dict[str, str | None], gates: dict[str, bool] | None) -> str | None:
+def decide(found: dict[str, str | None], gates: dict | None) -> str | None:
     """A denial reason, or None to allow. ``gates`` is None when no PIPELINE.md exists."""
+    reason = _locked(found, gates)
+    waiting = gates.get("unproven") if gates and reason and not found["fit_on_test"] else None
+    return waiting or reason
+
+
+def _locked(found: dict[str, str | None], gates: dict | None) -> str | None:
     if found["fit_on_test"]:
         return TEST_MSG.format(found["fit_on_test"])
     if found["eval_on_test"] and not (gates and (gates["C"] or gates["override_c"])):
@@ -373,6 +472,130 @@ def managed_gates(path: Path):
     return gates
 
 
+# ------------------------------------------------------------------ shell commands
+READERS = {"cat", "less", "more", "head", "tail", "ls", "grep", "egrep", "fgrep", "rg", "ag", "wc", "jq", "diff", "sort",
+           "uniq", "cut", "nl", "file", "stat", "tree", "echo", "printf", "pwd", "cd", "which", "find", "true"}
+RECORDERS = {"git": {"add", "commit", "status", "diff", "log", "show", "grep", "blame", "push", "pull", "fetch", "branch",
+                     "tag", "rev-parse"},
+             "gh": {"pr", "issue", "release", "repo", "search"}}
+MESSAGE = re.compile(r"\$\(\s*cat\s*<<-?\s*'(\w+)'\n.*?\n[ \t]*\1[ \t]*\n?\s*\)", re.S)
+
+
+def _segments(command: str) -> list[list[str]]:
+    """Words of each simple command. Raises ValueError when the quoting cannot be read."""
+    lexer = shlex.shlex(command, posix=True, punctuation_chars="();<>|&\n")
+    lexer.whitespace, lexer.whitespace_split, lexer.commenters = " \t\r", True, ""
+    segments, words = [], []
+    for token in lexer:
+        if token and set(token) <= set("();|&\n"):
+            segments.append(words)
+            words = []
+        else:
+            words.append(token)
+    return [s for s in [*segments, words] if s]
+
+
+def reads_only(command: str) -> bool:
+    """Every program only reads, prints or records text, so a mention of model.fit() runs nothing."""
+    command = re.sub(r"\d?>{1,2}\s*/dev/null|\d>&\d", " ", MESSAGE.sub("message", command))
+    try:
+        segments = _segments(command)
+    except ValueError:
+        return False
+    for words in segments:
+        if any("$(" in w or "`" in w or set(w) <= set("();<>|&\n") for w in words):
+            return False
+        program, rest = words[0], words[1:]
+        if program in RECORDERS:
+            if program == "git" and rest[:1] == ["-C"]:
+                rest = rest[2:]
+            if not rest or rest[0] not in RECORDERS[program]:
+                return False
+        elif program not in READERS or program == "find" and any(w.startswith(("-exec", "-ok", "-delete")) for w in rest):
+            return False
+    return bool(segments)
+
+
+RUNNERS = re.compile(r"^(?:python[\d.]*|ipython|uv|uvx|poetry|pipenv|conda|marimo|jupyter|papermill|torchrun|accelerate|"
+                     r"bash|sh|zsh|source|\.|nohup|time|env)$")
+MAX_SCRIPT_BYTES = 2_000_000
+
+
+def scripts_run_by(command: str, cwd: str, depth: int = 2) -> str:
+    """Source of the local scripts and notebooks a command runs. The plugin's own files are skipped."""
+    base, plugin, sources = Path(cwd or "."), Path(__file__).resolve().parents[1], []
+    try:
+        segments = _segments(command)
+    except ValueError:
+        return ""
+    for words in segments:
+        if words[0] == "cd" and len(words) > 1:
+            base = base / os.path.expanduser(words[1])
+            continue
+        if not any(RUNNERS.match(Path(w).name) for w in words) and "/" not in words[0]:
+            continue
+        names = [w for w in words if Path(w).suffix.lower() in (".py", ".ipynb", ".sh")]
+        names += [b.replace(".", "/") + ".py" for a, b in zip(words, words[1:]) if a == "-m"]
+        for name in names:
+            path = (base / os.path.expanduser(name)).resolve()
+            try:
+                if (not path.is_file() or path.stat().st_size > MAX_SCRIPT_BYTES or path.is_relative_to(plugin)
+                        or path.name == "guard.py" and path.parent.name == "ml_pipeline"):
+                    continue
+                source = path.read_text(encoding="utf-8", errors="replace")
+                if path.suffix.lower() == ".ipynb":
+                    cells = json.loads(source)["cells"]
+                    source = "\n".join("".join(c["source"]) for c in cells if c["cell_type"] == "code")
+                sources.append(source)
+                if path.suffix.lower() == ".sh" and depth:
+                    sources.append(scripts_run_by(source, str(base), depth - 1))
+            except (OSError, ValueError, KeyError, TypeError):
+                continue
+    return "\n".join(sources)
+
+
+def _after(tool_input: dict, existing: str, text: str) -> str:
+    """PIPELINE.md as it would read after this call."""
+    if isinstance(tool_input.get("content"), str):
+        return tool_input["content"]
+    edits = [tool_input, *(e for e in tool_input.get("edits") or [] if isinstance(e, dict))]
+    pairs = [(e.get("old_string"), e.get("new_string")) for e in edits]
+    pairs = [(old, new) for old, new in pairs if isinstance(old, str) and isinstance(new, str)]
+    for old, new in pairs:
+        existing = existing.replace(old, new) if old else existing + "\n" + new
+    return existing if pairs else existing + "\n" + text
+
+
+def recording_problem(tool_input: dict, text: str, cwd: str, approvals: dict | None) -> str | None:
+    """Why this call may not add its gate or override lines to PIPELINE.md. Lines already there are not re-checked."""
+    target = str(tool_input.get("file_path") or tool_input.get("notebook_path") or "")
+    if target and not target.endswith("PIPELINE.md"):
+        return None  # a gate line in another file records nothing
+    if not (approved_gates_in(text) or overrides_in(text)):
+        return None
+    state_dir = _state_dir_for(tool_input, cwd)
+    ledger = state_dir / "PIPELINE.md"
+    existing = ledger.read_text(encoding="utf-8", errors="replace") if ledger.is_file() else ""
+    after = _after(tool_input, existing, text)
+    gates = [g for g in approved_gates_in(after) if g not in approved_gates_in(existing)]
+    overrides = [o for o in overrides_in(after) if o not in overrides_in(existing)]
+    for gate in gates:
+        problems = gate_problems(gate, state_dir, existing + "\n" + after)
+        if problems:
+            return GATE_RECORD_MSG.format(gate, "; ".join(problems))
+    return unproven(gates, overrides, approvals)
+
+
+def state_violation(tool_input: dict, command: str | None, state_dir: Path) -> str | None:
+    """The approvals file is evidence of what the user said, so the agent may read it and never write it."""
+    target = Path(str(tool_input.get("file_path") or tool_input.get("path") or "")).name
+    if target == APPROVALS_FILE:
+        return STATE_MSG.format(APPROVALS_FILE)
+    if command and state_dir.is_dir() and re.search(r"\.approvals\.json|\brecord_approval\b", command):
+        return STATE_MSG.format(APPROVALS_FILE)
+    return None
+
+
 def main() -> int:
     managed = False
     try:
@@ -387,18 +610,25 @@ def main() -> int:
         if managed:
             gates = managed_gates(workflow)
         text = "\n".join(_strings(tool_input))
-        # 1. Recording a gate: that gate's artifacts must already exist.
-        for gate in approved_gates_in(text):
-            state_dir = _state_dir_for(tool_input, cwd)
-            pipeline_md = state_dir / "PIPELINE.md"
-            existing = pipeline_md.read_text(encoding="utf-8", errors="replace") if pipeline_md.is_file() else ""
-            problems = gate_problems(gate, state_dir, existing + "\n" + text)
-            if problems:
-                return _emit(GATE_RECORD_MSG.format(gate, "; ".join(problems)))
-        # 2. Prose files are not code.
-        target = str(tool_input.get("file_path") or tool_input.get("notebook_path") or "")
-        if target and Path(target).suffix.lower() in DOC_SUFFIXES:
+        command = tool_input.get("command") if isinstance(tool_input.get("command"), str) else None
+        # 0. Reading, printing and committing text runs no model.
+        if command is not None and reads_only(command):
             return _emit(None)
+        reason = state_violation(tool_input, command, state_dir)
+        if reason:
+            return _emit(reason)
+        # 1. Recording a gate: its artifacts must exist and the user must have approved it.
+        approvals = load_approvals(state_dir)
+        reason = recording_problem(tool_input, text, cwd, approvals)
+        if reason:
+            return _emit(reason)
+        # 2. Prose and other languages are not Python.
+        target = str(tool_input.get("file_path") or tool_input.get("notebook_path") or "")
+        if target and Path(target).suffix.lower() in DOC_SUFFIXES | OTHER_LANGUAGE_SUFFIXES:
+            return _emit(None)
+        pipeline = find_pipeline(cwd)
+        if command is not None and (managed or pipeline):
+            text += "\n" + scripts_run_by(command, cwd)
         # 2b. Red flags: wrong applications the data profile can prove.
         profile = _load_profile(state_dir)
         if managed and profile is None and (state_dir / PROFILE_FILE).exists():
@@ -407,18 +637,18 @@ def main() -> int:
             pipeline_md = state_dir / "PIPELINE.md"
             markdown = pipeline_md.read_text(encoding="utf-8", errors="replace") if pipeline_md.is_file() else ""
             reason = red_flag(COMMENT.sub("", text), profile.get("traits") or {},
-                              set() if managed else overridden_flags(markdown))
+                              set() if managed else overridden_flags(markdown, approvals))
             if reason:
                 return _emit(reason)
         # 3. Fast path: nothing to look at.
         if ".fit" not in text and not TRAIN_API.search(text) and not EVAL_CALL.search(text):
             return _emit(None)
-        found = analyse(text)
+        found = analyse(text, strict=bool(managed or pipeline))
         if not any(found.values()):
             return _emit(None)
-        pipeline = find_pipeline(cwd)
         if not managed:
-            gates = gate_state(pipeline.read_text(encoding="utf-8", errors="replace")) if pipeline else None
+            gates = (gate_state(pipeline.read_text(encoding="utf-8", errors="replace"), load_approvals(pipeline.parent))
+                     if pipeline else None)
         return _emit(decide(found, gates))
     except Exception as exc:
         if managed or (Path.cwd() / "ml_pipeline/workflow.json").exists():

@@ -19,6 +19,7 @@ one concise factual reason for this step only. Scientist interprets completed
 local work and identifies a concrete check. Planner audits the fixed candidate
 plan. Reviewer independently checks the evidence. Do not demand future steps
 early. CSV target is specified by operator, classification labels are encoded.
+scored_class gives the rule and training share of the class average precision scores.
 Holdout scores are never used in development. PASS a sound bounded benchmark even if performance is
 poor. BLOCK unsafe inputs, material leakage, invalid splits or unsupported claims.
 A approves the prediction contract, B the split and training-only transforms,

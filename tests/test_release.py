@@ -51,6 +51,19 @@ class Release(unittest.TestCase):
         self.assertEqual(first.metric, "average_precision")
         self.assertEqual(first.features, second.features)
 
+    def test_drift_allows_for_small_batches(self):
+        rng = np.random.default_rng(11)
+        history = pd.Series(rng.normal(50, 10, 5000)).mask(rng.random(5000) < 0.05)
+        ref = ops.describe(history)
+        for size, limit in ((1, 0.01), (10, 0.01), (100, 0.01)):
+            batches = [history.sample(size, random_state=i) for i in range(400)]
+            false_alarms = np.mean([bool(ops.drift("x", b, ref)) for b in batches])
+            self.assertLessEqual(false_alarms, limit, size)
+        self.assertEqual(ops.drift("x", pd.Series([500.0]), ref), ["x mean shift"])
+        shifted = history.dropna().sample(100, random_state=1) + 8
+        self.assertEqual(ops.drift("x", shifted, ref), ["x mean shift"])
+        self.assertEqual(ops.drift("x", pd.Series([50.0] * 50 + [np.nan] * 50), ref), ["x missing rate"])
+
     def test_no_entity_or_future_in_training_folds(self):
         df = self.frame.assign(subject=np.arange(180) // 4, stamp=np.arange(180) // 2)
         for time, group in [("stamp", None), ("stamp", "subject"), (None, "subject")]:

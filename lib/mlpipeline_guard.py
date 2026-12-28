@@ -44,6 +44,29 @@ class OverlapLeakage(LeakageError):
     """Identical rows appear in more than one split."""
 
 
+# Cells that mean "no value" in an otherwise numeric column. pandas already reads NA, N/A, null and None.
+PLACEHOLDERS = frozenset({"", "?", "-", "--", "---", ".", "..", "*", "unknown", "missing", "not available"})
+
+
+def mask_placeholders(series: pd.Series) -> pd.Series:
+    """Turn placeholder text into missing values. Only meaningful for a column that otherwise holds numbers."""
+    if series.dtype != object:
+        return series
+    found = [v for v in series.dropna().unique() if isinstance(v, str) and v.strip().lower() in PLACEHOLDERS]
+    return series.mask(series.isin(found)) if found else series
+
+
+def holds_numbers(series: pd.Series) -> bool:
+    """Every cell is a number, missing, or a placeholder, and at least one is a number."""
+    values = mask_placeholders(series).dropna()
+    return bool(len(values)) and bool(pd.to_numeric(values, errors="coerce").notna().all())
+
+
+def numbers_or_text(series: pd.Series) -> pd.Series:
+    """The column as floats when it holds numbers, otherwise unchanged."""
+    return pd.to_numeric(mask_placeholders(series)).astype(float) if holds_numbers(series) else series
+
+
 def _row_hashes(df: pd.DataFrame) -> np.ndarray:
     return pd.util.hash_pandas_object(df, index=False).to_numpy()
 
@@ -196,10 +219,12 @@ def blind_parts(frame, target, time_col=None, group_col=None, seed=17, test_size
     for col in df:
         if col in (group_col, time_col) or df[col].dtype != object:
             continue
-        train = parts[0][col].dropna()
-        if len(train) and pd.to_numeric(train, errors="coerce").notna().all():
+        if holds_numbers(parts[0][col]):
             for part in parts:
                 part[col] = pd.to_numeric(part[col], errors="coerce").astype(float)
+            # Stop here rather than after the single holdout attempt has been spent.
+            if col == target and any(part[col].isna().any() for part in parts):
+                raise LeakageError("the target mixes numbers with other text, clean those labels before splitting")
     return kind, [part.drop_duplicates().reset_index(drop=True) for part in parts]
 
 
@@ -389,8 +414,37 @@ HIGH_CARD_LEVELS = 50
 LEAK_CORR = 0.95
 LEAK_PURITY = 0.98
 SAMPLE_ROWS = 200_000
-_ID_NAME = re.compile(r"(^|_)id$", re.I)
-_LEAK_NAME = re.compile(r"(outcome|result|after|label|target|final|actual)|_y$", re.I)
+_WORD = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+")
+_ENTITY_ID = re.compile(
+    r"(?:user|person|customer|patient|account|device|subject|site|student|session|member|client|order|"
+    r"product|employee|transaction|household|store|item|record|row)id")
+_KEY_WORDS = {"id", "ids", "uuid", "guid", "key", "identifier", "serial", "ssn", "barcode"}
+_NUMBER_WORDS = {"number", "no", "nr", "num"}
+_NUMBERED = {"account", "invoice", "order", "ticket", "record", "phone", "reference", "ref", "case", "card",
+             "policy", "customer", "patient", "student", "employee", "serial", "row"}
+_LEAK_WORD = re.compile(r"after|final\w*|actual\w*|\w*(?:outcome|result|label|target)s?")
+MIN_ID_DENSITY = 0.5  # a 60% training sample of 1..n still covers 0.6 of its range
+
+
+def _words(name) -> list[str]:
+    """Lower-case words of a column name: customer_id, customerID and CustomerId all end in 'id', PAID does not."""
+    return [w.lower() for w in _WORD.findall(str(name))]
+
+
+def id_name(name) -> bool:
+    """The name says this column identifies an entity."""
+    words = _words(name)
+    return bool(words) and (words[-1] == "id" or bool(_ENTITY_ID.fullmatch(words[-1])))
+
+
+def _key_name(name) -> bool:
+    words = _words(name)
+    return id_name(name) or bool(words) and (
+        words[-1] in _KEY_WORDS or len(words) > 1 and words[-1] in _NUMBER_WORDS and words[-2] in _NUMBERED)
+
+
+def _leak_name(name) -> bool:
+    return str(name).lower().endswith("_y") or any(_LEAK_WORD.fullmatch(w) for w in _words(name))
 
 
 def _num(x):
@@ -412,6 +466,13 @@ def _integer_like(values: pd.Series) -> bool:
     return False
 
 
+def _dense(values: pd.Series) -> bool:
+    """Distinct integers that fill most of their range, like a row counter. Incomes and populations do not."""
+    values = values.dropna()
+    span = float(values.max()) - float(values.min()) + 1
+    return values.nunique() / span >= MIN_ID_DENSITY
+
+
 def _column_kind(series: pd.Series) -> str:
     if pd.api.types.is_bool_dtype(series):
         return "bool"
@@ -420,7 +481,9 @@ def _column_kind(series: pd.Series) -> str:
     n = len(series)
     unique_frac = series.nunique(dropna=True) / n if n else 0.0
     if pd.api.types.is_numeric_dtype(series):
-        return "id" if unique_frac > 0.95 and _integer_like(series) else "numeric"
+        # Uniqueness alone also describes real measurements, so ask for a second sign of an identifier.
+        unique = unique_frac > 0.95 and _integer_like(series)
+        return "id" if unique and (_key_name(series.name) or _dense(series)) else "numeric"
     lengths = series.dropna().astype(str).str.len()
     if len(lengths) and lengths.median() > 30:
         return "text"  # free text is almost always unique, so check length before uniqueness
@@ -486,7 +549,7 @@ def _leakage_suspects(df: pd.DataFrame, target: str, time_col, kinds: dict, task
             later = float((df[col] > df[time_col]).mean())
             if later > 0.5:
                 suspects.append({"column": col, "reason": f"datetime later than {time_col} in {later:.0%} of rows"})
-        if _LEAK_NAME.search(str(col)):
+        if _leak_name(col):
             suspects.append({"column": col, "reason": "name suggests post-outcome information"})
     return suspects
 
@@ -496,9 +559,7 @@ def _entity_candidates(df: pd.DataFrame, kinds: dict) -> list[str]:
     for col, kind in kinds.items():
         if kind == "datetime":
             continue
-        name = str(col)
-        unique_frac = df[col].nunique(dropna=True) / len(df) if len(df) else 0.0
-        if _ID_NAME.search(name) or (name.lower().endswith("id") and 0.01 < unique_frac < 0.95):
+        if id_name(col):
             out.append(col)
     return out
 

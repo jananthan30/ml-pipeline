@@ -14,6 +14,9 @@ reports, transcripts, models and figures, as sensitive. Keep credentials and unr
 The writer uses the workspace-write sandbox and the reviewer uses read-only. They share access to
 project files. Configured external tools may have their own permissions.
 
+The Claude Code hooks store the user's gate approvals, with the first 160 characters of each
+approving reply, in `ml_pipeline/.approvals.json`. The file stays local. Exclude it before sharing a study.
+
 The checks defend against workflow mistakes. They cannot isolate holdout data from code with access
 to raw records or prove that an arbitrary callback loaded the selected model. For high-assurance
 evaluation use a separately controlled holdout service. Never load serialized models from untrusted
@@ -30,8 +33,9 @@ The same access limits still apply. The judge receives both proposals in random 
 Running a CSV study explicitly delegates the four gate decisions to the selected
 host. The CLI defaults to Codex. The plugin passes its own host explicitly.
 Only use trusted local inputs with a clear prediction boundary. Local Python
-operations fit the model. The review prompt includes field names, the objective,
-diagnostics and summaries. The CSV itself is never attached by this worker.
+operations fit the model. The review prompt includes field names, the reason each
+column was left out, the objective, diagnostics and summaries. For a two-class target
+it includes the share of the scored class and never the class name. The CSV itself is never attached by this worker.
 The outer coding assistant may separately have workspace and tool access.
 
 Each gate runs in a temporary directory. Codex uses a read-only sandbox,
