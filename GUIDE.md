@@ -639,9 +639,9 @@ tells the agent exactly which steps are missing — so "just train it" fails clo
 approved the gate. The hook also reads the local scripts and notebooks a command runs.
 
 Only you can approve a gate. A second hook records your own reply, such as "approve gate B" or a
-"yes" to "Do you approve Gate B?", in `ml_pipeline/.approvals.json`. A reply that asks for something
-else, sets a condition or quotes the words is not an approval. A gate line the agent writes without
-that record is denied. To skip ahead, reply "override gate B". An override needs your
+"yes" to "Do you approve Gate B?", in `ml_pipeline/.approvals.json`. The whole reply has to be an
+approval. If it also asks for something or sets a condition, nothing is recorded and the agent asks
+again. A gate line the agent writes without that record is denied. To skip ahead, reply "override gate B". An override needs your
 agreement and none of the gate's figures or records. Gates that a study recorded
 with v1.3.0 or earlier keep counting. Set `ML_PIPELINE_REQUIRE_USER_APPROVAL=0` to accept the ledger alone.
 

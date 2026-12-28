@@ -415,12 +415,14 @@ LEAK_CORR = 0.95
 LEAK_PURITY = 0.98
 SAMPLE_ROWS = 200_000
 _WORD = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+")
-# English words that end in "id". Any other word with that ending, like custid or EMPID, names an entity.
-_NOT_IDS = frozenset(
-    "paid prepaid unpaid repaid void avoid devoid valid invalid acid placid covid solid liquid fluid rapid humid arid grid kid lid eyelid "
-    "mid rid bid forbid aid raid said laid maid braid staid hybrid android amid candid vivid timid stupid splendid pyramid orchid rabid "
-    "rigid frigid turbid morbid sordid squid druid lipid plasmid hominid lucid livid avid tepid torrid insipid intrepid bifid hid did slid "
-    "skid eid cupid".split())
+# "id" glued to one of these names an entity: custid, EMPID, tripid. Glued to anything else it is a word: nsaid, madrid.
+_ENTITY_ID = re.compile(
+    r"(?:u|g|p|uu|user|person|cust|customer|client|patient|pat|pt|subj|subject|emp|employee|staff|acct|account|member|student|"
+    r"device|session|site|order|product|prod|item|transaction|trans|txn|household|hh|store|shop|record|rec|row|passenger|visit|"
+    r"encounter|claim|policy|case|ticket|invoice|booking|trip|ride|driver|vehicle|machine|sensor|asset|org|company|dept|team|"
+    r"group|family|school|hospital|provider|doctor|physician|merchant|vendor|supplier|seller|buyer|listing|property|movie|song|"
+    r"track|post|tweet|video|game|match|player|loan|app|lead|campaign|doc|document|file|image|img|sample|specimen|study|trial|"
+    r"participant|respondent|donor|animal|cell|gene|protein|compound|event|message|msg|location|loc|region)ids?")
 _KEY_WORDS = {"id", "ids", "uuid", "guid", "key", "identifier", "serial", "ssn", "barcode", "mrn", "msisdn", "imei", "iban", "npi", "vin"}
 _NUMBER_WORDS = {"number", "no", "nr", "num"}
 _NUMBERED = {"account", "invoice", "order", "ticket", "record", "phone", "reference", "ref", "case", "card",
@@ -438,7 +440,7 @@ def _words(name) -> list[str]:
 def id_name(name) -> bool:
     """The name says this column identifies an entity."""
     word = (_words(name) or [""])[-1]
-    return word.endswith("id") and word not in _NOT_IDS and not word.endswith("oid")  # steroid, thyroid, haploid
+    return word == "id" or bool(_ENTITY_ID.fullmatch(word))
 
 
 def _key_name(name) -> bool:

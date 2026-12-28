@@ -28,6 +28,8 @@ import os
 import re
 import shlex
 import sys
+import time
+from functools import lru_cache
 from pathlib import Path
 
 PIPELINE_REL = Path("ml_pipeline") / "PIPELINE.md"
@@ -82,7 +84,8 @@ TEST_SPLIT = re.compile(
     r"[A-Za-z]+_te|te_[A-Za-z]+|\w+_tst)\b"
 )
 # Inside a cross-validation loop these pick the validation rows of a fold.
-CV_LOOP = re.compile(r"\bfor\b[^\n]*\b(test_(?:idx|index))\b[^\n]*\bin\b[^\n]*\.split\s*\(")
+LOOP = re.compile(r"^([ \t]*)(?:async[ \t]+)?for\b([^:]{1,200}?)\bin\b([^:]{1,300}?):", re.M)
+FOLD_ROWS = re.compile(r"\btest_(?:idx|index)\b")
 COMMENT = re.compile(r"#[^\n]*")
 
 # Outside a pipeline project a bare .fit( or .evaluate( proves nothing. Look for a second sign.
@@ -95,9 +98,10 @@ ML_RECEIVER = re.compile(
     r"booster|bst|gbm|rf|lr|svm|knn|automl)(?:_\w+|\d*)$", re.I
 )
 ML_ARGS = re.compile(
-    r"\b(?:X|X_\w+|y_\w+|x\s*,\s*y|features|labels|\w*train\w*|df_test|test_(?:df|data|dataset|set|ds|loader|x|y|features|labels)|"
+    r"\b(?:X|X_\w+|y_\w+|features\s*,\s*(?:labels|targets?)|\w*train\w*|df_test|test_(?:df|data|dataset|set|ds|loader|x|y|features|labels)|"
     r"\w*hold_?out\w*)\b"
 )
+XY_ARGS = re.compile(r"\s*x\s*,\s*y\s*(?:,\s*\w+\s*=.*)?", re.S)  # the whole call, not the corner of a rectangle
 ML_METHOD = re.compile(r"\.(?:predict_proba|predict_log_proba|decision_function)\s*\(|^\w+\s*\(")
 
 # ------------------------------------------------------------------ gate state
@@ -117,6 +121,8 @@ OLD_OVERRIDE = re.compile(r"\boverrid(?:e|den)\b", re.I)
 OLD_TARGETS = (("gate b", re.compile(r"\b(?:gate\s*b|train|training|models?)\b", re.I)),
                ("gate c", re.compile(r"\b(?:gate\s*c|final test|test set)\b", re.I)))
 DATE = re.compile(r"\b20\d\d-\d\d-\d\d\b")
+REQUIRES = re.compile(r"\b(?:must|needs?|requires?|required|until|unless|once|will|should|to be|after the user)\b", re.I)
+NEW_LEDGER_SECONDS = 3600
 
 # ------------------------------------------------------------------ messages
 NO_PIPELINE_MSG = (
@@ -196,7 +202,11 @@ def keep_older_gates(state_dir: Path) -> None:
     ledger, path = state_dir / PIPELINE_REL.name, state_dir / APPROVALS_FILE
     if path.exists() or not ledger.is_file():
         return
-    gates, overrides = from_older_release(ledger.read_text(encoding="utf-8", errors="replace"))
+    stat = ledger.stat()
+    age = time.time() - min(stat.st_mtime, getattr(stat, "st_birthtime", stat.st_mtime))
+    # A ledger written moments ago was not brought along from anywhere, whatever dates it holds.
+    found = from_older_release(ledger.read_text(encoding="utf-8", errors="replace")) if age > NEW_LEDGER_SECONDS else (set(), set())
+    gates, overrides = found
     note = {"said": "recorded before approvals were kept"}
     data = {"version": 1, "gates": {g: note for g in sorted(gates)}, "overrides": {o: note for o in sorted(overrides)},
             "older": {"gates": sorted(gates), "overrides": sorted(overrides)}}
@@ -232,7 +242,7 @@ def from_older_release(markdown: str) -> tuple[set[str], set[str]]:
         exact = overrides_in(line)
         if exact:
             overrides.update(exact)
-        elif NEGATED.search(line):
+        elif NEGATED.search(line) or REQUIRES.search(line):
             continue
         elif OLD_OVERRIDE.search(line):
             overrides.update(what for what, pattern in OLD_TARGETS if pattern.search(line))
@@ -406,7 +416,28 @@ def _classify(receiver: str, before: str, args: str) -> str:
 
 def _looks_like_ml(receiver: str, call: str, args: str, library: bool) -> bool:
     return bool(library or ML_RECEIVER.match(receiver) or ESTIMATOR.search(receiver) or TRANSFORMER.search(receiver)
-                or ML_ARGS.search(args) or ML_METHOD.search(call))
+                or ML_ARGS.search(args) or XY_ARGS.fullmatch(args) or ML_METHOD.search(call))
+
+
+def _without_fold_rows(code: str) -> str:
+    """The code with the held-out rows of each cross-validation loop renamed, inside that loop only."""
+    for loop in reversed(list(LOOP.finditer(code))):
+        rows = loop.group(3)
+        saved = re.search(r"\b([A-Za-z_]\w*)\s*\)?\s*$", rows)
+        folds = ".split(" in rows or saved and re.search(rf"\b{saved.group(1)}\s*=[^\n]*\.split\s*\(", code[: loop.start()])
+        if not folds or not FOLD_ROWS.search(loop.group(2)):
+            continue
+        end = code.find("\n", loop.end())
+        end = len(code) if end < 0 else end
+        while end < len(code):  # the body is every following line indented deeper than the loop
+            stop = code.find("\n", end + 1)
+            stop = len(code) if stop < 0 else stop
+            line = code[end + 1: stop]
+            if line.strip() and len(line) - len(line.lstrip()) <= len(loop.group(1)):
+                break
+            end = stop
+        code = code[: loop.end()] + FOLD_ROWS.sub("fold_rows", code[loop.end(): end]) + code[end:]
+    return code
 
 
 def analyse(text: str, strict: bool = True) -> dict[str, str | None]:
@@ -431,11 +462,9 @@ def analyse(text: str, strict: bool = True) -> dict[str, str | None]:
         kind = _classify(match.group(1) or "", code[max(0, match.start() - 200): match.start()], args)
         if found[kind] is None:
             found[kind] = snippet
-    fold = {m.group(1) for m in CV_LOOP.finditer(code)}
+    code = _without_fold_rows(code)
     for match in EVAL_CALL.finditer(code):
         args = _args(code, match.end())
-        for name in fold:
-            args = re.sub(rf"\b{name}\b", "fold_rows", args)
         receiver = re.search(r"\w*$", code[max(0, match.start() - 80): match.start()]).group(0)
         if not _looks_like_ml(receiver, match.group(0), args, library):
             continue
@@ -486,12 +515,51 @@ def working_dir(tool_input: dict, cwd: str) -> str:
     return str(folder) if folder.is_dir() else cwd
 
 
-def studies_below(cwd: str) -> list[Path]:
-    """Ledgers one or two folders below ``cwd``. The home folder is too wide to belong to any of them."""
+SEARCH_SECONDS, SEARCH_FOLDERS = 0.5, 3000
+CLOUD_ONLY = 0x40000000  # macOS SF_DATALESS: looking inside would download the folder
+NOT_PROJECTS = re.compile(r"^\.|^(?:node_modules|__pycache__|Library)$|\.(?:app|bundle|framework|photoslibrary|xcodeproj|xcarchive)$")
+
+
+@lru_cache(maxsize=8)
+def studies_below(cwd: str) -> tuple[Path, ...]:
+    """Ledgers one or two folders below ``cwd``, within a small time budget: this runs before tool calls."""
     base = Path(cwd or ".").resolve()
     if base == Path.home().resolve() or base.parent == base:
-        return []
-    return [p for depth in ("*", "*/*") for p in base.glob(f"{depth}/{PIPELINE_REL}")]
+        return ()  # too wide to belong to one study
+    found, level, seen, deadline = [], [base], 0, time.monotonic() + SEARCH_SECONDS
+    for _ in range(2):
+        deeper = []
+        for folder in level:
+            try:
+                with os.scandir(folder) as entries:
+                    for entry in entries:
+                        seen += 1
+                        if seen > SEARCH_FOLDERS or time.monotonic() > deadline:
+                            return tuple(found)
+                        if (NOT_PROJECTS.search(entry.name) or not entry.is_dir(follow_symlinks=False)
+                                or getattr(entry.stat(follow_symlinks=False), "st_flags", 0) & CLOUD_ONLY):
+                            continue
+                        ledger = Path(entry.path) / PIPELINE_REL
+                        if os.access(ledger, os.R_OK):
+                            found.append(ledger)
+                        deeper.append(entry.path)
+            except OSError:
+                continue
+        level = sorted(deeper)
+    return tuple(found)
+
+
+def named_study(tool_input: dict, cwd: str) -> Path | None:
+    """The study a tool call points at by the file it edits, a leading cd, or a path to ml_pipeline/."""
+    folder = working_dir(tool_input, cwd)
+    if tool_input.get("file_path") or tool_input.get("notebook_path"):
+        return find_pipeline(folder)
+    command = str(tool_input.get("command") or "")
+    for match in re.finditer(r"([^\s'\"=:;|&()<>]*)ml_pipeline(?![\w-])", command):
+        ledger = Path(folder) / os.path.expanduser(match.group(1)) / PIPELINE_REL
+        if ledger.is_file():
+            return ledger.resolve()
+    return find_pipeline(folder) if Path(folder).resolve() != Path(cwd or ".").resolve() else None
 
 
 def pipeline_for(tool_input: dict, cwd: str) -> Path | None:
@@ -559,6 +627,7 @@ def managed_gates(path: Path):
 
 
 # ------------------------------------------------------------------ shell commands
+PAGERS = {"less", "more"}  # with options they can write a log file
 READERS = {"cat", "head", "tail", "ls", "grep", "egrep", "fgrep", "rg", "ag", "wc", "jq", "diff", "sort",
            "uniq", "cut", "nl", "file", "stat", "tree", "echo", "printf", "pwd", "cd", "which", "find", "true"}
 RECORDERS = {"git": {"add", "commit", "status", "diff", "log", "show", "grep", "blame", "push", "pull", "fetch", "branch",
@@ -600,6 +669,8 @@ def reads_only(command: str) -> bool:
             # These options run a program or write a file.
             if any(w.startswith(("-O", "--open-files", "--output", "--ext-diff", "--exec")) for w in rest):
                 return False
+        elif program in PAGERS and not any(w.startswith(("-", "+")) for w in rest):
+            continue
         elif program not in READERS or program == "find" and any(w.startswith(("-exec", "-ok", "-delete", "-fprint", "-fls")) for w in rest):
             return False
         elif program in ("sort", "tree") and any(re.match(r"-[a-zA-Z]*o|--output", w) for w in rest):
@@ -611,12 +682,29 @@ def reads_only(command: str) -> bool:
     return bool(segments)
 
 
-RUNNERS = re.compile(r"^(?:python[\d.]*|ipython|uv|uvx|poetry|pipenv|conda|marimo|jupyter|papermill|torchrun|accelerate|"
+RUNNERS = re.compile(r"^(?:python[\d.]*|ipython|uv|uvx|poetry|pipenv|conda|marimo|jupyter|papermill|torchrun|accelerate|deepspeed|"
+                     r"coverage|kernprof|streamlit|"
                      r"bash|sh|zsh|source|\.|nohup|time|env)$")
 # These read a script without running it.
 INSPECTORS = {"ruff", "black", "flake8", "mypy", "pylint", "isort", "pyright", "py_compile", "compileall", "pyflakes", "bandit",
               "autopep8", "yapf", "codespell", "tokenize", "ast", "wc", "nbstripout", "jupytext"}
+EDITORS = {"vim", "vi", "nvim", "nano", "emacs", "code", "cursor", "open", "subl"}
 MAX_SCRIPT_BYTES = 2_000_000
+
+
+def _only_inspects(words: list[str]) -> bool:
+    """The program itself is a linter, formatter or editor. An argument with such a name does not count."""
+    words = list(words)
+    while words and re.match(r"\w+=", words[0]):
+        words.pop(0)  # VAR=value in front of the program
+    if words[:1] == ["uvx"]:
+        words = words[1:]
+    elif words[:1] and words[0] in ("uv", "poetry", "pipenv") and words[1:2] == ["run"]:
+        words = words[2:]
+    program = Path(words[0]).name if words else ""
+    if re.match(r"python[\d.]*$", program) and words[1:2] == ["-m"]:
+        program = "".join(words[2:3])
+    return program in INSPECTORS | EDITORS
 
 
 def scripts_run_by(command: str, cwd: str, depth: int = 2) -> str:
@@ -630,11 +718,9 @@ def scripts_run_by(command: str, cwd: str, depth: int = 2) -> str:
         if words[0] == "cd" and len(words) > 1:
             base = base / os.path.expanduser(words[1])
             continue
-        runs = any(RUNNERS.match(Path(w).name) for w in words)
-        if any(Path(w).name in INSPECTORS for w in words) or not runs and "/" not in words[0]:
+        if _only_inspects(words) or not any(RUNNERS.match(Path(w).name) for w in words) and "/" not in words[0]:
             continue
-        # Without an interpreter only the program itself runs: ./go.sh, not the file that vim opens.
-        names = [w for w in (words if runs else words[:1]) if Path(w).suffix.lower() in (".py", ".ipynb", ".sh")]
+        names = [w for w in words if Path(w).suffix.lower() in (".py", ".ipynb", ".sh")]
         names += [b.replace(".", "/") + ".py" for a, b in zip(words, words[1:]) if a == "-m"]
         for name in names:
             path = (base / os.path.expanduser(name)).resolve()

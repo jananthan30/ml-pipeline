@@ -11,6 +11,7 @@ import json
 import os
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -40,6 +41,12 @@ def grants(*texts):
                        "overrides": {o: {} for o in hook.overrides_in(text)}})
 
 
+def age(path, days=30):
+    """A ledger that was here before the plugin was updated."""
+    then = path.stat().st_mtime - days * 86400
+    os.utime(path, (then, then))
+
+
 def run(tool_input, pipeline_md=None, tool="Bash", env=None, cwd_sub="", files=None, user_agreed=True):
     """Run the hook against a temp project. Returns (decision, reason).
 
@@ -49,12 +56,14 @@ def run(tool_input, pipeline_md=None, tool="Bash", env=None, cwd_sub="", files=N
         if pipeline_md is not None:
             (Path(tmp) / "ml_pipeline").mkdir(exist_ok=True)
             (Path(tmp) / "ml_pipeline" / "PIPELINE.md").write_text(pipeline_md)
+            age(Path(tmp) / "ml_pipeline" / "PIPELINE.md")
             if user_agreed:
                 (Path(tmp) / "ml_pipeline" / hook.APPROVALS_FILE).write_text(grants(pipeline_md, *tool_input.values()))
         for rel, data in (files or {}).items():
             path = Path(tmp) / rel
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(data if isinstance(data, bytes) else data.encode())
+            age(path)
         cwd = Path(tmp) / cwd_sub
         cwd.mkdir(parents=True, exist_ok=True)
         if "file_path" in tool_input and str(tool_input["file_path"]).startswith("./"):
@@ -337,6 +346,24 @@ class PipelineDiscovery(unittest.TestCase):
         self.assertEqual(run(call, tool="Write", files=files)[0], "deny")
         self.assertEqual(run({"command": "cd app && python -c 'SVC().fit(X_train, y_train)'"}, files=files)[0], "deny")
 
+    def test_looking_for_studies_never_stalls(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for i in range(60):
+                for j in range(60):
+                    (Path(tmp) / f"d{i}" / f"e{j}").mkdir(parents=True)
+            blocked = Path(tmp) / "a_blocked"
+            blocked.mkdir()
+            blocked.chmod(0)
+            study = Path(tmp) / "a_app" / "ml_pipeline"
+            study.mkdir(parents=True)
+            (study / "PIPELINE.md").write_text("x")
+            hook.studies_below.cache_clear()
+            started = time.perf_counter()
+            found = hook.studies_below(tmp)
+            self.assertLess(time.perf_counter() - started, 1)
+            blocked.chmod(0o755)
+        self.assertEqual([p.parent.parent.name for p in found], ["a_app"])
+
     def test_a_session_opened_above_its_study(self):
         train, study = {"command": "clf.fit(X_train, y_train)"}, "app/ml_pipeline/PIPELINE.md"
         self.assertEqual(run(train, files={study: GATE_AB})[0], "allow")
@@ -448,6 +475,22 @@ class UserApproval(unittest.TestCase):
             with self.subTest(ledger=ledger):
                 self.assertEqual(run(train, ledger, user_agreed=False)[0], "deny")
 
+    def test_a_new_ledger_brings_no_older_gates(self):
+        lines = ("- Gate B: approved 2026-01-15", "Gate B (training) approved by the user on 2026-01-15.")
+        with tempfile.TemporaryDirectory() as tmp:
+            for i, line in enumerate(lines):
+                study = Path(tmp) / str(i) / "ml_pipeline"
+                study.mkdir(parents=True)
+                (study / "PIPELINE.md").write_text(line + "\n")  # written a moment ago
+                self.assertEqual(run({"command": "clf.fit(X_train, y_train)"}, env={"ML_PIPELINE_FILE": str(study / "PIPELINE.md")})[0], "deny", line)
+
+    def test_a_requirement_is_not_an_approval(self):
+        for line in ("Started 2026-12-28. Gate B must be approved by the user before any model training.",
+                     "Data pulled 2026-03-01. Training starts after the user has approved Gate B.",
+                     "2026-03-01: Gate B will be approved once the split is reviewed", "2026-03-01 Gate B needs to be approved"):
+            with self.subTest(line=line):
+                self.assertEqual(run({"command": "clf.fit(X_train, y_train)"}, line + "\n", user_agreed=False)[0], "deny")
+
     def test_a_backdated_line_is_not_a_way_in(self):
         """The first call fixes which gates an old study brought along. Later edits of the ledger add none."""
         train = {"command": "clf.fit(X_train, y_train)"}
@@ -463,6 +506,7 @@ class UserApproval(unittest.TestCase):
                 return "deny" if "deny" in out.getvalue() else "allow"
 
             (study / "PIPELINE.md").write_text(GATE_A + "- Gate B: pending 2026-12-01\n")
+            age(study / "PIPELINE.md")
             self.assertEqual(call({"command": "sed -i '' 's/pending/approved/' ml_pipeline/PIPELINE.md"}), "allow")
             for ledger in ledgers + [GATE_A + "- Gate B: approved 2026-12-01\n"]:
                 (study / "PIPELINE.md").write_text(ledger)
@@ -504,13 +548,15 @@ class OrdinaryWork(unittest.TestCase):
         self.allowed({"file_path": "/x/map.js", "content": "map.fit(bounds)"}, "Write")
 
     def test_python_that_is_not_machine_learning(self):
-        for code in ("layout.fit(widget)", "assert rules.evaluate(test_case) == 3", "register.fit()", "judge.score(test_result)"):
+        for code in ("layout.fit(widget)", "assert rules.evaluate(test_case) == 3", "register.fit()", "judge.score(test_result)",
+                     "ImageOps.fit(img, (x, y))", "rect.fit(x, y, w, h)", "legend.fit(labels)", "term.fit(features)"):
             self.allowed({"file_path": "/x/tool.py", "content": code}, "Write")
 
     def test_reading_and_committing_text(self):
         body = 'git commit -m "$(cat <<\'EOF\'\nExplain "model.fit(X_train, y_train)" and `clf.score(X_test, y_test)`\n\nEOF\n)"'
         for command in ("grep -rn 'model.fit(X_train' src/ 2>/dev/null | head -5", "git add -A && git commit -m 'use model.fit(X, y)'",
-                        "git -C repo log --grep 'clf.fit(X_train)'", "gh pr create --body 'calls model.fit(X, y)'", body):
+                        "git -C repo log --grep 'clf.fit(X_train)'",
+                        "grep -rn 'model.fit(X_train' src | less", "gh pr create --body 'calls model.fit(X, y)'", body):
             self.allowed({"command": command})
             self.allowed({"command": command}, pipeline_md="- Gate A: todo\n")
 
@@ -562,6 +608,12 @@ class TrainingThatUsedToSlipThrough(unittest.TestCase):
                      "model.predict_proba(X[test_index])", "accuracy_score(y[test_idx], preds)"):
             with self.subTest(code=code):
                 self.assertEqual(run({"command": f"python -c '{code}'"}, GATE_AB)[0], "deny")
+        body = "\n    m.fit(X[tr], y[tr])\n    m.score(X[test_idx], y[test_idx])\n"
+        for head in ("folds = list(cv.split(X, y))\nfor tr, test_idx in folds:",
+                     "for fold, (tr, test_idx) in enumerate(\n    cv.split(X, y)\n):"):
+            self.assertEqual(run({"command": head + body}, GATE_AB)[0], "allow", head)
+            after = head + body + "m.score(X[test_idx], y[test_idx])\n"
+            self.assertEqual(run({"command": after}, GATE_AB)[0], "deny", "a holdout scored after the loop")
         loop = "for tr, test_idx in cv.split(X, y):\n    m.fit(X[tr], y[tr])\n    m.score(X[test_idx], y[test_idx])"
         self.assertEqual(run({"command": loop}, GATE_AB)[0], "allow")
         self.assertEqual(run({"command": loop.replace("m.fit(X[tr], y[tr])", "m.fit(X[test_idx], y[test_idx])")}, GATE_AB)[0], "deny")
@@ -578,7 +630,9 @@ class TrainingThatUsedToSlipThrough(unittest.TestCase):
     def test_a_script_is_judged_by_what_it_contains(self):
         files = {"train.py": "clf.fit(X_train, y_train)", "go.sh": "python train.py\n", "plot.py": "print(1)",
                  "nb.ipynb": json.dumps({"cells": [{"cell_type": "code", "source": ["clf.fit(X_train, y_train)"]}]})}
-        for command in ("python train.py", "uv run python train.py", "python -m train", "bash go.sh", "./go.sh",
+        for command in ("python train.py", "python train.py --model ast", "uv run --with ruff python train.py", ".venv/bin/coverage run train.py",
+                        "coverage run train.py", ".venv/bin/deepspeed train.py", "python train.py --arch black", "find . -name x -exec python train.py {} +",
+                        "SEED=1 python train.py", "uv run python train.py", "python -m train", "bash go.sh", "./go.sh",
                         "jupyter nbconvert --execute nb.ipynb"):
             with self.subTest(command=command):
                 self.assertEqual(run({"command": command}, GATE_A, files=files)[0], "deny")

@@ -164,6 +164,12 @@ class CsvTests(unittest.TestCase):
         self.assertNotIn("CUSTID", plain.features)
         self.assertIn("CUSTID", kept.features)
 
+    def test_a_two_valued_code_is_not_an_entity(self):
+        self.frame["gender_id"] = np.arange(len(self.frame)) % 2 + 1
+        study = self.contract("--keep", "gender_id")
+        self.assertIsNone(study.args.group)
+        self.assertIn("gender_id", study.features)
+
     def test_serving_reference_fails_before_the_holdout_is_spent(self):
         with patch("mlpipeline_ops.reference", side_effect=ValueError("cannot describe")):
             summary = self.study()

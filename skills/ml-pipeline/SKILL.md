@@ -127,7 +127,8 @@ line about a gate decides.
 
 In Claude Code the line also needs the user's own words. End the gate report with exactly
 `Do you approve Gate X?`, or `Do you want to override Gate X?` when they want to skip ahead, as the last
-question in chat or as a question dialog. A hook records their yes in `ml_pipeline/.approvals.json`, and
+question in chat or as a question dialog, without offering an alternative in the same sentence. Label the
+dialog option `Approve`. A hook records their yes in `ml_pipeline/.approvals.json`, and
 only then is the line accepted. Never write that file.
 
 After recording a gate approval in a git repository, checkpoint it:

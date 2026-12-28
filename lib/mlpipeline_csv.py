@@ -42,6 +42,7 @@ from sklearn.preprocessing import OneHotEncoder, StandardScaler
 VERSION = "1.3.0"
 FAMILIES = ("linear", "boosting", "extra trees")
 EXTRA = ("shallower boosting", "larger leaves")
+MIN_ENTITIES = 5
 PLANS = dict(
     zip(
         ("opening", "explore", "alternative"),
@@ -250,8 +251,13 @@ class Study:
         self.source = load(a)
         # A suffix alone is ambiguous ("malic_acid" and "PAID" are measurements, not IDs).
         self.ids = [c for c in self.source if guard.id_name(c)]
+        # A code with a handful of values, like gender_id, is a category. Three partitions need more entities.
         groups = [
-            c for c in self.ids if c not in [self.y, a.time, *a.drop] and self.source[c].duplicated().any()
+            c
+            for c in self.ids
+            if c not in [self.y, a.time, *a.drop]
+            and self.source[c].duplicated().any()
+            and self.source[c].nunique() >= MIN_ENTITIES
         ]
         require(a.group or len(groups) <= 1, "specify --group for repeated entities")
         if groups and not a.group:

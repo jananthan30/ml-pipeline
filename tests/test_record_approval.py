@@ -73,9 +73,33 @@ class Parse(unittest.TestCase):
         for question in ("Should I continue to Gate C?", "Do you want me to proceed without Gate C approval?", "Shall I skip Gate B approval?",
                          "Gate B is next. Should I plot the residuals?"):
             self.check("yes", (), (), question)
-        for question in ("Do you approve Gate B?", "Can you approve Gate B?", "Do you approve Gate B, or would you like changes?",
-                         "Do you approve **Gate B** so I can start training?"):
+        for question in ("Do you have any questions about the Gate B approval?", "Should I explain what override gate B does?",
+                         "Did the user approve Gate B?", "Do you approve Gate B, or should I redo the split?"):
+            self.check("yes", (), (), question)
+        self.check("approve", "B", (), "Do you approve Gate B, or should I redo the split?")
+        for question in ("Do you approve Gate B?", "Can you approve Gate B?", "Do you approve **Gate B** so I can start training?",
+                         "Do you approve Gate B before I start training?", "Do you approve Gate B (val AUC 0.84)?", "Approve Gate B?",
+                         "Do you approve Gate B so I can run ml_pipeline/09_train.py?", "Do you approve Gate B (split, features, etc.)?",
+                         "Do I have your approval for Gate B?", "Would you like to approve Gate B now?"):
             self.check("yes", "B", (), question)
+        self.check("override", (), (), "Do you approve Gate B?")
+
+    def test_consent_mixed_with_anything_else_is_asked_again(self):
+        """A condition, a request or a retraction can hide in any wording, so nothing is guessed."""
+        for reply in ("approve gate B after this is fixed", "approve gate B after that column is dropped", "is this good", "is that ok",
+                      "approve gate B later", "approve gate B pending the rerun", "approve gate B, drop income",
+                      "approve gate B. Scratch that.", "approve gate B only with the leaky column removed",
+                      "approve gate B on condition that income is dropped", "approve gate B as soon as the split is fixed",
+                      "gate B is approved according to the report", "Approve gate B and proceed only with logistic regression",
+                      "Looks good to me. Approve gate B. Use a bigger font in the plots.", "yes and also drop income",
+                      "- I checked the split\n\napprove gate B", "approve gate B... just kidding", "override gate B, sure, when pigs fly",
+                      "yes, the report says it's good to go", "yes to gate A, gate B needs work", "approve gate B would be a mistake"):
+            self.check(reply, (), (), ASK)
+        self.assertIn("Do you approve Gate B?", rec.unclear("Approve gate B. Use a bigger font.", ASK))
+        self.assertIn("Do you approve Gate B?", rec.unclear("yes and also drop income", ASK))
+        self.assertIn("Do you want to override Gate B?", rec.unclear("override gate B and drop income", ""))
+        for reply in ("no", "I refuse to approve gate B", "what does gate B check?", "show me the plot", "approve gate B"):
+            self.assertIsNone(rec.unclear(reply, ASK), reply)
 
     def test_long_repetitive_messages_are_read_quickly(self):
         import time
@@ -89,11 +113,16 @@ class Parse(unittest.TestCase):
 
     def test_natural_approvals(self):
         for reply in ("yup", "looks great", "yes, no problem", "no objections, approved", "looks great, approve it", "Gate B looks good, approved",
-                      "approve gate b, after that run the final test", "Approve gate B and proceed only with logistic regression",
+                      "approve gate b, after that run the final test",
                       "Yes, I approve gate B.", "ok thanks, approved", "Approve and continue", "Yes please, go ahead with it",
-                      "Looks good to me. Approve gate B. Use a bigger font in the plots."):
+                      "Looks good to me. Approve gate B.", "pls approve gate b", "yes, train the model", "ship it", "works for me",
+                      "approved as-is", "approve gate B before training", "approve gate B without changes", "Approve, start training",
+                      "> Do you approve Gate B?\n\nApprove gate B", "yes, you can proceed", "ok let's go", "Yes, gate B",
+                      "yes, exactly", "that works", "you have my approval", "good to go", "yes, looks right"):
             self.check(reply, "B", (), ASK)
         self.check("please override gate B", (), ["gate b"])
+        self.check("Gate B looks good, approved", "B")
+        self.check("approve gate B", (), ["gate b"], "The risk is leakage. Do you want to override Gate B?")
         self.check("yes, override gate B and train", (), ["gate b"])
 
 
@@ -161,8 +190,30 @@ class RoundTrip(unittest.TestCase):
         self.assertIn("stage6/ml_pipeline", said["hookSpecificOutput"]["additionalContext"])
         self.assertEqual(set(json.loads((stage / ".approvals.json").read_text())["gates"]), {"A"})
         self.assertFalse((root / ".approvals.json").exists())
+        approve("B", "cd stage6 && python ml_pipeline/04_split.py")
+        self.assertEqual(set(json.loads((stage / ".approvals.json").read_text())["gates"]), {"A", "B"})
+        self.assertFalse((root / ".approvals.json").exists())
         approve("B", "python ml_pipeline/01_eda.py")
         self.assertEqual(set(json.loads((root / ".approvals.json").read_text())["gates"]), {"B"})
+
+    def test_words_in_a_report_do_not_pick_the_study(self):
+        churn, data = self.study("churn"), self.study("data")
+        log = self.root / "session.jsonl"
+        text = "The churn split is done and I checked the data for leakage. Do you approve Gate A?"
+        log.write_text("".join(json.dumps({"type": "assistant", "message": {"content": [c]}}) + "\n" for c in (
+            {"type": "tool_use", "input": {"file_path": str(churn / "02_prep.py"), "content": "data = 1"}}, {"type": "text", "text": text})))
+        self.hook("record_approval.py", hook_event_name="UserPromptSubmit", prompt="yes", transcript_path=str(log))
+        self.assertTrue((churn / ".approvals.json").exists())
+        self.assertFalse((data / ".approvals.json").exists())
+
+    def test_a_linked_folder_does_not_break_approval(self):
+        root = self.study()
+        with tempfile.TemporaryDirectory() as other:
+            (Path(other) / "ml_pipeline").mkdir()
+            (Path(other) / "ml_pipeline" / "PIPELINE.md").write_text("x")
+            (self.root / "linked").symlink_to(other)
+            self.hook("record_approval.py", hook_event_name="UserPromptSubmit", prompt="approve gate A")
+        self.assertTrue((root / ".approvals.json").exists())
 
     def test_a_study_two_folders_down_is_unlocked_too(self):
         folder = self.study("work/churn")
