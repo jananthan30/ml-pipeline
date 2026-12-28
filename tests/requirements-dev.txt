@@ -4,3 +4,5 @@ matplotlib
 scikit-learn>=1.6,<1.8
 marimo>=0.20,<0.27
 joblib
+pytest>=8,<10
+pytest-xdist>=3,<4

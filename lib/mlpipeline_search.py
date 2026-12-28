@@ -164,7 +164,7 @@ def search(w):
         if w.reg:
             return -metrics.mean_absolute_error(actual, p)
         if len(classes) == 2:
-            return metrics.average_precision_score(actual, p[:, 1])
+            return metrics.average_precision_score(actual == w.pos, p[:, w.pos])
         return metrics.f1_score(
             actual, p.argmax(axis=1), labels=np.arange(len(classes)), average="macro", zero_division=0
         )
@@ -281,5 +281,5 @@ def uncertainty(w):
         prob = w.best.predict_proba(w.val[w.features])
         result["log_loss"] = float(metrics.log_loss(y, prob, labels=w.classes))
         if len(w.classes) == 2:
-            result["brier"] = float(metrics.brier_score_loss(y == w.classes[-1], prob[:, 1]))
+            result["brier"] = float(metrics.brier_score_loss(y == w.positive, prob[:, w.pos]))
     return result

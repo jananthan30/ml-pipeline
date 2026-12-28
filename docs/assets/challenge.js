@@ -164,7 +164,7 @@ function chooseHost(host) {
   el('installer').textContent=el('installer').textContent.replace(/(codex|claude)$/,host)
   el('hostName').textContent=claude?'Claude Code':'Codex'
   el('hostNote').innerHTML=(claude
-    ? 'Claude Code installed successfully. Live reviews stopped at Gate A because model access was unavailable.'
+    ? 'Claude Code completed both real studies in v1.4.0.'
     : 'Codex completed both real studies.')+' <a href="#results">See the results</a>'
   el('copyInstall').textContent='Copy command'
 }

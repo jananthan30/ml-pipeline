@@ -1,0 +1,110 @@
+{
+  "host": "claude",
+  "dataset": "cpu",
+  "version": "1.4.0",
+  "mode": "fast",
+  "status": "complete",
+  "reason": "Final audit complete. No deployment performed.",
+  "input_sha256": "38c201880aa2f233946398ccc2906eca698f616c31d5f94320571ddbeb1fb23a",
+  "target": "performance",
+  "rows": 209,
+  "seconds": 66.674,
+  "completed_steps": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16
+  ],
+  "gates_passed": [
+    "A",
+    "B",
+    "C",
+    "D"
+  ],
+  "reviews": [
+    {
+      "step": 3,
+      "decision": "PASS",
+      "reason": "Gate A contract is sound: it predicts the numeric target \"performance\" per row from six listed numeric features, none of which is the target, and minimizes MAE in original units. The training-only profile (125 of 209 rows) reports no nulls, duplicates or flagged suspects, with no time or group column declared; this rests on aggregate evidence only and does not verify the split or any performance claim."
+    },
+    {
+      "step": 8,
+      "decision": "PASS",
+      "reason": "Split of 125/42/42 sums to 209 with identical feature rows kept within one partition and none spanning partitions, and imputation, scaling and encoding are fitted inside training pipelines; the six retained features show no flagged leakage, though the small validation and test sets will give noisy MAE estimates."
+    },
+    {
+      "step": 12,
+      "decision": "PASS",
+      "reason": "Extra trees was selected on validation only, with the lowest MAE (36.83 vs 46.74 boosting, 47.94 linear and 83.67 dummy). The split keeps identical feature rows within one partition, preprocessing is fit inside training pipelines, and no test score appears. With only 42 validation rows, the margin is an uncertain estimate, not evidence of generalization."
+    },
+    {
+      "step": 16,
+      "decision": "PASS",
+      "reason": "Extra trees was selected on validation MAE (36.83, against 47.94 for the simple baseline and 83.67 for the dummy), then evaluated once on the 42-row holdout (MAE 27.51), with a monitoring plan and no deployment. This supports only a bounded benchmark: the validation 95% interval is wide (15.67–72.76), upper-quarter MAE is much worse (110.18, bias -57.83), and the 10% degradation trigger may fire or miss through sampling noise on small batches."
+    }
+  ],
+  "split": {
+    "split": "group",
+    "n_train": 125,
+    "n_val": 42,
+    "n_test": 42,
+    "duplicates_dropped": 0,
+    "grouping_key": "identical rows across all non-target input columns",
+    "groups_spanning_partitions": 0
+  },
+  "contract": {
+    "target": "performance",
+    "unit": "one labeled CSV row, original target units",
+    "horizon": "same row at observation time",
+    "available_information": "cycle_ns, min_memory, max_memory, cache, min_channels, max_channels",
+    "metric": "mae",
+    "direction": "min",
+    "time_col": null,
+    "group_col": null,
+    "leakage_resolutions": {}
+  },
+  "validation": [
+    {
+      "metric": "mae",
+      "split": "validation",
+      "family": "linear",
+      "score": 47.94362966967873,
+      "description": "Ridge(alpha=1, solver='lsqr')"
+    },
+    {
+      "metric": "mae",
+      "split": "validation",
+      "family": "boosting",
+      "score": 46.73573745241295,
+      "description": "GradientBoostingRegressor(max_depth=2, n_estimators=40, random_state=17)"
+    },
+    {
+      "metric": "mae",
+      "split": "validation",
+      "family": "extra trees",
+      "score": 36.82653887944067,
+      "description": "ExtraTreesRegressor(min_samples_leaf=2, n_estimators=48, n_jobs=1,\n                    random_state=17)"
+    }
+  ],
+  "selected": "extra trees",
+  "errors": "Worst absolute error 497.7. Mean signed error -10.56, upper-quarter bias -57.83. Check shrinkage at the extremes.",
+  "monitoring": "Monitor null rates, input ranges and prediction drift. Check mae as labels arrive. If the metric worsens by 10% relative to validation on two consecutive batches, restart at step 1 with a new future holdout.",
+  "receipt": {
+    "test_fingerprint": "9cdd3aa2cd954101e2c842be39a8a1bda6bbc9203db1cbc60a103e4ded244129",
+    "metric": "mae",
+    "score": 27.507168839758133
+  },
+  "test_touches": 1
+}

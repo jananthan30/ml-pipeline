@@ -1,4 +1,4 @@
-# v1.3.0 plugin field test
+# Plugin field tests
 
 Two real tabular tasks, the same CSV bytes for both hosts and one fixed fast-mode protocol. The four AI checkpoints were delegated in advance. The worker ran locally on macOS with Python 3.11.15, seed 17 and three candidate families. The metric and partition rules were fixed before training.
 
@@ -10,6 +10,19 @@ Two real tabular tasks, the same CSV bytes for both hosts and one fixed fast-mod
 | [Claude Code · Computer Hardware](claude-cpu-study.json) | 209 | Stopped at A | No training | Unused | 3.4 s |
 
 Macro F1 weights each variety equally and higher is better. MAE is mean absolute error in relative CPU performance units and lower is better. Timings cover the study, including reviews. They exclude installation, interpreter and dependency startup, sign-in checks and initial prompt translation. Each completed study generated four marimo notebooks, a ledger, figures, a model and one final-test receipt. The JSON extracts include decisions and receipt fingerprints and omit local paths, usage metadata and binary models.
+
+The Claude rows above record v1.3.0, when the provider rejected model access.
+
+## Claude Code in v1.4.0
+
+Claude Code 2.1.358 completed both studies with the same data, seed, mode and candidates. Each used four live reviews and one held-out evaluation.
+
+| Host and trace | Best validation | Held-out | Study time |
+|---|---|---|---:|
+| [Claude Code · Seeds](claude-seeds-v1.4.0.json) | Logistic regression · 0.9771 macro F1 | 0.9344 macro F1 | 68.5 s |
+| [Claude Code · Computer Hardware](claude-cpu-v1.4.0.json) | Extra Trees · 36.83 MAE | 27.51 MAE | 66.7 s |
+
+The held-out scores and test fingerprints match the Codex runs, because the models and splits are computed locally. The two studies ran at the same time as the test suite, so do not compare their times with the table above.
 
 ## What changed after a block
 
