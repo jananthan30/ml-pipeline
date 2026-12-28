@@ -42,7 +42,7 @@ from sklearn.preprocessing import OneHotEncoder, StandardScaler
 VERSION = "1.3.0"
 FAMILIES = ("linear", "boosting", "extra trees")
 EXTRA = ("shallower boosting", "larger leaves")
-MIN_ENTITIES = 5
+MIN_ENTITIES = 3
 PLANS = dict(
     zip(
         ("opening", "explore", "alternative"),
@@ -251,7 +251,7 @@ class Study:
         self.source = load(a)
         # A suffix alone is ambiguous ("malic_acid" and "PAID" are measurements, not IDs).
         self.ids = [c for c in self.source if guard.id_name(c)]
-        # A code with a handful of values, like gender_id, is a category. Three partitions need more entities.
+        # Three partitions need three entities. A two-valued code, like gender_id, is a category.
         groups = [
             c
             for c in self.ids

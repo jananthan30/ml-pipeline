@@ -23,12 +23,12 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from guard_training import (  # noqa: E402
-    APPROVALS_FILE, PIPELINE_REL, find_pipeline, keep_older_gates, named_study, studies_below)
+    APPROVALS_FILE, PIPELINE_REL, find_pipeline, keep_older_gates, pipeline_for, reads_only, studies_below)
 
 _GATES = r"gates?\s+([a-d](?:\s*(?:,|and|&|\+)+\s*(?:gate\s+)?[a-d])*)"
 _WHAT = r"(gate\s+[a-d]|red\s+flag\s+[a-z][a-z-]*[a-z]|final\s+test)"
-_VERB = (r"(?:approve[sd]?|accept(?:ed)?|sign(?:ed)?\s+off(?:\s+on)?|lgtm(?:\s+(?:for|on))?|pass|"
-         r"(?:go\s+ahead|proceed|continue|move\s+on)\s+(?:with|past|through|beyond))")
+# "Continue with gate B" asks for the work of that phase. It approves only as an answer to the question.
+_VERB = r"(?:approve[sd]?|accept(?:ed)?|sign(?:ed)?\s+off(?:\s+on)?|lgtm(?:\s+(?:for|on))?|pass)"
 _NEXT = r"(?:the\s+)?(?:next\s+(?:step|phase|gate)|(?:model\s+)?training|final\s+test)"
 
 
@@ -40,7 +40,7 @@ def _phrase(pattern: str) -> re.Pattern:
 NAMED = _phrase(rf"{_VERB}\s+(?:the\s+)?{_GATES}|{_GATES}\s*(?:is|are|:|looks?)?\s*(?:approved|accepted|signed\s+off|lgtm|good\s+to\s+go)")
 ALL_GATES = _phrase(rf"{_VERB}\s+(?:all|every)(?:\s+(?:of\s+)?(?:the\s+)?(?:four|4))?\s+gates?")
 OVERRIDE = _phrase(rf"override\s+(?:the\s+)?{_WHAT}")
-BARE_GATE = _phrase(_GATES)
+BARE_GATE = _phrase(rf"(?:with\s+)?{_GATES}")
 AGREES = _phrase(
     r"good\s+to\s+go|yes|yep|yup|yeah|yea|y|ok(?:ay)?|k|aye|affirmative|exactly|you\s+have\s+my\s+approval|sure|of\s+course|absolutely|definitely|perfect|excellent|awesome|nice|cool|great|fine|good|"
     r"lgtm|approved?|accept(?:ed)?|agreed?|correct|confirm(?:ed)?|"
@@ -82,7 +82,9 @@ def _plain(text: str) -> str:
 
 def _last_question(text: str) -> str:
     """The last sentence that ends in a question mark. A dot inside 0.84 or a file name ends nothing."""
-    sentences = re.split(r"(?<=[.!?])\s+|\n", _plain(text).replace("*", ""))
+    text = re.sub(r"[*`]", "", _plain(text).replace("\u201c", '"').replace("\u201d", '"'))
+    text = re.sub(r'"[^"\n]*"(?=[^"\n]*\w)', " ", text)  # words quoted inside a longer sentence are not being asked
+    sentences = re.split(r"(?<=[.!?])\s+|\n", text)
     return next((s.strip() for s in reversed(sentences) if re.search(r"\?\W*$", s)), "")
 
 
@@ -162,7 +164,7 @@ def unclear(reply: str, question: str = "") -> str | None:
             f"Deal with those first, then ask exactly `{ask}` and wait for a plain yes.")
 
 
-def _entries(transcript_path: str | None) -> list[dict]:
+def _entries(transcript_path: str | None, roles: tuple[str, ...] = ("assistant",)) -> list[dict]:
     """The end of the session transcript (JSON lines), newest first."""
     try:
         lines = Path(transcript_path or "").read_text(encoding="utf-8", errors="replace").splitlines()
@@ -174,7 +176,7 @@ def _entries(transcript_path: str | None) -> list[dict]:
             entry = json.loads(line)
         except ValueError:
             continue
-        if isinstance(entry, dict) and entry.get("type") == "assistant" and isinstance(entry.get("message"), dict):
+        if isinstance(entry, dict) and entry.get("type") in roles and isinstance(entry.get("message"), dict):
             entries.append(entry)
     return entries
 
@@ -187,10 +189,16 @@ def _parts(entry: dict) -> list[dict]:
 
 
 def last_assistant_text(transcript_path: str | None) -> str:
-    for entry in _entries(transcript_path):
+    """What Claude said since the user's previous message. An older question has had its answer."""
+    seen = False
+    for entry in _entries(transcript_path, ("assistant", "user")):
         text = "\n".join(str(p.get("text", "")) for p in _parts(entry) if p.get("type") == "text")
-        if text.strip():
-            return text
+        if entry["type"] == "assistant":
+            seen = True
+            if text.strip():
+                return text
+        elif seen and text.strip() and not entry.get("isMeta"):
+            return ""  # before Claude's turn the log may already hold the reply being read now
     return ""
 
 
@@ -210,7 +218,9 @@ def state_dir_for(cwd: str, transcript_path: str | None) -> Path | None:
         for entry in _entries(transcript_path):
             for part in reversed(_parts(entry)):
                 if part.get("type") == "tool_use" and isinstance(part.get("input"), dict):
-                    study = named_study(part["input"], str(entry.get("cwd") or cwd))
+                    if reads_only(str(part["input"].get("command") or "")):
+                        continue  # a look at another study does not move the work there
+                    study = pipeline_for(part["input"], str(entry.get("cwd") or cwd))
                     if study:
                         return study.parent
     if here:

@@ -170,6 +170,10 @@ class CsvTests(unittest.TestCase):
         self.assertIsNone(study.args.group)
         self.assertIn("gender_id", study.features)
 
+    def test_a_few_patients_still_group_the_split(self):
+        self.frame["patient_id"] = np.arange(len(self.frame)) % 4
+        self.assertEqual(self.contract().args.group, "patient_id")
+
     def test_serving_reference_fails_before_the_holdout_is_spent(self):
         with patch("mlpipeline_ops.reference", side_effect=ValueError("cannot describe")):
             summary = self.study()

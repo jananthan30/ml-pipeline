@@ -80,18 +80,21 @@ TRANSFORMER_VAR = re.compile(
 )
 # test_size=0.2 is a setting, not the test split.
 TEST_SPLIT = re.compile(
-    r"\b(?:\w+_test|test_(?!(?:size|ratio|frac\w*|split|fold\w*)\s*=)\w+|test|\w*hold_?out\w*|"
-    r"[A-Za-z]+_te|te_[A-Za-z]+|\w+_tst)\b"
+    r"\b(?:\w+_test|test_(?!(?:size|ratio|frac\w*|split|fold\w*)\s*=)\w+|test|(?:\w*_)?hold_?out\w*|"
+    # city_te and te_cols usually mean target encoding, and threshold_outlier is no holdout.
+    r"[Xxy]_te|(?:df|data)_te|te_(?:idx|index|df|data|set|x|y)|\w+_tst)\b"
 )
 # Inside a cross-validation loop these pick the validation rows of a fold.
 LOOP = re.compile(r"^([ \t]*)(?:async[ \t]+)?for\b([^:]{1,200}?)\bin\b([^:]{1,300}?):", re.M)
-FOLD_ROWS = re.compile(r"\btest_(?:idx|index)\b")
+FOLD_LIST = re.compile(r"\bfor\b([^\[\]:]{1,120}?)\bin\b[^\[\]:]{1,200}?\.split\s*\(")
+MAX_LOOPS = 200
 COMMENT = re.compile(r"#[^\n]*")
 
 # Outside a pipeline project a bare .fit( or .evaluate( proves nothing. Look for a second sign.
 ML_LIBRARY = re.compile(
     r"\b(?:sklearn|xgboost|xgb|lightgbm|lgb|catboost|torch|tensorflow|keras|statsmodels|transformers|autogluon|"
-    r"flaml|fastai|lightning|prophet|lifelines|sksurv|hdbscan|umap|imblearn|ngboost|tabpfn|pycaret|skorch|jax|flax|optax)\b"
+    r"flaml|fastai|lightning|prophet|lifelines|sksurv|hdbscan|umap|imblearn|ngboost|tabpfn|pycaret|skorch|jax|flax|optax|"
+    r"lightfm|cuml|pmdarima|sktime|gluonts|statsforecast|neuralforecast)\b"
 )
 ML_RECEIVER = re.compile(
     r"^(?:\w*model|\w*clf|\w*classifier|reg|\w*regressor|\w*estimator|pipe|\w*pipeline|net|learner|"
@@ -99,7 +102,7 @@ ML_RECEIVER = re.compile(
 )
 ML_ARGS = re.compile(
     r"\b(?:X|X_\w+|y_\w+|features\s*,\s*(?:labels|targets?)|\w*train\w*|df_test|test_(?:df|data|dataset|set|ds|loader|x|y|features|labels)|"
-    r"\w*hold_?out\w*)\b"
+    r"(?:\w*_)?hold_?out\w*)\b"
 )
 XY_ARGS = re.compile(r"\s*x\s*,\s*y\s*(?:,\s*\w+\s*=.*)?", re.S)  # the whole call, not the corner of a rectangle
 ML_METHOD = re.compile(r"\.(?:predict_proba|predict_log_proba|decision_function)\s*\(|^\w+\s*\(")
@@ -419,13 +422,22 @@ def _looks_like_ml(receiver: str, call: str, args: str, library: bool) -> bool:
                 or ML_ARGS.search(args) or XY_ARGS.fullmatch(args) or ML_METHOD.search(call))
 
 
+def _fold_names(targets: str) -> list[str]:
+    """Loop variables that hold the assessment rows of a fold: test, test_idx, test_index."""
+    return [name for name in re.findall(r"[A-Za-z_]\w*", targets) if TEST_SPLIT.fullmatch(name)]
+
+
+def _rename(code: str, names: list[str]) -> str:
+    return re.sub(r"\b(?:" + "|".join(map(re.escape, names)) + r")\b", "fold_rows", code) if names else code
+
+
 def _without_fold_rows(code: str) -> str:
-    """The code with the held-out rows of each cross-validation loop renamed, inside that loop only."""
-    for loop in reversed(list(LOOP.finditer(code))):
-        rows = loop.group(3)
+    """The code with the assessment rows of each cross-validation loop renamed, inside that loop only."""
+    for loop in reversed(list(LOOP.finditer(code))[:MAX_LOOPS]):
+        rows, names = loop.group(3), _fold_names(loop.group(2))
         saved = re.search(r"\b([A-Za-z_]\w*)\s*\)?\s*$", rows)
         folds = ".split(" in rows or saved and re.search(rf"\b{saved.group(1)}\s*=[^\n]*\.split\s*\(", code[: loop.start()])
-        if not folds or not FOLD_ROWS.search(loop.group(2)):
+        if not folds or not names:
             continue
         end = code.find("\n", loop.end())
         end = len(code) if end < 0 else end
@@ -436,7 +448,18 @@ def _without_fold_rows(code: str) -> str:
             if line.strip() and len(line) - len(line.lstrip()) <= len(loop.group(1)):
                 break
             end = stop
-        code = code[: loop.end()] + FOLD_ROWS.sub("fold_rows", code[loop.end(): end]) + code[end:]
+        body = _rename(code[loop.end(): end], names)
+        # X_test = X[test_index] gives the same rows another name for the rest of the body.
+        copies = [n for line in re.findall(r"^\s*([\w \t,]+?)\s*=(?!=).*\bfold_rows\b", body, re.M) for n in _fold_names(line)]
+        code = code[: loop.end()] + _rename(body, copies) + code[end:]
+    for loop in reversed(list(FOLD_LIST.finditer(code))[:MAX_LOOPS]):
+        names, start, depth = _fold_names(loop.group(1)), loop.start(), 0
+        while start > 0 and names:  # back to the bracket that opens the comprehension
+            start -= 1
+            depth += {")": 1, "]": 1, "}": 1, "(": -1, "[": -1, "{": -1}.get(code[start], 0)
+            if depth < 0:
+                code = code[:start] + _rename(code[start: loop.start()], names) + code[loop.start():]
+                break
     return code
 
 
@@ -550,13 +573,14 @@ def studies_below(cwd: str) -> tuple[Path, ...]:
 
 
 def named_study(tool_input: dict, cwd: str) -> Path | None:
-    """The study a tool call points at by the file it edits, a leading cd, or a path to ml_pipeline/."""
+    """The study a call points at by the file it edits, a leading cd, or a path to ml_pipeline/."""
     folder = working_dir(tool_input, cwd)
     if tool_input.get("file_path") or tool_input.get("notebook_path"):
         return find_pipeline(folder)
     command = str(tool_input.get("command") or "")
-    for match in re.finditer(r"([^\s'\"=:;|&()<>]*)ml_pipeline(?![\w-])", command):
-        ledger = Path(folder) / os.path.expanduser(match.group(1)) / PIPELINE_REL
+    for match in re.finditer(r"ml_pipeline(?![\w-])", command):
+        prefix = re.search(r"[^\s'\"=:;|&()<>]*$", command[max(0, match.start() - 300): match.start()]).group(0)
+        ledger = Path(folder) / os.path.expanduser(prefix) / PIPELINE_REL
         if ledger.is_file():
             return ledger.resolve()
     return find_pipeline(folder) if Path(folder).resolve() != Path(cwd or ".").resolve() else None
@@ -565,8 +589,10 @@ def named_study(tool_input: dict, cwd: str) -> Path | None:
 def pipeline_for(tool_input: dict, cwd: str) -> Path | None:
     """The study a call belongs to. A session opened above a single study belongs to it, a sibling folder does not."""
     folder = working_dir(tool_input, cwd)
-    found = find_pipeline(folder) or find_pipeline(cwd)
-    if found or os.environ.get("ML_PIPELINE_FILE") or Path(folder).resolve() != Path(cwd or ".").resolve():
+    if os.environ.get("ML_PIPELINE_FILE"):
+        return find_pipeline(cwd)
+    found = named_study(tool_input, cwd) or find_pipeline(folder) or find_pipeline(cwd)
+    if found or Path(folder).resolve() != Path(cwd or ".").resolve():
         return found
     below = studies_below(cwd)
     return below[0].resolve() if len(below) == 1 else None
@@ -636,9 +662,31 @@ RECORDERS = {"git": {"add", "commit", "status", "diff", "log", "show", "grep", "
 MESSAGE = re.compile(r"\$\(\s*cat\s*<<-?\s*'(\w+)'\n.*?\n[ \t]*\1[ \t]*\n?\s*\)", re.S)
 
 
+def _without_comments(command: str) -> str:
+    """Drop shell comments first: the apostrophes in two of them would pair up and hide the lines between."""
+    kept, quote, i = [], "", 0
+    while i < len(command):
+        ch = command[i]
+        if ch == "\\" and quote != "'":
+            kept.append(command[i: i + 2])
+            i += 2
+            continue
+        if quote:
+            quote = "" if ch == quote else quote
+        elif ch in "'\"":
+            quote = ch
+        elif ch == "#" and (i == 0 or command[i - 1] in " \t\n;&|("):
+            end = command.find("\n", i)
+            i = len(command) if end < 0 else end
+            continue
+        kept.append(ch)
+        i += 1
+    return "".join(kept)
+
+
 def _segments(command: str) -> list[list[str]]:
     """Words of each simple command. Raises ValueError when the quoting cannot be read."""
-    lexer = shlex.shlex(command, posix=True, punctuation_chars="();<>|&\n")
+    lexer = shlex.shlex(_without_comments(command), posix=True, punctuation_chars="();<>|&\n")
     lexer.whitespace, lexer.whitespace_split, lexer.commenters = " \t\r", True, ""
     segments, words = [], []
     for token in lexer:
@@ -718,9 +766,11 @@ def scripts_run_by(command: str, cwd: str, depth: int = 2) -> str:
         if words[0] == "cd" and len(words) > 1:
             base = base / os.path.expanduser(words[1])
             continue
-        if _only_inspects(words) or not any(RUNNERS.match(Path(w).name) for w in words) and "/" not in words[0]:
+        runs = any(RUNNERS.match(Path(w).name) for w in words)
+        if _only_inspects(words) or not runs and "/" not in words[0]:
             continue
-        names = [w for w in words if Path(w).suffix.lower() in (".py", ".ipynb", ".sh")]
+        # Without an interpreter only the program itself runs: ./go.sh, not the file that /bin/cp copies.
+        names = [w for w in (words if runs else words[:1]) if Path(w).suffix.lower() in (".py", ".ipynb", ".sh")]
         names += [b.replace(".", "/") + ".py" for a, b in zip(words, words[1:]) if a == "-m"]
         for name in names:
             path = (base / os.path.expanduser(name)).resolve()
@@ -777,7 +827,8 @@ def state_violation(tool_input: dict, command: str | None, state_dir: Path) -> s
     target = Path(str(tool_input.get("file_path") or tool_input.get("path") or "")).name
     if target == APPROVALS_FILE:
         return STATE_MSG.format(APPROVALS_FILE)
-    if command and state_dir.is_dir() and re.search(r"\.approvals\.json|\brecord_approval\b", command):
+    if command and (state_dir.is_dir() and re.search(r"\.approvals\.json|\brecord_approval\b", command)
+                    or re.search(r"ml_pipeline/\.approvals\.json", command)):
         return STATE_MSG.format(APPROVALS_FILE)
     return None
 

@@ -417,8 +417,9 @@ SAMPLE_ROWS = 200_000
 _WORD = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+")
 # "id" glued to one of these names an entity: custid, EMPID, tripid. Glued to anything else it is a word: nsaid, madrid.
 _ENTITY_ID = re.compile(
-    r"(?:u|g|p|uu|user|person|cust|customer|client|patient|pat|pt|subj|subject|emp|employee|staff|acct|account|member|student|"
-    r"device|session|site|order|product|prod|item|transaction|trans|txn|household|hh|store|shop|record|rec|row|passenger|visit|"
+    r"(?:u|g|p|uu|gu|user|person|cust|customer|client|patient|pat|pt|subj|subject|emp|employee|staff|acct|account|member|student|"
+    r"device|session|site|order|product|prod|item|transaction|trans|txn|household|hh|store|shop|record|row|passenger|visit|"
+    r"admission|hadm|stay|sub|station|unit|business|building|room|flight|route|node|host|job|task|batch|branch|agent|worker|"
     r"encounter|claim|policy|case|ticket|invoice|booking|trip|ride|driver|vehicle|machine|sensor|asset|org|company|dept|team|"
     r"group|family|school|hospital|provider|doctor|physician|merchant|vendor|supplier|seller|buyer|listing|property|movie|song|"
     r"track|post|tweet|video|game|match|player|loan|app|lead|campaign|doc|document|file|image|img|sample|specimen|study|trial|"

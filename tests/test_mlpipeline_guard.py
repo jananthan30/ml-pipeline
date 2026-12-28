@@ -186,11 +186,12 @@ class Profile(unittest.TestCase):
 
     def test_names(self):
         for name in ("id", "ID", "customer_id", "customerID", "CustomerId", "CUSTOMER_ID", "userid", "ORDERID", "site-id", "CUSTID",
-                     "EMPID", "PASSENGERID", "UID", "pid", "custid", "tripid", "encounterid", "MemberID"):
+                     "EMPID", "PASSENGERID", "UID", "pid", "custid", "tripid", "encounterid", "MemberID", "guid", "stationid", "subid",
+                     "hadmid", "stayid", "admissionid", "unitid", "businessid"):
             self.assertTrue(guard.id_name(name), name)
         for name in ("PAID", "paid", "valid", "malic_acid", "COVID", "idle", "humid", "VOID", "FLUID", "steroid",
                      "Hybrid", "lipid", "is_prepaid", "takes_nsaid", "city_madrid",
-                     "overpaid", "carotid", "longcovid", "antacid", "resid", "NSAID"):
+                     "overpaid", "carotid", "longcovid", "antacid", "resid", "NSAID", "is_recid", "two_year_recid"):
             self.assertFalse(guard.id_name(name), name)
         for name in ("final_status", "FinalStatus", "discharge_outcome", "testresult", "days_after", "total_y", "outcomecode",
                      "TARGETFLAG", "resulted_in_churn"):

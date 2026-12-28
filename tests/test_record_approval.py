@@ -22,8 +22,9 @@ class Parse(unittest.TestCase):
             self.assertEqual(rec.parse(reply, question), (list(gates), list(overrides)))
 
     def test_named_gates(self):
-        for reply in ("approve gate b", "Gate B approved", "Gate B is approved.", "go ahead with gate B", "I sign off on Gate B"):
+        for reply in ("approve gate b", "Gate B approved", "Gate B is approved.", "I sign off on Gate B"):
             self.check(reply, "B")
+        self.check("go ahead with gate B", "B", (), ASK)
         self.check("Approve gates A and B", "AB")
         self.check("approve gate A, gate B", "AB")
         self.check("I approve all four gates", "ABCD")
@@ -83,6 +84,17 @@ class Parse(unittest.TestCase):
                          "Do I have your approval for Gate B?", "Would you like to approve Gate B now?"):
             self.check("yes", "B", (), question)
         self.check("override", (), (), "Do you approve Gate B?")
+
+    def test_doing_the_work_of_a_gate_is_not_approving_it(self):
+        for reply in ("Continue with Gate B", "ok proceed with gate B", "go ahead with gate B", "ok go ahead with all gates", "proceed with all gates"):
+            self.check(reply)
+            self.check(reply, (), (), "Gate A is recorded. What should I do next?")
+        self.check("approve gate A, then continue with gate B", "A")
+
+    def test_a_quoted_question_is_not_being_asked(self):
+        self.check("yes please", (), (), 'Before I ask "Do you approve Gate B?", should I first draft the report?')
+        for question in ('Please answer: "Do you approve Gate B?"', "`Do you approve Gate B?`"):
+            self.check("yes", "B", (), question)
 
     def test_consent_mixed_with_anything_else_is_asked_again(self):
         """A condition, a request or a retraction can hide in any wording, so nothing is guessed."""
@@ -195,6 +207,35 @@ class RoundTrip(unittest.TestCase):
         self.assertFalse((root / ".approvals.json").exists())
         approve("B", "python ml_pipeline/01_eda.py")
         self.assertEqual(set(json.loads((root / ".approvals.json").read_text())["gates"]), {"B"})
+
+    def say(self, *turns):
+        """Write a session log. Each turn is (role, text) or (role, tool input)."""
+        log = self.root / "session.jsonl"
+        lines = [{"type": role, "message": {"content": [{"type": "text", "text": what} if isinstance(what, str)
+                                                          else {"type": "tool_use", "input": what}]}} for role, what in turns]
+        log.write_text("".join(json.dumps(line) + "\n" for line in lines))
+        return str(log)
+
+    def test_an_answered_question_is_closed(self):
+        folder = self.study()
+        asked = [("assistant", "Do you approve Gate B?"), ("user", "no, not yet. fix the leak first")]
+        for turns in (asked + [("assistant", {"command": "python fix.py"}), ("user", "[Request interrupted by user]")],
+                      asked + [("assistant", {"command": "python fix.py"}), ("user", "continue")]):
+            self.hook("record_approval.py", hook_event_name="UserPromptSubmit", prompt="continue", transcript_path=self.say(*turns))
+            self.assertFalse((folder / ".approvals.json").exists())
+        # The reply itself may already be in the log when the hook runs.
+        for turns in (asked[:1], asked[:1] + [("user", "yes")]):
+            self.hook("record_approval.py", hook_event_name="UserPromptSubmit", prompt="yes", transcript_path=self.say(*turns))
+            self.assertTrue((folder / ".approvals.json").exists())
+            (folder / ".approvals.json").unlink()
+
+    def test_looking_at_another_study_does_not_move_the_approval(self):
+        root, old = self.study(), self.study("old_experiment")
+        log = self.say(("assistant", {"command": "python build_features.py"}), ("assistant", {"command": "cat old_experiment/ml_pipeline/PIPELINE.md"}),
+                       ("assistant", "Do you approve Gate B?"))
+        self.hook("record_approval.py", hook_event_name="UserPromptSubmit", prompt="yes", transcript_path=log)
+        self.assertTrue((root / ".approvals.json").exists())
+        self.assertFalse((old / ".approvals.json").exists())
 
     def test_words_in_a_report_do_not_pick_the_study(self):
         churn, data = self.study("churn"), self.study("data")

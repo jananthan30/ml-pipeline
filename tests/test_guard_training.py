@@ -346,6 +346,12 @@ class PipelineDiscovery(unittest.TestCase):
         self.assertEqual(run(call, tool="Write", files=files)[0], "deny")
         self.assertEqual(run({"command": "cd app && python -c 'SVC().fit(X_train, y_train)'"}, files=files)[0], "deny")
 
+    def test_long_arguments_are_read_quickly(self):
+        started = time.perf_counter()
+        hook.named_study({"command": "x" * 30_000 + " ml_pipeline/a.py"}, "/")
+        hook.analyse("for tr, test_idx in cv.split(X):\n    m.score(X[test_idx])\n" * 1500)
+        self.assertLess(time.perf_counter() - started, 2)
+
     def test_looking_for_studies_never_stalls(self):
         with tempfile.TemporaryDirectory() as tmp:
             for i in range(60):
@@ -491,6 +497,29 @@ class UserApproval(unittest.TestCase):
             with self.subTest(line=line):
                 self.assertEqual(run({"command": "clf.fit(X_train, y_train)"}, line + "\n", user_agreed=False)[0], "deny")
 
+    def test_a_study_is_protected_from_the_folder_above(self):
+        files = {f"{name}/ml_pipeline/PIPELINE.md": GATE_A for name in ("study_a", "study_b")}
+        files["study_a/train.py"] = "clf.fit(X_train, y_train)"
+        forged = '{"gates":[],"overrides":[],"older":{"gates":["B"],"overrides":[]}}'
+        self.assertEqual(run({"command": f"echo '{forged}' > study_a/ml_pipeline/.approvals.json"}, files=files)[0], "deny")
+        with tempfile.TemporaryDirectory() as tmp:
+            for rel, text in files.items():
+                (Path(tmp) / rel).parent.mkdir(parents=True, exist_ok=True)
+                (Path(tmp) / rel).write_text(text)
+                age(Path(tmp) / rel)
+
+            def call(command):
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out), _stdin(json.dumps({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": tmp})):
+                    hook.main()
+                return "deny" if "deny" in out.getvalue() else "allow"
+
+            line = "- [x] 8. Preprocessing - Gate B approved 2026-12-01"
+            call(f"echo '{line}' >> study_a/ml_pipeline/PIPELINE.md")
+            with (Path(tmp) / "study_a/ml_pipeline/PIPELINE.md").open("a") as ledger:
+                ledger.write(line + "\n")
+            self.assertEqual(call("cd study_a && python train.py"), "deny")
+
     def test_a_backdated_line_is_not_a_way_in(self):
         """The first call fixes which gates an old study brought along. Later edits of the ledger add none."""
         train = {"command": "clf.fit(X_train, y_train)"}
@@ -573,7 +602,8 @@ class OrdinaryWork(unittest.TestCase):
     def test_tools_that_only_inspect_a_script(self):
         files = {"test_model.py": "SVC().fit(X_train, y_train)"}
         for command in ("./venv/bin/ruff check test_model.py", "python3 -m py_compile test_model.py", "python3 -m black test_model.py",
-                        "uv run mypy test_model.py", "/usr/bin/vim test_model.py"):
+                        "uv run mypy test_model.py", "/usr/bin/vim test_model.py", "/bin/cp test_model.py b.py", "/usr/bin/git add test_model.py",
+                        "/bin/cat test_model.py", "/usr/bin/diff test_model.py b.py"):
             self.allowed({"command": command}, pipeline_md=GATE_A, files=files)
         self.assertEqual(run({"command": "python3 -m pytest test_model.py"}, GATE_A, files=files)[0], "deny")
 
@@ -602,6 +632,32 @@ class TrainingThatUsedToSlipThrough(unittest.TestCase):
                 self.assertEqual(decision, "deny")
                 self.assertIn("Gate C", reason)
                 self.assertEqual(run({"command": f"python -c '{code}'"}, GATE_ABC)[0], "allow")
+
+    def test_apostrophes_in_comments_hide_nothing(self):
+        fit = 'python -c "m = LogisticRegression().fit(X_train, y_train)"  # that\'s the baseline'
+        for command in ("cat notes.md  # what we've tried\npython -c 'pass'\n" + fit, "cd . # repo's root\n" + fit, "ls # it's here\n" + fit):
+            with self.subTest(command=command):
+                self.assertEqual(run({"command": command}, GATE_A)[0], "deny")
+        self.assertEqual(run({"command": "cat notes.md  # what we've tried\ngrep 'm.fit(X_train' a.py # isn't here"}, GATE_A)[0], "allow")
+
+    def test_rows_of_a_fold_under_other_names(self):
+        docs = ("for i, (train_index, test_index) in enumerate(skf.split(X, y)):\n    X_train, X_test = X[train_index], X[test_index]\n"
+                "    y_train, y_test = y[train_index], y[test_index]\n    m.fit(X_train, y_train)\n    s.append(m.score(X_test, y_test))\n")
+        inline = "s = [m.fit(X[tr], y[tr]).score(X[test_idx], y[test_idx]) for tr, test_idx in KFold(5).split(X)]"
+        for code in (docs, inline, "for train, test in kf.split(X):\n    m.score(X[test], y[test])\n"):
+            with self.subTest(code=code):
+                self.assertEqual(run({"command": "python cv.py"}, GATE_AB, files={"cv.py": code})[0], "allow")
+                self.assertEqual(run({"command": "python cv.py"}, GATE_AB, files={"cv.py": code + "\nm.score(X_test, y_test)"})[0], "deny")
+        self.assertEqual(run({"command": docs.replace("m.fit(X_train, y_train)", "m.fit(X_test, y_test)")}, GATE_AB)[0], "deny")
+
+    def test_target_encoding_is_not_the_test_split(self):
+        for code in ("m.fit(X_train[te_cols], y_train)", "m.fit(train[[city_te, x]], y_train)", "m.score(X_val[te_cols], y_val)",
+                     "m.fit(X_train.clip(upper=threshold_outlier), y_train)"):
+            with self.subTest(code=code):
+                self.assertEqual(run({"command": code}, GATE_AB)[0], "allow")
+        for code in ("m.fit(X_te, y_te)", "m.score(X_te, y_te)", "m.score(X_holdout, y_holdout)", "m.score(holdout_df, z)", "m.predict(df_te)"):
+            with self.subTest(code=code):
+                self.assertEqual(run({"command": code}, GATE_AB)[0], "deny")
 
     def test_rows_picked_by_a_test_index_are_the_test_split(self):
         for code in ("model.fit(X[test_idx], y[test_idx])", "scaler.fit(X[test_idx])", "model.score(X[test_idx], y[test_idx])",
