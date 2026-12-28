@@ -93,7 +93,8 @@ class Parse(unittest.TestCase):
 
     def test_a_quoted_question_is_not_being_asked(self):
         self.check("yes please", (), (), 'Before I ask "Do you approve Gate B?", should I first draft the report?')
-        for question in ('Please answer: "Do you approve Gate B?"', "`Do you approve Gate B?`"):
+        self.check("yes please", (), (), "Before I ask `Do you approve Gate B?`, should I first draft the report?")
+        for question in ('Please answer: "Do you approve Gate B?"', "`Do you approve Gate B?`", "Do you approve `Gate B` so I can train?"):
             self.check("yes", "B", (), question)
 
     def test_consent_mixed_with_anything_else_is_asked_again(self):
@@ -236,6 +237,30 @@ class RoundTrip(unittest.TestCase):
         self.hook("record_approval.py", hook_event_name="UserPromptSubmit", prompt="yes", transcript_path=log)
         self.assertTrue((root / ".approvals.json").exists())
         self.assertFalse((old / ".approvals.json").exists())
+
+    def test_a_dialog_belongs_to_the_study_being_worked_on(self):
+        root, churn = self.study(), self.study("churn")
+        work = ("assistant", {"command": "cd churn && python prep.py"})
+        dialog = {"questions": [{"question": "Do you approve Gate B?"}]}
+        log = self.say(work, ("assistant", dialog))
+        answer = {"questions": [], "answers": {"Do you approve Gate B?": "Approve"}}
+        self.hook("record_approval.py", hook_event_name="PostToolUse", tool_name="AskUserQuestion", tool_response=answer, transcript_path=log)
+        self.assertEqual(set(json.loads((churn / ".approvals.json").read_text())["gates"]), {"B"})
+        log = self.say(work, ("assistant", {"todos": []}), ("assistant", "Do you approve Gate C?"))
+        self.hook("record_approval.py", hook_event_name="UserPromptSubmit", prompt="yes", transcript_path=log)
+        self.assertEqual(set(json.loads((churn / ".approvals.json").read_text())["gates"]), {"B", "C"})
+        self.assertFalse((root / ".approvals.json").exists())
+
+    def test_reading_from_another_study_does_not_move_the_approval(self):
+        fresh, done = self.study("fresh"), self.study("done")
+        for command in ("python fresh/train.py --baseline done/ml_pipeline/metrics.json", "cp done/ml_pipeline/guard.py fresh/ml_pipeline/ && python fresh/prep.py",
+                        "echo '- Step 8 done' >> fresh/ml_pipeline/PIPELINE.md"):
+            with self.subTest(command=command):
+                log = self.say(("assistant", {"command": command}), ("assistant", "Do you approve Gate B?"))
+                self.hook("record_approval.py", hook_event_name="UserPromptSubmit", prompt="yes", transcript_path=log)
+                self.assertTrue((fresh / ".approvals.json").exists())
+                self.assertFalse((done / ".approvals.json").exists())
+                (fresh / ".approvals.json").unlink()
 
     def test_words_in_a_report_do_not_pick_the_study(self):
         churn, data = self.study("churn"), self.study("data")

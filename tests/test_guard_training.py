@@ -340,6 +340,20 @@ class PipelineDiscovery(unittest.TestCase):
         self.assertEqual(run({"command": "clf.fit(X_train, y_train)"}, GATE_AB, cwd_sub="notebooks/sub")[0], "allow")
         self.assertEqual(run({"command": "clf.fit(X_train, y_train)"}, GATE_A, cwd_sub="notebooks/sub")[0], "deny")
 
+    def test_naming_another_study_does_not_borrow_its_approvals(self):
+        files = {"done/ml_pipeline/PIPELINE.md": GATE_AB, "done/ml_pipeline/03_model.py": "clf.fit(X_train, y_train)",
+                 "fresh/ml_pipeline/PIPELINE.md": GATE_A, "fresh/train.py": "clf.fit(X_train, y_train)"}
+        paused = {**files, "fresh/ml_pipeline/workflow.json": json.dumps(dict(step=6, mode="autonomous", status="waiting", gates={"A": {}}, frozen=None))}
+        for command in ("python train.py --baseline ../done/ml_pipeline/metrics.json", "cp ../done/ml_pipeline/guard.py ml_pipeline/ && python train.py"):
+            for state in (files, paused):
+                with self.subTest(command=command, paused=state is paused):
+                    self.assertEqual(run({"command": command}, cwd_sub="fresh", files=state)[0], "deny")
+        above = (("python fresh/train.py --x done/ml_pipeline/y", "deny"), ("python done/ml_pipeline/03_model.py", "allow"),
+                 ("python done/ml_pipeline/03_model.py && python fresh/train.py", "deny"), ("cd fresh && python train.py", "deny"))
+        for command, decision in above:
+            with self.subTest(command=command):
+                self.assertEqual(run({"command": command}, files=files)[0], decision)
+
     def test_a_sibling_does_not_inherit_approvals(self):
         files = {"study/ml_pipeline/PIPELINE.md": GATE_ABC, "app/readme.txt": "x"}
         call = {"file_path": "./app/train.py", "content": "SVC().fit(X_train, y_train)\nm.score(X_test, y_test)"}
@@ -348,7 +362,8 @@ class PipelineDiscovery(unittest.TestCase):
 
     def test_long_arguments_are_read_quickly(self):
         started = time.perf_counter()
-        hook.named_study({"command": "x" * 30_000 + " ml_pipeline/a.py"}, "/")
+        hook.study_worked_on({"command": "x" * 30_000 + " ml_pipeline/PIPELINE.md"}, "/")
+        hook.pipeline_for({"command": "python " + "x" * 30_000 + " ml_pipeline/a.py"}, "/")
         hook.analyse("for tr, test_idx in cv.split(X):\n    m.score(X[test_idx])\n" * 1500)
         self.assertLess(time.perf_counter() - started, 2)
 
@@ -649,6 +664,14 @@ class TrainingThatUsedToSlipThrough(unittest.TestCase):
                 self.assertEqual(run({"command": "python cv.py"}, GATE_AB, files={"cv.py": code})[0], "allow")
                 self.assertEqual(run({"command": "python cv.py"}, GATE_AB, files={"cv.py": code + "\nm.score(X_test, y_test)"})[0], "deny")
         self.assertEqual(run({"command": docs.replace("m.fit(X_train, y_train)", "m.fit(X_test, y_test)")}, GATE_AB)[0], "deny")
+
+    def test_a_single_split_is_a_holdout_not_a_fold(self):
+        body = "\n    X_test, y_test = X.iloc[test_idx], y.iloc[test_idx]\n    m.score(X_test, y_test)\n    m.score(X.iloc[test_idx], y.iloc[test_idx])\n"
+        for head in ("for tr, test_idx in GroupShuffleSplit(n_splits=1, test_size=0.2).split(X, y, groups):",
+                     "gss = ShuffleSplit(1, random_state=0)\nfor tr, test_idx in gss.split(X):"):
+            self.assertEqual(run({"command": head + body}, GATE_AB)[0], "deny", head)
+        self.assertEqual(run({"command": "for tr, test_idx in KFold(5).split(X):" + body}, GATE_AB)[0], "allow")
+        self.assertEqual(run({"command": "for tr, test_idx in KFold(5).split(X):" + body + "    break\n"}, GATE_AB)[0], "deny")
 
     def test_target_encoding_is_not_the_test_split(self):
         for code in ("m.fit(X_train[te_cols], y_train)", "m.fit(train[[city_te, x]], y_train)", "m.score(X_val[te_cols], y_val)",

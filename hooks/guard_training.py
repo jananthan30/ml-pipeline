@@ -87,6 +87,8 @@ TEST_SPLIT = re.compile(
 # Inside a cross-validation loop these pick the validation rows of a fold.
 LOOP = re.compile(r"^([ \t]*)(?:async[ \t]+)?for\b([^:]{1,200}?)\bin\b([^:]{1,300}?):", re.M)
 FOLD_LIST = re.compile(r"\bfor\b([^\[\]:]{1,120}?)\bin\b[^\[\]:]{1,200}?\.split\s*\(")
+# One split is a holdout, however it is written.
+SINGLE_SPLIT = re.compile(r"ShuffleSplit\s*\((?:\s*1\b|[^()]*\bn_splits\s*=\s*1\b)")
 MAX_LOOPS = 200
 COMMENT = re.compile(r"#[^\n]*")
 
@@ -433,6 +435,8 @@ def _rename(code: str, names: list[str]) -> str:
 
 def _without_fold_rows(code: str) -> str:
     """The code with the assessment rows of each cross-validation loop renamed, inside that loop only."""
+    if SINGLE_SPLIT.search(code):
+        return code
     for loop in reversed(list(LOOP.finditer(code))[:MAX_LOOPS]):
         rows, names = loop.group(3), _fold_names(loop.group(2))
         saved = re.search(r"\b([A-Za-z_]\w*)\s*\)?\s*$", rows)
@@ -448,6 +452,8 @@ def _without_fold_rows(code: str) -> str:
             if line.strip() and len(line) - len(line.lstrip()) <= len(loop.group(1)):
                 break
             end = stop
+        if re.search(r"^\s*break\b", code[loop.end(): end], re.M):
+            continue
         body = _rename(code[loop.end(): end], names)
         # X_test = X[test_index] gives the same rows another name for the rest of the body.
         copies = [n for line in re.findall(r"^\s*([\w \t,]+?)\s*=(?!=).*\bfold_rows\b", body, re.M) for n in _fold_names(line)]
@@ -572,30 +578,77 @@ def studies_below(cwd: str) -> tuple[Path, ...]:
     return tuple(found)
 
 
-def named_study(tool_input: dict, cwd: str) -> Path | None:
-    """The study a call points at by the file it edits, a leading cd, or a path to ml_pipeline/."""
+def _ledgers_named(command: str, folder: str, ending: str = "") -> list[Path]:
+    """Existing studies whose ml_pipeline/ path the command spells out, in order."""
+    found = []
+    for match in re.finditer(r"ml_pipeline(?![\w-])" + ending, command):
+        prefix = re.search(r"[^\s'\"=:;|&()<>]*$", command[max(0, match.start() - 300): match.start()]).group(0)
+        ledger = Path(folder) / os.path.expanduser(prefix) / PIPELINE_REL
+        if ledger.is_file():
+            found.append(ledger.resolve())
+    return found
+
+
+def _running(command: str, cwd: str) -> tuple[set, bool]:
+    """(studies whose code the command runs, whether any of it lives outside ``cwd``).
+
+    The script decides, not its arguments: a path to another study's metrics borrows nothing from it.
+    """
+    studies, elsewhere = set(), False
+    for base, _, scripts in _programs(command, cwd):
+        folder = (base / os.path.expanduser(scripts[0])).parent if scripts else base
+        folder = folder if folder.is_dir() else base
+        studies.add(find_pipeline(str(folder)) or find_pipeline(str(base)))
+        elsewhere |= folder.resolve() != Path(cwd or ".").resolve()
+    return studies, elsewhere
+
+
+def _approved(ledger: Path) -> int:
+    state = gate_state(ledger.read_text(encoding="utf-8", errors="replace"), load_approvals(ledger.parent))
+    return sum(bool(state[key]) for key in ("A", "B", "C", "override", "override_c"))
+
+
+def pipeline_for(tool_input: dict, cwd: str) -> Path | None:
+    """The study whose gates decide about a call.
+
+    That is the study of the file it writes or the script it runs, else of the folder it works in. A session
+    opened above a single study belongs to it. A sibling folder does not.
+    """
+    if os.environ.get("ML_PIPELINE_FILE"):
+        return find_pipeline(cwd)
+    folder = working_dir(tool_input, cwd)
+    studies, elsewhere = _running(str(tool_input.get("command") or ""), cwd)
+    studies.discard(None)
+    if studies:
+        return min(studies, key=_approved)  # code from two studies needs the approvals of both
+    found = find_pipeline(folder) or find_pipeline(cwd)
+    if found or elsewhere or Path(folder).resolve() != Path(cwd or ".").resolve():
+        return found
+    below = studies_below(cwd)
+    return below[0].resolve() if len(below) == 1 else None
+
+
+def ledger_for(tool_input: dict, cwd: str) -> Path | None:
+    """The PIPELINE.md a call writes to, which can belong to another study than the code it runs."""
+    named = _ledgers_named(str(tool_input.get("command") or ""), working_dir(tool_input, cwd), r"/PIPELINE\.md")
+    return named[-1] if named else pipeline_for(tool_input, cwd)
+
+
+def study_worked_on(tool_input: dict, cwd: str) -> Path | None:
+    """The study a past call did work in, or None when it says nothing about that."""
     folder = working_dir(tool_input, cwd)
     if tool_input.get("file_path") or tool_input.get("notebook_path"):
         return find_pipeline(folder)
     command = str(tool_input.get("command") or "")
-    for match in re.finditer(r"ml_pipeline(?![\w-])", command):
-        prefix = re.search(r"[^\s'\"=:;|&()<>]*$", command[max(0, match.start() - 300): match.start()]).group(0)
-        ledger = Path(folder) / os.path.expanduser(prefix) / PIPELINE_REL
-        if ledger.is_file():
-            return ledger.resolve()
+    if not command or reads_only(command):
+        return None
+    studies, _ = _running(command, cwd)
+    if len(studies) == 1:
+        return studies.pop()
+    named = _ledgers_named(command, folder, r"/PIPELINE\.md")
+    if named:
+        return named[-1]
     return find_pipeline(folder) if Path(folder).resolve() != Path(cwd or ".").resolve() else None
-
-
-def pipeline_for(tool_input: dict, cwd: str) -> Path | None:
-    """The study a call belongs to. A session opened above a single study belongs to it, a sibling folder does not."""
-    folder = working_dir(tool_input, cwd)
-    if os.environ.get("ML_PIPELINE_FILE"):
-        return find_pipeline(cwd)
-    found = named_study(tool_input, cwd) or find_pipeline(folder) or find_pipeline(cwd)
-    if found or Path(folder).resolve() != Path(cwd or ".").resolve():
-        return found
-    below = studies_below(cwd)
-    return below[0].resolve() if len(below) == 1 else None
 
 
 def decide(found: dict[str, str | None], gates: dict | None) -> str | None:
@@ -755,13 +808,13 @@ def _only_inspects(words: list[str]) -> bool:
     return program in INSPECTORS | EDITORS
 
 
-def scripts_run_by(command: str, cwd: str, depth: int = 2) -> str:
-    """Source of the local scripts and notebooks a command runs. The plugin's own files are skipped."""
-    base, plugin, sources = Path(cwd or "."), Path(__file__).resolve().parents[1], []
+def _programs(command: str, cwd: str):
+    """(folder, words, script names) of each simple command that runs code, following cd."""
+    base = Path(cwd or ".")
     try:
         segments = _segments(command)
     except ValueError:
-        return ""
+        return
     for words in segments:
         if words[0] == "cd" and len(words) > 1:
             base = base / os.path.expanduser(words[1])
@@ -771,7 +824,15 @@ def scripts_run_by(command: str, cwd: str, depth: int = 2) -> str:
             continue
         # Without an interpreter only the program itself runs: ./go.sh, not the file that /bin/cp copies.
         names = [w for w in (words if runs else words[:1]) if Path(w).suffix.lower() in (".py", ".ipynb", ".sh")]
-        names += [b.replace(".", "/") + ".py" for a, b in zip(words, words[1:]) if a == "-m"]
+        if names or runs:
+            yield base, words, names
+
+
+def scripts_run_by(command: str, cwd: str, depth: int = 2) -> str:
+    """Source of the local scripts and notebooks a command runs. The plugin's own files are skipped."""
+    plugin, sources = Path(__file__).resolve().parents[1], []
+    for base, words, names in _programs(command, cwd):
+        names = names + [b.replace(".", "/") + ".py" for a, b in zip(words, words[1:]) if a == "-m"]
         for name in names:
             path = (base / os.path.expanduser(name)).resolve()
             try:
@@ -802,15 +863,16 @@ def _after(tool_input: dict, existing: str, text: str) -> str:
     return existing if pairs else existing + "\n" + text
 
 
-def recording_problem(tool_input: dict, text: str, cwd: str, approvals: dict | None) -> str | None:
+def recording_problem(tool_input: dict, text: str, cwd: str) -> str | None:
     """Why this call may not add its gate or override lines to PIPELINE.md. Lines already there are not re-checked."""
     target = str(tool_input.get("file_path") or tool_input.get("notebook_path") or "")
     if target and not target.endswith("PIPELINE.md"):
         return None  # a gate line in another file records nothing
     if not target and "PIPELINE.md" not in json.dumps(tool_input):
         return None
-    state_dir = _state_dir_for(tool_input, cwd)
-    ledger = state_dir / "PIPELINE.md"
+    named = None if target else ledger_for(tool_input, cwd)
+    state_dir = named.parent if named else _state_dir_for(tool_input, cwd)
+    ledger, approvals = state_dir / "PIPELINE.md", load_approvals(state_dir)
     existing = ledger.read_text(encoding="utf-8", errors="replace") if ledger.is_file() else ""
     after = _after(tool_input, existing, text)
     gates = sorted({*approved_gates_in(after)} - {*approved_gates_in(existing)})
@@ -854,9 +916,11 @@ def main() -> int:
         reason = state_violation(tool_input, command, state_dir)
         if reason:
             return _emit(reason)
+        for ledger in _ledgers_named(command or "", working_dir(tool_input, cwd)):
+            keep_older_gates(ledger.parent)  # before this command can edit it
         # 1. Recording a gate: its artifacts must exist and the user must have approved it.
+        reason = recording_problem(tool_input, text, cwd)
         approvals = load_approvals(state_dir)
-        reason = recording_problem(tool_input, text, cwd, approvals)
         if reason:
             return _emit(reason)
         # 2. Prose and other languages are not Python.

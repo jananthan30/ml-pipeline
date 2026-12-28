@@ -23,7 +23,7 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from guard_training import (  # noqa: E402
-    APPROVALS_FILE, PIPELINE_REL, find_pipeline, keep_older_gates, pipeline_for, reads_only, studies_below)
+    APPROVALS_FILE, PIPELINE_REL, find_pipeline, keep_older_gates, studies_below, study_worked_on)
 
 _GATES = r"gates?\s+([a-d](?:\s*(?:,|and|&|\+)+\s*(?:gate\s+)?[a-d])*)"
 _WHAT = r"(gate\s+[a-d]|red\s+flag\s+[a-z][a-z-]*[a-z]|final\s+test)"
@@ -82,9 +82,10 @@ def _plain(text: str) -> str:
 
 def _last_question(text: str) -> str:
     """The last sentence that ends in a question mark. A dot inside 0.84 or a file name ends nothing."""
-    text = re.sub(r"[*`]", "", _plain(text).replace("\u201c", '"').replace("\u201d", '"'))
-    text = re.sub(r'"[^"\n]*"(?=[^"\n]*\w)', " ", text)  # words quoted inside a longer sentence are not being asked
-    sentences = re.split(r"(?<=[.!?])\s+|\n", text)
+    text = _plain(text).replace("*", "").replace("\u201c", '"').replace("\u201d", '"')
+    # A question quoted inside a longer sentence is not being asked.
+    text = re.sub(r'(["`])(?:(?!\1)[^\n])*\?(?:(?!\1)[^\n])*\1(?=[^"`\n]*\w)', " ", text)
+    sentences = re.split(r"(?<=[.!?])\s+|\n", text.replace("`", ""))
     return next((s.strip() for s in reversed(sentences) if re.search(r"\?\W*$", s)), "")
 
 
@@ -212,15 +213,13 @@ def replies(payload: dict) -> list[tuple[str, str]]:
 
 
 def state_dir_for(cwd: str, transcript_path: str | None) -> Path | None:
-    """The study in question: the last one a tool call worked in, resolved the way the guard resolves it."""
+    """The study in question: the last one a tool call did work in."""
     here, below = find_pipeline(cwd), studies_below(cwd)
     if below and (here or len(below) > 1):
         for entry in _entries(transcript_path):
             for part in reversed(_parts(entry)):
                 if part.get("type") == "tool_use" and isinstance(part.get("input"), dict):
-                    if reads_only(str(part["input"].get("command") or "")):
-                        continue  # a look at another study does not move the work there
-                    study = pipeline_for(part["input"], str(entry.get("cwd") or cwd))
+                    study = study_worked_on(part["input"], str(entry.get("cwd") or cwd))
                     if study:
                         return study.parent
     if here:
