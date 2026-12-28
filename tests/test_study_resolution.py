@@ -1,4 +1,7 @@
-"""Which study decides about a call, over a grid of folder layouts and commands with known answers.
+"""Which study decides about a call.
+
+Two checks: a grid of folder layouts and commands with known answers, and random commands whose answer comes
+from bash itself, run with a stand-in for python that logs where it was started.
 
 Run:  python3 -m unittest tests/test_study_resolution.py
 """
@@ -9,6 +12,9 @@ import io
 import itertools
 import json
 import os
+import random
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -41,7 +47,19 @@ COMMANDS = [
     ("cd {a} && python train.py && cd ../{b} && python train.py", ["a", "b"]),
     (f"cd {{a}} && python -c '{FIT}' && cd .. && python {{b}}/train.py", ["a", "b"]),
     (f"echo '{FIT}' > {{a}}/new.py && python train.py", ["."]),
+    (f"pushd {{b}} && ls && popd && python -c '{FIT}'", ["."]),
+    ("pushd {b} && ls && popd && python train.py", ["."]),
+    ("pushd {a} && python train.py && popd", ["a"]),
+    ("source .venv/bin/activate && cd {a} && python train.py", ["a"]),
+    (f"source .venv/bin/activate && cd {{a}} && python -c '{FIT}'", ["a"]),
+    (f"conda activate ml && cd {{a}} && python - <<'EOF'\n{FIT}\nEOF", ["a"]),
+    ("uv pip install shap && cd {a} && python train.py", ["a"]),
+    ("SEED=1 nohup python {a}/train.py > log.txt 2>&1 &", ["a"]),
+    ("bash -c 'cd {a} && python train.py'", ["a"]),
+    ("bash -c 'cd {b} && ls' && python train.py", ["."]),
+    ("cd {b} | cat; python train.py", ["."]),
 ]
+SHELL = shutil.which("bash")
 
 
 class Resolution(unittest.TestCase):
@@ -59,16 +77,16 @@ class Resolution(unittest.TestCase):
             (folder / "env.sh").write_text("export A=1\n")
             (folder / "go.sh").write_text(f"python {folder}/train.py\n")
 
-    def arrange(self, approved):
+    def arrange(self, approved, code=FIT, needs="B"):
         for name, state in approved.items():
             study = self.root / name / "ml_pipeline"
             if state is None:
                 continue
             study.mkdir()
-            gates = {"A": {}, "B": {}} if state else {"A": {}}
+            gates = {g: {} for g in "ABC"[: "ABC".index(needs) + bool(state)]}
             (study / "PIPELINE.md").write_text("".join(f"- Gate {g}: approved 2027-01-01\n" for g in gates))
             (study / ".approvals.json").write_text(json.dumps({"version": 1, "gates": gates, "overrides": {}}))
-            (study / "03_model.py").write_text(FIT)
+            (study / "03_model.py").write_text(code)
         hook.studies_below.cache_clear()
 
     def clear(self):
@@ -102,6 +120,7 @@ class Resolution(unittest.TestCase):
     def test_grid(self):
         checked = 0
         for states in itertools.product((None, False, True), repeat=3):
+            hook.studies_below.cache_clear()
             approved = dict(zip((".", "a", "b"), states))
             if all(state is None for state in states):
                 continue  # a project that never opted in
@@ -111,13 +130,74 @@ class Resolution(unittest.TestCase):
                 if "ml_pipeline/03" in command and approved["a"] is None:
                     continue
                 # From above, a script outside every study belongs to the session, which its studies cover.
-                known = ["." if approved[p] is None and approved["."] is None and f"cd {p}" not in command and f"cd ../{p}" not in command
-                         else p for p in places]
+                entered = [p for p in places if any(f"{move} {p}" in command for move in ("cd", "cd ..", "pushd")) or f"cd ../{p}" in command]
+                known = ["." if approved[p] is None and approved["."] is None and p not in entered else p for p in places]
                 with self.subTest(approved=approved, command=command):
                     self.assertEqual(self.decide(command), self.expected(approved, known))
                 checked += 1
             self.clear()
-        self.assertGreater(checked, 450)
+        self.assertGreater(checked, 700)
+
+    def random_command(self, rng, depth=2):
+        """Shell text built from steps that succeed in every layout folder."""
+        steps = []
+        for _ in range(rng.randint(1, 5)):
+            place = str(self.root / rng.choice((".", "a", "b")))
+            choices = [f"cd {place}", f"pushd {place}", "popd", "cd -", "ls", "true", "source env.sh", f"source {place}/env.sh", "python train.py",
+                       "python train.py", f"python {place}/train.py", f"python -c '{FIT}'", f"X=1 python -c '{FIT}'", f"ls {place}/train.py",
+                       f"python plot.py --data {place}/train.csv", "cat train.py | wc -l", f"cd {place} | cat", "cp train.py copy.txt",
+                       f"python - <<'EOF'\n{FIT}\nEOF\n"]
+            if depth:
+                inner = self.random_command(rng, depth - 1)
+                choices += [f"( {inner}\n)"] * 2  # with a space, since (( starts arithmetic
+                if "'" not in inner:
+                    choices += [f"bash -c '{inner}'"] * 2
+            steps.append(rng.choice(choices))
+        text = steps[0]
+        for step in steps[1:]:
+            text += ("" if text.endswith("\n") else rng.choice((" ; ", "\n", " ; "))) + step
+        return text
+
+    def trained_by_bash(self, command):
+        """(folder whose code trains, folder it was started in) for each training run of the real shell."""
+        log = self.root / "log.jsonl"
+        log.write_text("")
+        env = {"PATH": f"{self.root / 'bin'}:/usr/bin:/bin", "LOG": str(log), "HOME": str(self.root)}
+        subprocess.run([SHELL, "-c", command], cwd=self.root, env=env, stdin=subprocess.DEVNULL, capture_output=True, timeout=20, check=False)
+        places = set()
+        for line in log.read_text().splitlines():
+            folder, first = line.split("|")[:2]
+            started = Path(folder).resolve()
+            if first in ("-c", "-"):
+                places.add((started, started))
+            elif first.endswith("train.py"):
+                places.add(((started / first).resolve().parent, started))
+        return places
+
+    @unittest.skipUnless(SHELL, "needs bash")
+    def test_random_commands_agree_with_bash(self):
+        (self.root / "bin").mkdir()
+        stand_in = self.root / "bin" / "python"
+        stand_in.write_text('#!/bin/sh\necho "$PWD|$1" >> "$LOG"\n')
+        stand_in.chmod(0o755)
+        rng, trained = random.Random(int(os.environ.get("SEED", 20261228))), 0
+        layouts = [dict(zip((".", "a", "b"), s)) for s in itertools.product((None, False, True), repeat=3) if any(x is not None for x in s)]
+        for i in range(int(os.environ.get("RANDOM_COMMANDS", 260))):
+            approved, command = rng.choice(layouts), self.random_command(rng)
+            self.arrange(approved)
+            names = {self.root: ".", self.root / "a": "a", self.root / "b": "b"}
+            places = self.trained_by_bash(command)
+            trained += bool(places)
+            want = "allow"
+            for place, started in places:
+                covered = next((approved[names[x]] for x in (place, self.root, started) if approved[names[x]] is not None), None)
+                if covered is None:  # only a session above its studies is covered by them
+                    covered = started == self.root and all(approved[x] for x in "ab" if approved[x] is not None)
+                want = want if covered else "deny"
+            with self.subTest(i=i, approved=approved, command=command):
+                self.assertEqual(self.decide(command), want)
+            self.clear()
+        self.assertGreater(trained, 120)
 
 
 if __name__ == "__main__":

@@ -276,6 +276,18 @@ class RoundTrip(unittest.TestCase):
                     self.assertFalse((first / ".approvals.json").exists())
                     (second / ".approvals.json").unlink()
 
+    def test_checking_another_study_in_git_does_not_move_the_approval(self):
+        first, second = self.study("study_a"), self.study("study_b")
+        for command in ("git diff study_a/ml_pipeline/PIPELINE.md", "less study_a/ml_pipeline/PIPELINE.md", "cat study_a/ml_pipeline/PIPELINE.md | head",
+                        "git add study_a/ml_pipeline/PIPELINE.md && git commit -m checkpoint", "mkdir -p tmp && git log study_a/ml_pipeline/PIPELINE.md"):
+            with self.subTest(command=command):
+                log = self.say(("assistant", {"command": "cd study_b && python prep.py"}), ("assistant", {"command": command}),
+                               ("assistant", "Do you approve Gate B?"))
+                self.hook("record_approval.py", hook_event_name="UserPromptSubmit", prompt="yes", transcript_path=log)
+                self.assertTrue((second / ".approvals.json").exists())
+                self.assertFalse((first / ".approvals.json").exists())
+                (second / ".approvals.json").unlink()
+
     def test_words_in_a_report_do_not_pick_the_study(self):
         churn, data = self.study("churn"), self.study("data")
         log = self.root / "session.jsonl"

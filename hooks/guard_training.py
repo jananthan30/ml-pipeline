@@ -649,9 +649,10 @@ def pipeline_for(tool_input: dict, cwd: str) -> Path | None:
         return find_pipeline(cwd)
     target = str(tool_input.get("file_path") or tool_input.get("notebook_path") or "")
     if not target:
-        programs = [(base, [] if words[0] in ("source", ".") else names)
-                    for base, words, names in _programs(str(tool_input.get("command") or ""), cwd)]
-        inline = [p for p in programs if not p[1]] or programs  # code in the command belongs to python -c, not to x.py
+        programs = [p for p in _programs(str(tool_input.get("command") or ""), cwd) if p[1][0] not in ("source", ".")]
+        inline = [(base, []) for base, words, _ in programs if _takes_code(words)]
+        # Code in the text of a command belongs to python -c, not to x.py. Without either it is written to a file.
+        inline = inline or [(base, names) for base, _, names in programs if names]
         if inline:
             return _strictest([_study_at(base, cwd, names) for base, names in inline])
     return _study_at(Path(working_dir(tool_input, cwd)), cwd)
@@ -698,8 +699,8 @@ def study_worked_on(tool_input: dict, cwd: str) -> Path | None:
     command, worked = str(tool_input.get("command") or ""), None
     scripts = {tuple(words): names for _, words, names in _programs(command, cwd)}
     for base, words in _walk(command, cwd):
-        if Path(words[0]).name in READERS and not any(set(w) <= set("<>&|") and ">" in w for w in words):
-            continue  # a look at another study does not move the work there
+        if Path(words[0]).name in {*READERS, *PAGERS, *RECORDERS} and not any(set(w) <= set("<>&|") and ">" in w for w in words):
+            continue  # a look at another study, or a commit of it, does not move the work there
         named = _named(words, base, WORKPLACE)
         names = scripts.get(tuple(words), [])
         if named:
@@ -817,30 +818,96 @@ def _segments(command: str) -> list[list[str]]:
     return [s for s in [*segments, words] if s]
 
 
+OPERATORS = set("();|&\n")
+SHELLS = {"bash", "sh", "zsh", "dash"}
+INTERPRETER = re.compile(r"^(?:i?python[\d.]*|bash|sh|zsh|dash)$")
+
+
+class _Place:
+    """The folder a shell is in, with what `cd -` and `popd` return to."""
+
+    def __init__(self, folder: Path, before: Path | None = None, stack: tuple[Path, ...] = ()):
+        self.folder, self.before, self.stack = folder, before, stack
+
+    def move(self, words: list[str]) -> _Place:
+        """The place after cd, pushd or popd. A move the shell would refuse leaves it where it is."""
+        to = next((w for w in words[1:] if w == "-" or not w.startswith("-")), None)
+        stack = self.stack
+        if words[0] == "popd":
+            if not stack:
+                return self
+            target, stack = stack[0], stack[1:]
+        elif words[0] == "pushd" and to is None:
+            if not stack:
+                return self
+            target, stack = stack[0], (self.folder, *stack[1:])
+        else:
+            target = self.before if to == "-" else self.folder / os.path.expanduser(to or "~")
+            if target is None:
+                return self
+            stack = (self.folder, *stack) if words[0] == "pushd" else stack
+        return _Place(target, self.folder, stack)
+
+
 def _walk(command: str, cwd: str) -> list[tuple[Path, list[str]]]:
-    """(folder, words) of each simple command, following cd. A cd inside parentheses ends with them."""
+    """(folder, words) of each simple command, in the folder the shell would run it in."""
+    return _follow(command, _Place(Path(cwd or ".")))
+
+
+def _follow(command: str, place: _Place, depth: int = 4) -> list[tuple[Path, list[str]]]:
     try:
         tokens = _tokens(command)
     except ValueError:
         return []
-    base = before = Path(cwd or ".")
-    found, outer, words = [], [], []
+    found, outer, words, piped = [], [], [], False
     for token in [*tokens, "\n"]:
-        if not token or not set(token) <= set("();|&\n"):
+        if not token or not set(token) <= OPERATORS:
             words.append(token)
             continue
-        if words and words[0] in ("cd", "pushd"):
-            to = words[1] if len(words) > 1 else "~"
-            base, before = (before if to == "-" else base / os.path.expanduser(to)), base
+        forks = piped or bool(re.search(r"(?<![|])[|](?![|])|(?<!&)&(?!&)", token))  # a | b and a & run in a copy of the shell
+        if words and words[0] in ("cd", "pushd", "popd"):
+            place = place if forks else place.move(words)
         elif words:
-            found.append((base, words))
+            inner = _shell_code(words)
+            if inner is not None and depth:
+                found += _follow(inner, _Place(place.folder, place.before), depth - 1)
+            else:
+                found.append((place.folder, words))
+        if words or "\n" not in token:
+            piped = bool(re.search(r"(?<![|])[|](?![|])", token))
         words = []
         for bracket in token:
             if bracket == "(":
-                outer.append((base, before))
+                outer.append((place, piped))
+                piped = False
             elif bracket == ")" and outer:
-                base, before = outer.pop()
+                place = outer.pop()[0]
     return found
+
+
+def _shell_code(words: list[str]) -> str | None:
+    """The command line in bash -c '...'."""
+    for i, word in enumerate(words):
+        if Path(word).name in SHELLS:
+            for option, code in zip(words[i + 1:], words[i + 2:]):
+                if re.fullmatch(r"-[a-z]*c", option):
+                    return code
+                if not option.startswith("-"):
+                    return None
+    return None
+
+
+def _takes_code(words: list[str]) -> bool:
+    """An interpreter given code directly: python -c, python -, a heredoc or a pipe. Not a script, uv or conda."""
+    for i, word in enumerate(words):
+        if INTERPRETER.match(Path(word).name):
+            for option in words[i + 1:]:
+                if option == "-" or option.startswith("<") or re.fullmatch(r"-[a-zA-Z]*c", option):
+                    return True
+                if option == "-m" or not option.startswith("-"):
+                    return False
+            return True
+    return False
 
 
 def reads_only(command: str) -> bool:
