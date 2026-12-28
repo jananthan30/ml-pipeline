@@ -78,22 +78,24 @@ TRANSFORMER_VAR = re.compile(
 )
 # test_size=0.2 is a setting, not the test split.
 TEST_SPLIT = re.compile(
-    r"\b(?:\w+_test|test_(?!(?:size|ratio|frac\w*|split|fold\w*|index|idx)\b)\w+|test|\w*hold_?out\w*|"
+    r"\b(?:\w+_test|test_(?!(?:size|ratio|frac\w*|split|fold\w*)\s*=)\w+|test|\w*hold_?out\w*|"
     r"[A-Za-z]+_te|te_[A-Za-z]+|\w+_tst)\b"
 )
+# Inside a cross-validation loop these pick the validation rows of a fold.
+CV_LOOP = re.compile(r"\bfor\b[^\n]*\b(test_(?:idx|index))\b[^\n]*\bin\b[^\n]*\.split\s*\(")
 COMMENT = re.compile(r"#[^\n]*")
 
 # Outside a pipeline project a bare .fit( or .evaluate( proves nothing. Look for a second sign.
 ML_LIBRARY = re.compile(
     r"\b(?:sklearn|xgboost|xgb|lightgbm|lgb|catboost|torch|tensorflow|keras|statsmodels|transformers|autogluon|"
-    r"flaml|fastai|lightning|prophet)\b"
+    r"flaml|fastai|lightning|prophet|lifelines|sksurv|hdbscan|umap|imblearn|ngboost|tabpfn|pycaret|skorch|jax|flax|optax)\b"
 )
 ML_RECEIVER = re.compile(
     r"^(?:\w*model|\w*clf|\w*classifier|reg|\w*regressor|\w*estimator|pipe|\w*pipeline|net|learner|"
     r"booster|bst|gbm|rf|lr|svm|knn|automl)(?:_\w+|\d*)$", re.I
 )
 ML_ARGS = re.compile(
-    r"\b(?:X|X_\w+|y_\w+|\w*train\w*|df_test|test_(?:df|data|dataset|set|ds|loader|x|y|features|labels)|"
+    r"\b(?:X|X_\w+|y_\w+|x\s*,\s*y|features|labels|\w*train\w*|df_test|test_(?:df|data|dataset|set|ds|loader|x|y|features|labels)|"
     r"\w*hold_?out\w*)\b"
 )
 ML_METHOD = re.compile(r"\.(?:predict_proba|predict_log_proba|decision_function)\s*\(|^\w+\s*\(")
@@ -108,7 +110,7 @@ OVERRIDE_LINE = re.compile(
 )
 NEGATED = re.compile(r"\b(?:not|pending|awaiting|waiting|todo|unapproved|blocked|in progress)\b", re.I)
 # Releases up to v1.3.0 took any wording and kept no record of the user's reply. A study begun with one keeps its
-# gates: a line dated before this day counts as it did then. New lines are checked when they are written.
+# gates: a line dated before this day counts as it did then. They are read once, before the first new line.
 APPROVALS_SINCE = "2026-12-29"
 OLD_GATE = re.compile(r"^(?=.*\bapproved\b).*?\bgate\s*[\[(]?([abcd])\b", re.I)
 OLD_OVERRIDE = re.compile(r"\boverrid(?:e|den)\b", re.I)
@@ -189,15 +191,34 @@ def overrides_in(text: str) -> list[str]:
 
 
 # ------------------------------------------------------------------ the user's own approvals
+def keep_older_gates(state_dir: Path) -> None:
+    """Fix which gates a study brings along from an older release, before anything can edit its ledger."""
+    ledger, path = state_dir / PIPELINE_REL.name, state_dir / APPROVALS_FILE
+    if path.exists() or not ledger.is_file():
+        return
+    gates, overrides = from_older_release(ledger.read_text(encoding="utf-8", errors="replace"))
+    note = {"said": "recorded before approvals were kept"}
+    data = {"version": 1, "gates": {g: note for g in sorted(gates)}, "overrides": {o: note for o in sorted(overrides)},
+            "older": {"gates": sorted(gates), "overrides": sorted(overrides)}}
+    try:
+        with path.open("x", encoding="utf-8") as out:
+            out.write(json.dumps(data, indent=2) + "\n")
+    except OSError:
+        pass  # another call wrote it, or the folder is read-only and the ledger is read again next time
+
+
 def load_approvals(state_dir: Path) -> dict | None:
     """What the user approved. None means recorded approvals are not required."""
     if os.environ.get("ML_PIPELINE_REQUIRE_USER_APPROVAL", "1").strip().lower() in {"0", "false", "off", "no"}:
         return None
+    keep_older_gates(state_dir)
     try:
         data = json.loads((state_dir / APPROVALS_FILE).read_text(encoding="utf-8"))
-        return {"gates": set(data["gates"]), "overrides": set(data["overrides"])}
-    except (OSError, ValueError, KeyError, TypeError):
-        return {"gates": set(), "overrides": set()}
+        older = data.get("older") or {}
+        return {"gates": set(data["gates"]), "overrides": set(data["overrides"]),
+                "older": (set(older.get("gates", ())), set(older.get("overrides", ())))}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return {"gates": set(), "overrides": set(), "older": (set(), set())}
 
 
 def from_older_release(markdown: str) -> tuple[set[str], set[str]]:
@@ -314,7 +335,8 @@ def _load_profile(state_dir: Path) -> dict | None:
 def overridden_flags(markdown: str, approvals: dict | None = None) -> set[str]:
     """Red flags the ledger overrides, limited to those the user agreed to when ``approvals`` is given."""
     agreed = {what for what in overrides_in(markdown) if not unproven([], [what], approvals)}
-    return {what[len("red flag "):] for what in agreed | from_older_release(markdown)[1] if what.startswith("red flag ")}
+    older = from_older_release(markdown)[1] if approvals is None else approvals["older"][1]
+    return {what[len("red flag "):] for what in agreed | older if what.startswith("red flag ")}
 
 
 def red_flag(code: str, traits: dict, overrides: set[str]) -> str | None:
@@ -409,8 +431,11 @@ def analyse(text: str, strict: bool = True) -> dict[str, str | None]:
         kind = _classify(match.group(1) or "", code[max(0, match.start() - 200): match.start()], args)
         if found[kind] is None:
             found[kind] = snippet
+    fold = {m.group(1) for m in CV_LOOP.finditer(code)}
     for match in EVAL_CALL.finditer(code):
         args = _args(code, match.end())
+        for name in fold:
+            args = re.sub(rf"\b{name}\b", "fold_rows", args)
         receiver = re.search(r"\w*$", code[max(0, match.start() - 80): match.start()]).group(0)
         if not _looks_like_ml(receiver, match.group(0), args, library):
             continue
@@ -422,7 +447,7 @@ def analyse(text: str, strict: bool = True) -> dict[str, str | None]:
 def gate_state(markdown: str, approvals: dict | None = None) -> dict:
     """Which gates count: recorded in PIPELINE.md and, when ``approvals`` is given, approved by the user."""
     gates, overrides = approved_gates_in(markdown), overrides_in(markdown)
-    old_gates, old_overrides = from_older_release(markdown)
+    old_gates, old_overrides = from_older_release(markdown) if approvals is None else map(set, approvals["older"])
     # The strict lines have the last word, so "Gate B: pending" reopens a gate whatever its age.
     old_gates -= {m.group(1).upper() for m in GATE_LINE.finditer(markdown)} - set(gates)
     state = {gate: gate in old_gates or gate in gates and not unproven([gate], [], approvals) for gate in "ABCD"}
@@ -461,12 +486,21 @@ def working_dir(tool_input: dict, cwd: str) -> str:
     return str(folder) if folder.is_dir() else cwd
 
 
+def studies_below(cwd: str) -> list[Path]:
+    """Ledgers one or two folders below ``cwd``. The home folder is too wide to belong to any of them."""
+    base = Path(cwd or ".").resolve()
+    if base == Path.home().resolve() or base.parent == base:
+        return []
+    return [p for depth in ("*", "*/*") for p in base.glob(f"{depth}/{PIPELINE_REL}")]
+
+
 def pipeline_for(tool_input: dict, cwd: str) -> Path | None:
-    """The study a call belongs to. A session opened just above a single study belongs to that study."""
-    found = find_pipeline(working_dir(tool_input, cwd)) or find_pipeline(cwd)
-    if found or os.environ.get("ML_PIPELINE_FILE"):
+    """The study a call belongs to. A session opened above a single study belongs to it, a sibling folder does not."""
+    folder = working_dir(tool_input, cwd)
+    found = find_pipeline(folder) or find_pipeline(cwd)
+    if found or os.environ.get("ML_PIPELINE_FILE") or Path(folder).resolve() != Path(cwd or ".").resolve():
         return found
-    below = list(Path(cwd or ".").glob(f"*/{PIPELINE_REL}"))
+    below = studies_below(cwd)
     return below[0].resolve() if len(below) == 1 else None
 
 
@@ -525,7 +559,7 @@ def managed_gates(path: Path):
 
 
 # ------------------------------------------------------------------ shell commands
-READERS = {"cat", "less", "more", "head", "tail", "ls", "grep", "egrep", "fgrep", "rg", "ag", "wc", "jq", "diff", "sort",
+READERS = {"cat", "head", "tail", "ls", "grep", "egrep", "fgrep", "rg", "ag", "wc", "jq", "diff", "sort",
            "uniq", "cut", "nl", "file", "stat", "tree", "echo", "printf", "pwd", "cd", "which", "find", "true"}
 RECORDERS = {"git": {"add", "commit", "status", "diff", "log", "show", "grep", "blame", "push", "pull", "fetch", "branch",
                      "tag", "rev-parse"},
@@ -568,13 +602,20 @@ def reads_only(command: str) -> bool:
                 return False
         elif program not in READERS or program == "find" and any(w.startswith(("-exec", "-ok", "-delete", "-fprint", "-fls")) for w in rest):
             return False
-        elif program in ("sort", "tree", "rg") and any(w.startswith(("-o", "--output", "--pre")) for w in rest):
+        elif program in ("sort", "tree") and any(re.match(r"-[a-zA-Z]*o|--output", w) for w in rest):
             return False
+        elif program == "rg" and any(w.startswith("--pre") for w in rest):
+            return False
+        elif program == "uniq" and len([w for w in rest if w == "-" or not w.startswith("-")]) > 1:
+            return False  # the second name is an output file
     return bool(segments)
 
 
 RUNNERS = re.compile(r"^(?:python[\d.]*|ipython|uv|uvx|poetry|pipenv|conda|marimo|jupyter|papermill|torchrun|accelerate|"
                      r"bash|sh|zsh|source|\.|nohup|time|env)$")
+# These read a script without running it.
+INSPECTORS = {"ruff", "black", "flake8", "mypy", "pylint", "isort", "pyright", "py_compile", "compileall", "pyflakes", "bandit",
+              "autopep8", "yapf", "codespell", "tokenize", "ast", "wc", "nbstripout", "jupytext"}
 MAX_SCRIPT_BYTES = 2_000_000
 
 
@@ -589,9 +630,11 @@ def scripts_run_by(command: str, cwd: str, depth: int = 2) -> str:
         if words[0] == "cd" and len(words) > 1:
             base = base / os.path.expanduser(words[1])
             continue
-        if not any(RUNNERS.match(Path(w).name) for w in words) and "/" not in words[0]:
+        runs = any(RUNNERS.match(Path(w).name) for w in words)
+        if any(Path(w).name in INSPECTORS for w in words) or not runs and "/" not in words[0]:
             continue
-        names = [w for w in words if Path(w).suffix.lower() in (".py", ".ipynb", ".sh")]
+        # Without an interpreter only the program itself runs: ./go.sh, not the file that vim opens.
+        names = [w for w in (words if runs else words[:1]) if Path(w).suffix.lower() in (".py", ".ipynb", ".sh")]
         names += [b.replace(".", "/") + ".py" for a, b in zip(words, words[1:]) if a == "-m"]
         for name in names:
             path = (base / os.path.expanduser(name)).resolve()
@@ -628,16 +671,14 @@ def recording_problem(tool_input: dict, text: str, cwd: str, approvals: dict | N
     target = str(tool_input.get("file_path") or tool_input.get("notebook_path") or "")
     if target and not target.endswith("PIPELINE.md"):
         return None  # a gate line in another file records nothing
-    if not (approved_gates_in(text) or overrides_in(text) or any(from_older_release(text))):
+    if not target and "PIPELINE.md" not in json.dumps(tool_input):
         return None
     state_dir = _state_dir_for(tool_input, cwd)
     ledger = state_dir / "PIPELINE.md"
     existing = ledger.read_text(encoding="utf-8", errors="replace") if ledger.is_file() else ""
     after = _after(tool_input, existing, text)
-    # Old wording counts here too, or a backdated line would unlock a gate.
-    had, has = from_older_release(existing), from_older_release(after)
-    gates = sorted({*approved_gates_in(after), *has[0]} - {*approved_gates_in(existing), *had[0]})
-    overrides = sorted({*overrides_in(after), *has[1]} - {*overrides_in(existing), *had[1]})
+    gates = sorted({*approved_gates_in(after)} - {*approved_gates_in(existing)})
+    overrides = sorted({*overrides_in(after)} - {*overrides_in(existing)})
     for gate in gates:
         problems = gate_problems(gate, state_dir, existing + "\n" + after)
         if problems:

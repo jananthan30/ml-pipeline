@@ -249,7 +249,7 @@ class Study:
         a = self.args
         self.source = load(a)
         # A suffix alone is ambiguous ("malic_acid" and "PAID" are measurements, not IDs).
-        self.ids = [c for c in self.source if guard.id_name(c) and c not in a.keep]
+        self.ids = [c for c in self.source if guard.id_name(c)]
         groups = [
             c for c in self.ids if c not in [self.y, a.time, *a.drop] and self.source[c].duplicated().any()
         ]
@@ -352,9 +352,9 @@ class Study:
                     reasons.setdefault(name, why)
 
         leave([a.time], "sets the chronological split")
-        leave([a.group], "sets the entity split")
         leave(p["constant_columns"], "one value in training")
         fixed = set(reasons)
+        leave([a.group], "sets the entity split")
         leave(self.ids, "named like an identifier")
         for s in p["leakage_suspects"]:
             leave([s["column"]], "possible leakage, " + s["reason"])
@@ -644,6 +644,10 @@ class Study:
             self.chart(13, "Validation errors", bars, report)
             from mlpipeline_search import uncertainty
 
+            from mlpipeline_ops import reference
+
+            # Everything serving needs is built here, so a failure cannot follow the single holdout attempt.
+            self.reference = reference(self)
             self.summary["uncertainty"] = uncertainty(self)
             self.write("uncertainty.json", self.summary["uncertainty"])
             self.summary.update(selected=run["best"]["family"], errors=report, slices=bars)
@@ -669,9 +673,7 @@ class Study:
             )
             return f"Final {self.metric} {self.summary['holdout']:.6g}. One locked evaluation."
         if step == 15:
-            from mlpipeline_ops import reference
-
-            self.write("reference.json", reference(self))
+            self.write("reference.json", self.reference)
             require(
                 np.array_equal(
                     self.predict(joblib.load(self.retained), self.val), self.predict(self.best, self.val)

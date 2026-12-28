@@ -5,10 +5,12 @@ Runs on UserPromptSubmit and after AskUserQuestion. ``guard_training.py`` accept
 ``- Gate X: approved`` or ``- Override: ...`` line in PIPELINE.md only when this hook has written the
 matching entry to ``ml_pipeline/.approvals.json``. The agent may not write that file.
 
-What counts, unless negated, conditional or phrased as a question:
-  - "approve gate B", "gate B approved", "go ahead with gate C", "approve all gates"
-  - "override gate B", "override red flag group-split", "override final test"
-  - a short yes, when Claude's last question asked for exactly that approval or override
+What counts:
+  - a reply made only of agreement ("yes", "looks great, approve it"), when Claude's last question asked
+    for exactly that approval or override
+  - a sentence that opens by granting it: "approve gate B", "gate B is approved", "override gate B"
+Anything else is not consent: refusals, conditions, questions, quoted or pasted text, and replies that
+start with "ok" and then ask for something different.
 Stdlib only. Fails open: it never blocks the user's message.
 """
 from __future__ import annotations
@@ -21,26 +23,39 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from guard_training import APPROVALS_FILE, PIPELINE_REL, find_pipeline  # noqa: E402
+from guard_training import APPROVALS_FILE, PIPELINE_REL, find_pipeline, keep_older_gates, studies_below  # noqa: E402
 
 _GATES = r"gates?\s+([a-d](?:\s*(?:,|and|&|\+)+\s*(?:gate\s+)?[a-d])*)\b"
-_VERB = (r"(?:approve[sd]?|accept(?:ed)?|sign(?:ed)?\s+off(?:\s+on)?|lgtm(?:\s+(?:for|on))?|pass|"
-         r"(?:go\s+ahead|proceed|continue|move\s+on)\s+(?:with|past|through|to|beyond))")
-APPROVE = re.compile(r"\b" + _VERB + r"\s+(?:the\s+)?" + _GATES, re.I)
-APPROVED = re.compile(r"\b" + _GATES + r"\s*(?:is|are|:)?\s*(?:approved|accepted|signed\s+off|lgtm|good\s+to\s+go|ok(?:ay)?)\b", re.I)
-APPROVE_ALL = re.compile(r"\b" + _VERB + r"\s+(?:all|every)(?:\s+(?:of\s+)?(?:the\s+)?(?:four|4))?\s+gates?\b", re.I)
 _WHAT = r"(gate\s+[a-d]|red\s+flag\s+[a-z][a-z-]*[a-z]|final\s+test)\b"
-OVERRIDE = re.compile(r"\boverride\s+(?:the\s+)?" + _WHAT, re.I)
-NEGATION = re.compile(r"\b(?:not|don'?t|no|never|wait|hold|stop|reject(?:ed)?|den(?:y|ied)|won'?t|can'?t|cannot)\b", re.I)
-CONDITION = re.compile(r"\b(?:if|unless|until|once|when|after|before|provided|but|except|first|instead|however|only)\b", re.I)
-QUESTION = re.compile(r"^\s*(?:(?:ok(?:ay)?|so|and|but|then)[,\s]+)?(?:is|are|was|were|what|why|how|when|where|which|who|should|shall|"
-                      r"can|could|would|will|do|does|did|may|might|explain|tell\s+me|show\s+me|describe)\b", re.I)
-YES = re.compile(r"^\W*(?:please\s+|i\s+)?(?:yes|yep|yeah|y|approved?|ok(?:ay)?|go(?:\s+(?:ahead|on))?|proceed|continue|lgtm|"
-                 r"sounds\s+good|looks\s+(?:good|fine)|all\s+good|confirm(?:ed)?|do\s+it|agreed?|override|sure|absolutely|"
-                 r"definitely|perfect|fine|great)\b|^\s*\U0001F44D", re.I)
-ASKS = re.compile(r"\b(?:approv\w*|sign\s+off|proceed|continue|go\s+ahead|move\s+on|pass)\b", re.I)
+_VERB = (r"(?:approve[sd]?|accept(?:ed)?|sign(?:ed)?\s+off(?:\s+on)?|lgtm(?:\s+(?:for|on))?|pass|"
+         r"(?:go\s+ahead|proceed|continue|move\s+on)\s+(?:with|past|through|beyond))")
+# Words that only agree. "ok redo the split" contains one word that is not here, so it is not a yes.
+_AGREE = (r"yes|yep|yup|yeah|y|ok(?:ay)?|sure|absolutely|definitely|perfect|great|fine|good|lgtm|approved?|accept(?:ed)?|"
+          r"agreed?|confirm(?:ed)?|override|go\s+(?:ahead|for\s+it|on)|go|do\s+it|(?:sounds|looks|all)\s+(?:good|great|fine)|"
+          r"no\s+(?:problems?|issues?|objections?|concerns?)|(?:please\s+)?(?:proceed|continue)|\U0001F44D|\u2705")
+_FILLER = (r"please|thanks|thank\s+you|recommended|that'?s|it'?s|it|that|this|is|to\s+me|with\s+(?:it|that|this)|and|so|then|"
+           r"i'?m\s+happy|i|" + _GATES + r"|(?:on\s+)?to\s+(?:the\s+)?(?:next\s+(?:step|phase|gate)|training|final\s+test)")
+# Both are applied word by word. One pattern over the whole reply would backtrack exponentially on repeated words.
+AGREES = re.compile(rf"(?:{_AGREE}|{_FILLER})(?!\w)", re.I)
+LEADS = re.compile(rf"(?:{_AGREE}|please|thanks|i'?d\s+like\s+to|i\s+want\s+to|i|let'?s|we\s+can|so|then|and|to\s+me)(?!\w)", re.I)
+BETWEEN = re.compile(r"[\s,.!;:()\-\u2013\u2014*]*")
+SAYS_YES = re.compile(rf"(?<!\w)(?:{_AGREE})(?!\w)", re.I)
+# "override gate B is what you suggest" talks about an override. It does not grant one.
+_TALKS_ABOUT = r"(?!\s*(?:is|was|were|would|will|means?|needs?|requires?|should|can|has|had|looks?|seems?)\b)"
+APPROVE = re.compile(_VERB + r"\s+(?:the\s+)?" + _GATES + _TALKS_ABOUT, re.I)
+APPROVE_ALL = re.compile(_VERB + r"\s+(?:all|every)(?:\s+(?:of\s+)?(?:the\s+)?(?:four|4))?\s+gates?\b" + _TALKS_ABOUT, re.I)
+APPROVED = re.compile(_GATES + r"\s*(?:is|are|:)?\s*(?:approved|accepted|signed\s+off|lgtm|good\s+to\s+go|ok(?:ay)?)\b", re.I)
+OVERRIDE = re.compile(r"override\s+(?:the\s+)?" + _WHAT + _TALKS_ABOUT, re.I)
+REFUSES = re.compile(r"\b(?:not|no|never|nobody|none|neither|without|refuse[sd]?|reject(?:ed)?|den(?:y|ied)|decline[sd]?|wait|hold|stop|"
+                     r"cannot|\w+n't|(?:do|wo|ca|is|are|did|does|have|has|was|were|should|would|could)nt)\b", re.I)
+CONDITION = re.compile(r"\b(?:if|unless|until|once|when|before|provided|assuming|subject\s+to|as\s+long\s+as|but|except|first|"
+                       r"instead|however|although|after\s+(?!that\b|this\b))", re.I)
+NO_OBJECTION = re.compile(r"\bno\s+(?:problems?|issues?|objections?|concerns?)\b", re.I)
+ASKS_APPROVAL = re.compile(r"\b(?:approv(?:e|al|ed)|sign(?:ed)?[\s-]+off|accept)\b", re.I)
+ASKS_OTHERWISE = re.compile(r"\b(?:without|skip|bypass|not|n't|instead|before)\b", re.I)
 GATES = re.compile(r"\b" + _GATES, re.I)
-MAX_YES_WORDS = 12
+ANY_OVERRIDE = re.compile(r"\boverride\s+(?:the\s+)?" + _WHAT, re.I)
+QUOTED = re.compile(r"```.*?```|`[^`]*`|\"[^\"\n]*\"|^[ \t]*(?:[-*+>#|]|\d+\.).*$", re.S | re.M)
 
 
 def _letters(text: str) -> list[str]:
@@ -55,38 +70,71 @@ def _norm(what: str) -> str:
     return " ".join(what.lower().split())
 
 
+def _plain(text: str) -> str:
+    """Straight apostrophes and quotes. Phones and macOS type the curly ones."""
+    for curly, straight in (("\u2019", "'"), ("\u2018", "'"), ("\u201c", '"'), ("\u201d", '"')):
+        text = text.replace(curly, straight)
+    return text
+
+
+def _only_agrees(reply: str) -> bool:
+    """Every word of the reply is agreement or filler, and at least one is agreement."""
+    at = BETWEEN.match(reply).end()
+    while at < len(reply):
+        word = AGREES.match(reply, at)
+        if not word:
+            return False
+        at = BETWEEN.match(reply, word.end()).end()
+    return bool(SAYS_YES.search(reply))
+
+
+def _opens_with(pattern: re.Pattern, sentence: str) -> re.Match | None:
+    """``pattern`` at the start of the sentence, or right after words like "yes, please"."""
+    at = BETWEEN.match(sentence).end()
+    while True:
+        match = pattern.match(sentence, at)
+        lead = None if match else LEADS.match(sentence, at)
+        if not lead:
+            return match
+        at = BETWEEN.match(sentence, lead.end()).end()
+
+
 def asked_in(text: str) -> tuple[list[str], list[str]]:
     """(gates, overrides) that the last question in ``text`` asks the user to grant."""
-    questions = [s for s in _sentences(text) if s.rstrip().endswith("?")]
-    if not questions or NEGATION.search(questions[-1]):
+    questions = [s for s in _sentences(_plain(text).replace("*", "")) if s.rstrip().endswith("?")]
+    if not questions or ASKS_OTHERWISE.search(questions[-1]):
         return [], []
-    question = questions[-1]
-    overrides = [_norm(m.group(1)) for m in OVERRIDE.finditer(question)]
+    overrides = [_norm(m.group(1)) for m in ANY_OVERRIDE.finditer(questions[-1])]
     if overrides:
         return [], overrides
-    gates = GATES.search(question) if ASKS.search(question) else None
+    gates = GATES.search(questions[-1]) if ASKS_APPROVAL.search(questions[-1]) else None
     return (_letters(gates.group(1)) if gates else []), []
 
 
 def parse(reply: str, question: str = "") -> tuple[list[str], list[str]]:
     """(gates approved, overrides granted) by this reply to Claude's text ``question``."""
+    reply = _plain(reply)
+    if "ml-pipeline:" in reply:  # a pasted message from the guard
+        return [], []
+    said = QUOTED.sub(" ", reply)
     gates: list[str] = []
     overrides: list[str] = []
-    for sentence in _sentences(reply):
-        if sentence.rstrip().endswith("?") or QUESTION.match(sentence):
-            continue
-        if NEGATION.search(sentence) or CONDITION.search(sentence):
+    for sentence in _sentences(said):
+        plain = NO_OBJECTION.sub(" ", sentence)
+        if sentence.rstrip().endswith("?") or REFUSES.search(plain) or CONDITION.search(plain):
             continue
         for pattern in (APPROVE, APPROVED):
-            for m in pattern.finditer(sentence):
-                gates += _letters(m.group(1))
-        if APPROVE_ALL.search(sentence):
+            match = _opens_with(pattern, sentence)
+            gates += _letters(match.group(1)) if match else []
+        if _opens_with(APPROVE_ALL, sentence):
             gates += list("ABCD")
-        overrides += [_norm(m.group(1)) for m in OVERRIDE.finditer(sentence)]
-    short = len(reply.split()) <= MAX_YES_WORDS and "?" not in reply
-    if not gates and not overrides and short and YES.match(reply) \
-            and not NEGATION.search(reply) and not CONDITION.search(reply):
+        match = _opens_with(OVERRIDE, sentence)
+        overrides += [_norm(match.group(1))] if match else []
+    if not gates and not overrides and said == reply and _only_agrees(reply):
         gates, overrides = asked_in(question)
+        named = GATES.search(reply)
+        if named and set(_letters(named.group(1))) != set(gates or [o[-1].upper() for o in overrides]):
+            return [], []  # agrees to a different gate than the one in question
     return sorted(set(gates)), sorted(set(overrides))
 
 
@@ -120,16 +168,30 @@ def replies(payload: dict) -> list[tuple[str, str]]:
     return [(str(a), str(q)) for q, a in answers.items()] if isinstance(answers, dict) else []
 
 
-def state_dir_for(cwd: str) -> Path | None:
-    """The study this session works on: at or above ``cwd``, otherwise the newest one just below it."""
-    found = find_pipeline(cwd)
-    if found:
-        return found.parent
-    below = [p for depth in ("*", "*/*") for p in Path(cwd).glob(f"{depth}/{PIPELINE_REL}")]
-    if below:
-        return max(below, key=lambda p: p.stat().st_mtime).parent
-    here = Path(cwd).resolve() / PIPELINE_REL.parent
-    return here if here.is_dir() else None
+def state_dir_for(cwd: str, transcript_path: str | None) -> Path | None:
+    """The study being discussed: the one this session touched last, else the one at or above ``cwd``."""
+    base = Path(cwd).resolve()
+    studies = [p.resolve() for p in studies_below(cwd)]
+    here = find_pipeline(cwd)
+    if len(studies) > 1 or studies and here:
+        try:
+            recent = "\n".join(Path(transcript_path or "").read_text(encoding="utf-8", errors="replace").splitlines()[-200:])
+        except OSError:
+            recent = ""
+        # The session's own study is written without a folder in front: "python ml_pipeline/01_eda.py".
+        last = {here.resolve().parent: max((m.start() for m in re.finditer(r"(?<![\w./-])ml_pipeline/", recent)), default=-1)} if here else {}
+        for study in studies:
+            name = re.escape(study.parents[1].relative_to(base).as_posix())
+            last[study.parent] = max((m.start() for m in re.finditer(rf"(?<![\w-]){name}(?![\w-])", recent)), default=-1)
+        best = max(last, key=lambda folder: last[folder])
+        if last[best] >= 0:
+            return best
+    if here:
+        return here.parent
+    if studies:
+        return max(studies, key=lambda p: p.stat().st_mtime).parent
+    folder = base / PIPELINE_REL.parent
+    return folder if folder.is_dir() else None
 
 
 def record(state_dir: Path, gates: list[str], overrides: list[str], said: str, session: str | None) -> None:
@@ -155,10 +217,12 @@ def main() -> int:
         lines: list[str] = []
         for said, asked in [] if off else replies(payload):
             gates, overrides = parse(said, asked)
-            state_dir = state_dir_for(payload.get("cwd") or os.getcwd()) if gates or overrides else None
+            state_dir = state_dir_for(payload.get("cwd") or os.getcwd(), payload.get("transcript_path")) if gates or overrides else None
             if state_dir is None:
                 continue
+            keep_older_gates(state_dir)
             record(state_dir, gates, overrides, said, payload.get("session_id"))
+            ledger = state_dir / PIPELINE_REL.name
             today = datetime.now().date().isoformat()
             names = ["Gate " + o[-1].upper() if o.startswith("gate") else o for o in overrides]
             lines += [f"- Gate {g}: approved {today}" for g in gates]
@@ -166,7 +230,7 @@ def main() -> int:
         if not lines:
             print("{}")
             return 0
-        context = "ml-pipeline: the user's approval is recorded. Add to ml_pipeline/PIPELINE.md: " + "; ".join(lines)
+        context = f"ml-pipeline: the user's approval is recorded. Add to {ledger}: " + "; ".join(lines)
         event = payload.get("hook_event_name") or "UserPromptSubmit"
         print(json.dumps({"hookSpecificOutput": {"hookEventName": event, "additionalContext": context}}))
     except Exception as exc:  # fail open: never block the user's message

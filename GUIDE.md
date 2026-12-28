@@ -172,7 +172,7 @@ ml-pipeline run orders.csv --target delivery_hours --time ordered_at --group cus
 - `--time` takes ISO timestamps. It holds out later dates. The guard refuses a split that cuts through an entity when grouping is also required.
 - `--group` keeps an entity entirely within a partition. The launcher recognizes common ID names and unambiguous timestamp columns. A numeric `response_time` is treated as a measurement. Check these guesses in the contract.
 - `--drop` can be repeated. Suspected leakage, IDs, free text and high-cardinality categorical columns are screened out automatically. The terminal and the report list every column left out with the reason.
-- `--keep` returns a screened column to the predictors, since a strong legitimate predictor can also be flagged. Use it only for values known at prediction time. It can be repeated.
+- `--keep` returns a screened column to the predictors, since a strong legitimate predictor can also be flagged. A kept entity column still sets the split. Use it only for values known at prediction time. It can be repeated.
 - `--positive` names the class to score when the target has two classes.
 - A cell such as `?`, `-` or `unknown` counts as missing in a column that otherwise holds numbers.
 - `--objective` supplies context to the reviewer. The CSV path uses the fixed tasks and metrics below. For custom objectives or engineered features, use the [general agent](#start-an-autonomous-study).
@@ -639,8 +639,9 @@ tells the agent exactly which steps are missing — so "just train it" fails clo
 approved the gate. The hook also reads the local scripts and notebooks a command runs.
 
 Only you can approve a gate. A second hook records your own reply, such as "approve gate B" or a
-"yes" to "Do you approve Gate B?", in `ml_pipeline/.approvals.json`. A gate line the agent writes
-without that record is denied. To skip ahead, reply "override gate B". An override needs your
+"yes" to "Do you approve Gate B?", in `ml_pipeline/.approvals.json`. A reply that asks for something
+else, sets a condition or quotes the words is not an approval. A gate line the agent writes without
+that record is denied. To skip ahead, reply "override gate B". An override needs your
 agreement and none of the gate's figures or records. Gates that a study recorded
 with v1.3.0 or earlier keep counting. Set `ML_PIPELINE_REQUIRE_USER_APPROVAL=0` to accept the ledger alone.
 

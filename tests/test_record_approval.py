@@ -50,6 +50,53 @@ class Parse(unittest.TestCase):
             self.check(reply, (), (), ASK)
 
 
+    def test_another_request_is_not_a_yes(self):
+        for reply in ("go back to step 6", "go back and redo the split", "ok redo the split", "great, show me the confusion matrix",
+                      "sure, explain the metric", "ok what does gate b mean", "Continue tuning", "go on, tell me more",
+                      "ok so change the metric to f1", "fine tune it more", "yes and also drop income", "good question"):
+            self.check(reply, (), (), ASK)
+
+    def test_refusals_reports_and_pasted_text(self):
+        for reply in ("Please don\u2019t approve gate B", "I won\u2019t approve gate B", "I haven't approved gate B", "I didn't approve gate B",
+                      "dont approve gate B", "I refuse to approve gate B", "Nobody approved gate B", "isnt gate B approved",
+                      "you said gate B is approved. prove it", "override gate B is what you suggest, I refuse",
+                      "`approve gate B` is what I should type", 'why does it say "approve gate B"', "- Gate B: approved 2026-09-17",
+                      "> approve gate B", "ml-pipeline: model training is locked until Gate B. approve gate B",
+                      "approve gate B if the scores hold", "approve gate B, but first drop income", "Is it wise? approve gate B when done"):
+            self.check(reply, (), (), ASK)
+        import guard_training as hook
+
+        for text in (hook.GATE_A_MSG, hook.GATE_B_MSG, hook.GATE_C_MSG, hook.TEST_MSG, hook.NO_PIPELINE_MSG):
+            self.check(text.format("model.fit(X)"), (), (), ASK)
+
+    def test_only_a_question_about_approval_can_be_answered_with_yes(self):
+        for question in ("Should I continue to Gate C?", "Do you want me to proceed without Gate C approval?", "Shall I skip Gate B approval?",
+                         "Gate B is next. Should I plot the residuals?"):
+            self.check("yes", (), (), question)
+        for question in ("Do you approve Gate B?", "Can you approve Gate B?", "Do you approve Gate B, or would you like changes?",
+                         "Do you approve **Gate B** so I can start training?"):
+            self.check("yes", "B", (), question)
+
+    def test_long_repetitive_messages_are_read_quickly(self):
+        import time
+
+        for text in ("please proceed " * 4000 + "x", "looks good " * 5000 + "x", "ok, " * 8000 + "no", "approve gate a, b and c " * 4000,
+                     "that's it is it " * 4000 + "z", '"a" ' * 8000, "i want to please so then " * 3000 + "approve"):
+            started = time.perf_counter()
+            rec.parse(text, ASK)
+            rec.asked_in(text + "?")
+            self.assertLess(time.perf_counter() - started, 1, text[:20])
+
+    def test_natural_approvals(self):
+        for reply in ("yup", "looks great", "yes, no problem", "no objections, approved", "looks great, approve it", "Gate B looks good, approved",
+                      "approve gate b, after that run the final test", "Approve gate B and proceed only with logistic regression",
+                      "Yes, I approve gate B.", "ok thanks, approved", "Approve and continue", "Yes please, go ahead with it",
+                      "Looks good to me. Approve gate B. Use a bigger font in the plots."):
+            self.check(reply, "B", (), ASK)
+        self.check("please override gate B", (), ["gate b"])
+        self.check("yes, override gate B and train", (), ["gate b"])
+
+
 class RoundTrip(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -99,6 +146,31 @@ class RoundTrip(unittest.TestCase):
         (folder / ".approvals.json").write_text("oops")
         self.hook("record_approval.py", hook_event_name="UserPromptSubmit", prompt="approve gate C")
         self.assertEqual(set(json.loads((folder / ".approvals.json").read_text())["gates"]), {"C"})
+
+    def test_approval_goes_to_the_study_being_discussed(self):
+        root, stage = self.study(), self.study("stage6")
+        log = self.root / "session.jsonl"
+
+        def approve(gate, command):
+            entries = [{"type": "assistant", "message": {"content": [{"type": "tool_use", "input": {"command": command}}]}},
+                       {"type": "assistant", "message": {"content": [{"type": "text", "text": f"Do you approve Gate {gate}?"}]}}]
+            log.write_text("".join(json.dumps(e) + "\n" for e in entries))
+            return self.hook("record_approval.py", hook_event_name="UserPromptSubmit", prompt="yes", transcript_path=str(log))
+
+        said = approve("A", "python stage6/ml_pipeline/01_eda.py")
+        self.assertIn("stage6/ml_pipeline", said["hookSpecificOutput"]["additionalContext"])
+        self.assertEqual(set(json.loads((stage / ".approvals.json").read_text())["gates"]), {"A"})
+        self.assertFalse((root / ".approvals.json").exists())
+        approve("B", "python ml_pipeline/01_eda.py")
+        self.assertEqual(set(json.loads((root / ".approvals.json").read_text())["gates"]), {"B"})
+
+    def test_a_study_two_folders_down_is_unlocked_too(self):
+        folder = self.study("work/churn")
+        for gate in "AB":
+            self.hook("record_approval.py", hook_event_name="UserPromptSubmit", prompt=f"approve gate {gate}")
+        (folder / "PIPELINE.md").write_text("- Gate A: approved 2027-01-02\n- Gate B: approved 2027-01-02\n")
+        train = dict(tool_name="Bash", tool_input={"command": "python -c 'clf.fit(X_train, y_train)'"})
+        self.assertEqual(self.hook("guard_training.py", **train), {})
 
     def test_other_projects_are_left_alone(self):
         self.assertEqual(self.hook("record_approval.py", hook_event_name="UserPromptSubmit", prompt="approve gate A"), {})

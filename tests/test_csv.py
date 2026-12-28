@@ -157,6 +157,19 @@ class CsvTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             csv.load(self.args("--keep", "x", "--drop", "x"))
 
+    def test_a_kept_entity_column_still_groups_the_split(self):
+        self.frame["CUSTID"] = [f"c{i // 4}" for i in range(len(self.frame))]
+        plain, kept = self.contract(), self.contract("--keep", "CUSTID")
+        self.assertEqual((plain.args.group, kept.args.group), ("CUSTID", "CUSTID"))
+        self.assertNotIn("CUSTID", plain.features)
+        self.assertIn("CUSTID", kept.features)
+
+    def test_serving_reference_fails_before_the_holdout_is_spent(self):
+        with patch("mlpipeline_ops.reference", side_effect=ValueError("cannot describe")):
+            summary = self.study()
+        self.assertEqual(summary["status"], "blocked")
+        self.assertFalse((self.out / csv.checks.RECEIPT).exists())
+
     def test_kept_column_completes_and_exclusions_are_printed(self):
         self.frame["final_area"] = np.random.default_rng(6).normal(size=len(self.frame))
         self.frame["ticket_id"] = np.arange(len(self.frame)) * 7919

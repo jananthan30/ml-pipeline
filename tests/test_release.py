@@ -60,6 +60,8 @@ class Release(unittest.TestCase):
             false_alarms = np.mean([bool(ops.drift("x", b, ref)) for b in batches])
             self.assertLessEqual(false_alarms, limit, size)
         self.assertEqual(ops.drift("x", pd.Series([500.0]), ref), ["x mean shift"])
+        complete = ops.describe(history.dropna())
+        self.assertEqual(ops.drift("x", pd.Series([np.nan]), complete), ["x missing rate"])
         shifted = history.dropna().sample(100, random_state=1) + 8
         self.assertEqual(ops.drift("x", shifted, ref), ["x mean shift"])
         self.assertEqual(ops.drift("x", pd.Series([50.0] * 50 + [np.nan] * 50), ref), ["x missing rate"])

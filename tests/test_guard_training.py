@@ -331,6 +331,12 @@ class PipelineDiscovery(unittest.TestCase):
         self.assertEqual(run({"command": "clf.fit(X_train, y_train)"}, GATE_AB, cwd_sub="notebooks/sub")[0], "allow")
         self.assertEqual(run({"command": "clf.fit(X_train, y_train)"}, GATE_A, cwd_sub="notebooks/sub")[0], "deny")
 
+    def test_a_sibling_does_not_inherit_approvals(self):
+        files = {"study/ml_pipeline/PIPELINE.md": GATE_ABC, "app/readme.txt": "x"}
+        call = {"file_path": "./app/train.py", "content": "SVC().fit(X_train, y_train)\nm.score(X_test, y_test)"}
+        self.assertEqual(run(call, tool="Write", files=files)[0], "deny")
+        self.assertEqual(run({"command": "cd app && python -c 'SVC().fit(X_train, y_train)'"}, files=files)[0], "deny")
+
     def test_a_session_opened_above_its_study(self):
         train, study = {"command": "clf.fit(X_train, y_train)"}, "app/ml_pipeline/PIPELINE.md"
         self.assertEqual(run(train, files={study: GATE_AB})[0], "allow")
@@ -443,10 +449,29 @@ class UserApproval(unittest.TestCase):
                 self.assertEqual(run(train, ledger, user_agreed=False)[0], "deny")
 
     def test_a_backdated_line_is_not_a_way_in(self):
-        for line in ("- Gate B: approved 2026-01-01", "GATE B — APPROVED 2026-01-01", "Override training 2026-01-01"):
-            for tool, call in (("Bash", {"command": f"echo '{line}' >> ml_pipeline/PIPELINE.md"}), ("Write", write_md(GATE_A + line + "\n"))):
-                with self.subTest(line=line, tool=tool):
-                    self.assertEqual(run(call, pipeline_md=GATE_A, tool=tool, user_agreed=False)[0], "deny")
+        """The first call fixes which gates an old study brought along. Later edits of the ledger add none."""
+        train = {"command": "clf.fit(X_train, y_train)"}
+        ledgers = [GATE_A + line + "\n" for line in ("- Gate B: approved 2026-01-01", "GATE B — APPROVED 2026-01-01", "Override training 2026-01-01")]
+        with tempfile.TemporaryDirectory() as tmp:
+            study = Path(tmp) / "ml_pipeline"
+            study.mkdir()
+
+            def call(tool_input, tool="Bash"):
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out), _stdin(json.dumps({"tool_name": tool, "tool_input": tool_input, "cwd": tmp})):
+                    hook.main()
+                return "deny" if "deny" in out.getvalue() else "allow"
+
+            (study / "PIPELINE.md").write_text(GATE_A + "- Gate B: pending 2026-12-01\n")
+            self.assertEqual(call({"command": "sed -i '' 's/pending/approved/' ml_pipeline/PIPELINE.md"}), "allow")
+            for ledger in ledgers + [GATE_A + "- Gate B: approved 2026-12-01\n"]:
+                (study / "PIPELINE.md").write_text(ledger)
+                self.assertEqual(call(train), "deny", ledger)
+            (study / "PIPELINE.md").write_text(GATE_A)
+            self.assertEqual(call({"command": "scaler.fit(X_train)"}), "allow")  # Gate A came with the study
+            path = str(study / "PIPELINE.md")
+            (study / "PIPELINE.md").write_text("- Gate B: pending 2026-12-01\n")
+            self.assertEqual(call({"file_path": path, "old_string": "pending", "new_string": "approved"}, "Edit"), "deny")
 
     def test_a_later_line_reopens_a_gate(self):
         md = GATE_AB + "- Gate B: pending, new data arrived\n"
@@ -493,11 +518,25 @@ class OrdinaryWork(unittest.TestCase):
         for command in ("grep 'Gate B: approved' ml_pipeline/PIPELINE.md", "git commit -m 'Gate B: approved 2026-12-27'"):
             self.allowed({"command": command}, pipeline_md=GATE_A, user_agreed=False)
 
+    def test_the_word_override_in_an_ordinary_command(self):
+        for command in ("npm test && git commit -m 'fix: override save() on the User model (2026-05-01)'",
+                        "curl 'https://api.example.com/audit?from=2026-01-01&action=override&type=model'",
+                        "gh api repos/a/b/issues -f title='Override the model config 2026-05-01'"):
+            self.allowed({"command": command})
+
+    def test_tools_that_only_inspect_a_script(self):
+        files = {"test_model.py": "SVC().fit(X_train, y_train)"}
+        for command in ("./venv/bin/ruff check test_model.py", "python3 -m py_compile test_model.py", "python3 -m black test_model.py",
+                        "uv run mypy test_model.py", "/usr/bin/vim test_model.py"):
+            self.allowed({"command": command}, pipeline_md=GATE_A, files=files)
+        self.assertEqual(run({"command": "python3 -m pytest test_model.py"}, GATE_A, files=files)[0], "deny")
+
     def test_a_reader_in_front_does_not_hide_training(self):
         for command in ("cat notes.txt && python -c 'clf.fit(X, y)'", "echo 'clf.fit(X, y)' | python", "echo 'clf.fit(X, y)' > train.py",
                         "echo 'clf.fit(X, y)' >| train.py", 'echo "$(python -c \'clf.fit(X, y)\')"', "git bisect run python -c 'clf.fit(X, y)'",
                         "find . -name '*.x' -exec python -c 'clf.fit(X, y)' {} +", "cat <<EOF | python\nclf.fit(X, y)\nEOF",
-                        "git grep -O'python clf.fit(X, y)' x", "rg --pre 'python clf.fit(X, y)' x", "echo 'clf.fit(X, y)' | sort -o t.py"):
+                        "git grep -O'python clf.fit(X, y)' x", "rg --pre 'python clf.fit(X, y)' x", "echo 'clf.fit(X, y)' | sort -o t.py",
+                        "echo 'clf.fit(X, y)' | sort -uo t.py", "echo 'clf.fit(X, y)' | uniq - t.py"):
             with self.subTest(command=command):
                 self.assertEqual(run({"command": command})[0], "deny")
 
@@ -517,6 +556,21 @@ class TrainingThatUsedToSlipThrough(unittest.TestCase):
                 self.assertEqual(decision, "deny")
                 self.assertIn("Gate C", reason)
                 self.assertEqual(run({"command": f"python -c '{code}'"}, GATE_ABC)[0], "allow")
+
+    def test_rows_picked_by_a_test_index_are_the_test_split(self):
+        for code in ("model.fit(X[test_idx], y[test_idx])", "scaler.fit(X[test_idx])", "model.score(X[test_idx], y[test_idx])",
+                     "model.predict_proba(X[test_index])", "accuracy_score(y[test_idx], preds)"):
+            with self.subTest(code=code):
+                self.assertEqual(run({"command": f"python -c '{code}'"}, GATE_AB)[0], "deny")
+        loop = "for tr, test_idx in cv.split(X, y):\n    m.fit(X[tr], y[tr])\n    m.score(X[test_idx], y[test_idx])"
+        self.assertEqual(run({"command": loop}, GATE_AB)[0], "allow")
+        self.assertEqual(run({"command": loop.replace("m.fit(X[tr], y[tr])", "m.fit(X[test_idx], y[test_idx])")}, GATE_AB)[0], "deny")
+
+    def test_less_common_libraries_and_arguments(self):
+        for code in ("grid.fit(x, y)", "search.fit(features, labels)", "from lifelines import CoxPHFitter\ncph.fit(df, 'T')",
+                     "from hdbscan import HDBSCAN\nHDBSCAN().fit(data)"):
+            with self.subTest(code=code):
+                self.assertEqual(run({"file_path": "/x/a.py", "content": code}, tool="Write")[0], "deny")
 
     def test_settings_are_not_the_test_split(self):
         self.assertEqual(run({"command": "python -c 'cross_val_score(clf, X, y, cv=ShuffleSplit(test_size=0.2))'"}, GATE_AB)[0], "allow")

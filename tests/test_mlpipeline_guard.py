@@ -179,12 +179,20 @@ class Profile(unittest.TestCase):
             self.assertEqual({c for c, k in kinds.items() if k == "id"}, {"row", "account_number", "customerID"})
             self.assertEqual({kinds["income"], kinds["population"]}, {"numeric"})
 
+    def test_sparse_registry_numbers_are_ids(self):
+        values = np.random.default_rng(2).choice(np.arange(10**7, 10**9), 400, replace=False)
+        for name in ("MRN", "PassengerNum", "msisdn", "CUSTID", "imei"):
+            self.assertEqual(guard._column_kind(pd.Series(values, name=name)), "id", name)
+
     def test_names(self):
-        for name in ("id", "ID", "customer_id", "customerID", "CustomerId", "CUSTOMER_ID", "userid", "ORDERID", "site-id"):
+        for name in ("id", "ID", "customer_id", "customerID", "CustomerId", "CUSTOMER_ID", "userid", "ORDERID", "site-id", "CUSTID",
+                     "EMPID", "PASSENGERID", "UID", "pid", "custid"):
             self.assertTrue(guard.id_name(name), name)
-        for name in ("PAID", "paid", "valid", "malic_acid", "COVID", "idle", "humid"):
+        for name in ("PAID", "paid", "valid", "malic_acid", "COVID", "idle", "humid", "VOID", "FLUID", "steroid",
+                     "Hybrid", "lipid", "is_prepaid"):
             self.assertFalse(guard.id_name(name), name)
-        for name in ("final_status", "FinalStatus", "discharge_outcome", "testresult", "days_after", "total_y"):
+        for name in ("final_status", "FinalStatus", "discharge_outcome", "testresult", "days_after", "total_y", "outcomecode",
+                     "TARGETFLAG", "resulted_in_churn"):
             self.assertTrue(guard._leak_name(name), name)
         for name in ("aftermarket_price", "factual", "y_position", "age"):
             self.assertFalse(guard._leak_name(name), name)

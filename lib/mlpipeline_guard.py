@@ -415,14 +415,18 @@ LEAK_CORR = 0.95
 LEAK_PURITY = 0.98
 SAMPLE_ROWS = 200_000
 _WORD = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+")
-_ENTITY_ID = re.compile(
-    r"(?:user|person|customer|patient|account|device|subject|site|student|session|member|client|order|"
-    r"product|employee|transaction|household|store|item|record|row)id")
-_KEY_WORDS = {"id", "ids", "uuid", "guid", "key", "identifier", "serial", "ssn", "barcode"}
+# English words that end in "id". Any other word with that ending, like custid or EMPID, names an entity.
+_NOT_IDS = frozenset(
+    "paid prepaid unpaid repaid void avoid devoid valid invalid acid placid covid solid liquid fluid rapid humid arid grid kid lid eyelid "
+    "mid rid bid forbid aid raid said laid maid braid staid hybrid android amid candid vivid timid stupid splendid pyramid orchid rabid "
+    "rigid frigid turbid morbid sordid squid druid lipid plasmid hominid lucid livid avid tepid torrid insipid intrepid bifid hid did slid "
+    "skid eid cupid".split())
+_KEY_WORDS = {"id", "ids", "uuid", "guid", "key", "identifier", "serial", "ssn", "barcode", "mrn", "msisdn", "imei", "iban", "npi", "vin"}
 _NUMBER_WORDS = {"number", "no", "nr", "num"}
 _NUMBERED = {"account", "invoice", "order", "ticket", "record", "phone", "reference", "ref", "case", "card",
-             "policy", "customer", "patient", "student", "employee", "serial", "row"}
-_LEAK_WORD = re.compile(r"after|final\w*|actual\w*|\w*(?:outcome|result|label|target)s?")
+             "policy", "customer", "patient", "student", "employee", "serial", "row", "passenger", "member", "client"}
+_LEAK_PART = re.compile(r"outcome|result|label|target", re.I)
+_LEAK_WORD = re.compile(r"after|final\w*|actual\w*")
 MIN_ID_DENSITY = 0.5  # a 60% training sample of 1..n still covers 0.6 of its range
 
 
@@ -433,8 +437,8 @@ def _words(name) -> list[str]:
 
 def id_name(name) -> bool:
     """The name says this column identifies an entity."""
-    words = _words(name)
-    return bool(words) and (words[-1] == "id" or bool(_ENTITY_ID.fullmatch(words[-1])))
+    word = (_words(name) or [""])[-1]
+    return word.endswith("id") and word not in _NOT_IDS and not word.endswith("oid")  # steroid, thyroid, haploid
 
 
 def _key_name(name) -> bool:
@@ -444,7 +448,7 @@ def _key_name(name) -> bool:
 
 
 def _leak_name(name) -> bool:
-    return str(name).lower().endswith("_y") or any(_LEAK_WORD.fullmatch(w) for w in _words(name))
+    return bool(str(name).lower().endswith("_y") or _LEAK_PART.search(str(name)) or any(map(_LEAK_WORD.fullmatch, _words(name))))
 
 
 def _num(x):

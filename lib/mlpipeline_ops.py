@@ -14,6 +14,7 @@ import mlpipeline_guard as guard
 import numpy as np
 import pandas as pd
 from mlpipeline_checks import artifact, digest, read, require
+from scipy.stats import binom
 from sklearn import metrics
 
 
@@ -44,15 +45,16 @@ def reference(study):
     )
 
 
-SIGMAS = 4  # sampling error a batch may show before a difference counts as drift
+SIGMAS = 4  # sampling error a batch mean may show before a difference counts as drift
+RARE = 1e-3  # chance below which a number of missing cells is no accident
 
 
 def drift(name, x, ref):
     """Compare a batch with training. Small batches vary by chance, so they need a larger difference."""
     alerts = []
-    rate = ref["missing"]
-    chance = SIGMAS * np.sqrt(rate * (1 - rate) / len(x)) + 1 / len(x)
-    if abs(x.isna().mean() - rate) > max(0.1, chance):
+    rate, missing = ref["missing"], int(x.isna().sum())
+    chance = binom.sf(missing - 1, len(x), rate) if missing > rate * len(x) else binom.cdf(missing, len(x), rate)
+    if abs(missing / len(x) - rate) > 0.1 and chance < RARE:
         alerts.append(name + " missing rate")
     if ref["numeric"]:
         seen = max(int(x.notna().sum()), 1)
