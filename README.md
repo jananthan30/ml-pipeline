@@ -14,17 +14,17 @@ Choose your coding assistant. On macOS or Linux, you’ll need Git, curl, [uv](h
 **Codex**
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/jananthan30/ml-pipeline/v1.3.0/install.sh | sh -s -- codex
+curl -fsSL https://raw.githubusercontent.com/jananthan30/ml-pipeline/v1.4.0/install.sh | sh -s -- codex
 ```
 
 <details>
 <summary><b>Claude Code</b> · Requires Python 3 for hooks</summary>
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/jananthan30/ml-pipeline/v1.3.0/install.sh | sh -s -- claude
+curl -fsSL https://raw.githubusercontent.com/jananthan30/ml-pipeline/v1.4.0/install.sh | sh -s -- claude
 ```
 
-Installation passed. Model access blocked both live Claude runs before training. [Test details](benchmarks/hosts/)
+Claude completed both sample studies in v1.4.0. [Test details](benchmarks/hosts/#claude-code-in-v140)
 
 </details>
 

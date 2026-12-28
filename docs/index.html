@@ -61,9 +61,9 @@
         <div class="steps">
           <div>
             <h3><span>1</span> Install in your terminal</h3>
-            <pre id="installer">curl -fsSL https://raw.githubusercontent.com/jananthan30/ml-pipeline/v1.3.0/install.sh | sh -s -- codex</pre>
+            <pre id="installer">curl -fsSL https://raw.githubusercontent.com/jananthan30/ml-pipeline/v1.4.0/install.sh | sh -s -- codex</pre>
             <button class="secondary" type="button" id="copyInstall">Copy command</button>
-            <a href="https://github.com/jananthan30/ml-pipeline/blob/v1.3.0/install.sh">Inspect installer</a>
+            <a href="https://github.com/jananthan30/ml-pipeline/blob/v1.4.0/install.sh">Inspect installer</a>
           </div>
           <div>
             <h3><span>2</span> Ask <b id="hostName">Codex</b> in a new session</h3>
@@ -80,7 +80,7 @@
       <div>
         <h2>What the agent found</h2>
         <p>On 210 wheat kernels, logistic regression beat both tree models on validation. On 209 computers, Extra Trees won. Codex reviewed all four gates in each study.</p>
-        <p>The Claude Code plugin installed and reached Gate A on both datasets. Model access was unavailable, so both studies stopped before training.</p>
+        <p>Claude Code completed both studies in v1.4.0 with the same held-out scores.</p>
         <a href="https://github.com/jananthan30/ml-pipeline/tree/main/benchmarks/hosts">Inspect the reviews and test receipts ↗</a>
       </div>
       <div class="numbers">
@@ -111,8 +111,8 @@
         <p>Use macOS or Linux with Python 3.11+, Git, curl, <a href="https://docs.astral.sh/uv/">uv</a> and a signed-in <a href="https://github.com/openai/codex">Codex CLI</a>. This creates a fresh folder, downloads 2,000 synthetic rows and compares three models in fast mode.</p>
         <p>Live reviews send column names and summaries to Codex and may incur charges.</p>
         <pre id="cmd">demo=$(mktemp -d ./ml-demo.XXXXXX) &amp;&amp;
-curl -fsSL https://raw.githubusercontent.com/jananthan30/ml-pipeline/v1.3.0/examples/canary/canary.csv -o "$demo/canary.csv" &amp;&amp;
-uvx --from git+https://github.com/jananthan30/ml-pipeline@v1.3.0 ml-pipeline run "$demo/canary.csv" --target y --mode fast</pre>
+curl -fsSL https://raw.githubusercontent.com/jananthan30/ml-pipeline/v1.4.0/examples/canary/canary.csv -o "$demo/canary.csv" &amp;&amp;
+uvx --from git+https://github.com/jananthan30/ml-pipeline@v1.4.0 ml-pipeline run "$demo/canary.csv" --target y --mode fast</pre>
         <div class="actions"><button class="primary" id="copyCmd">Copy command</button><a href="https://github.com/jananthan30/ml-pipeline#run-your-own-csv">Use your own CSV</a></div>
         <p>Open <code>canary-study/ml_pipeline/index.html</code> inside the new <code>ml-demo</code> folder to see your report.</p>
       </details>
@@ -127,7 +127,7 @@ uvx --from git+https://github.com/jananthan30/ml-pipeline@v1.3.0 ml-pipeline run
 </main>
 <script id="studies" type="application/json">[{"key":"taxis","name":"NYC taxis","question":"How long will this taxi trip take?","input":"Use pickup time, passenger count, taxi color and both boroughs. Assume the destination is known at pickup.","split":"Keep later pickup dates together. Exclude fares, tips, distance and dropoff time from the inputs.","unit":"min","rows":{"train":552,"validation":172,"test":175},"models":[{"id":"B0","name":"Boosted trees","validation":7.600352366262124},{"id":"F2","name":"Extra Trees","validation":7.286046218061103},{"id":"K1","name":"Kernel SVR","validation":7.123486206022417},{"id":"K2","name":"Smoother kernel SVR","validation":7.765839569588416}],"chosen":{"id":"K1","name":"Kernel SVR","validation":7.123486206022417,"test":6.138349434017034},"rival":{"id":"F2","name":"Extra Trees","validation":7.286046218061103,"test":6.00059142475998},"review":"Reducing C to 3 and gamma to 0.02 may reduce sensitivity to individual training trips and lower validation MAE below 7.12349 minutes on later pickup dates."},{"key":"tips","name":"Restaurant tips","question":"What tip will this table leave?","input":"Estimate the tip in dollars from the bill, party size, weekday and meal.","split":"Keep matching bill amounts together. Remove one duplicate before splitting.","unit":"USD","rows":{"train":145,"validation":49,"test":49},"models":[{"id":"B0","name":"Boosted trees","validation":0.8112993601027487},{"id":"P1","name":"Quadratic ridge","validation":0.8457783958894045},{"id":"K2","name":"Smoother kernel SVR","validation":0.7965104881334697},{"id":"B2","name":"Absolute-error boosting","validation":0.7836181780177343}],"chosen":{"id":"B2","name":"Absolute-error boosting","validation":0.7836181780177343,"test":0.8595197514190668},"rival":{"id":"K2","name":"Smoother kernel SVR","validation":0.7965104881334697,"test":0.872462974846115},"review":"Median-targeted boosting will reduce bottom-quartile overprediction enough to lower validation MAE below 0.796510."},{"key":"penguins","name":"Penguins","question":"How heavy is this penguin?","input":"Estimate body mass from species, island, bill measurements and flipper length.","split":"Hold identical measurement groups together. Exclude the two records with no measured mass.","unit":"g","rows":{"train":206,"validation":68,"test":68},"models":[{"id":"B0","name":"Boosted trees","validation":290.5150553806137},{"id":"P1","name":"Quadratic ridge","validation":287.7048083254624},{"id":"K2","name":"Smoother kernel SVR","validation":286.92158783152576},{"id":"P2","name":"Regularized quadratic ridge","validation":296.87432842879343}],"chosen":{"id":"K2","name":"Smoother kernel SVR","validation":286.92158783152576,"test":239.00632859912798},"rival":{"id":"simple","name":"Linear ridge","validation":282.9868861869269,"test":255.79229353839187},"review":"Increasing ridge alpha from 10 to 100 may reduce overfitting in P1's quadratic features and lower validation MAE below K2's 286.922 g."}]</script>
 <footer class="base wrap">
-  <span>ML Pipeline v1.3</span>
+  <span>ML Pipeline v1.4</span>
   <nav aria-label="Project">
     <a href="watch.html">Watch the demo</a>
     <a href="efficiency.html">Timing study</a>

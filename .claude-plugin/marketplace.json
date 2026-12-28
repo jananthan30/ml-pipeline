@@ -9,7 +9,7 @@
       "name": "ml-pipeline",
       "source": "./",
       "description": "Run a CSV study from a prompt. Fit locally, review four gates with the current host, and follow a live report. Manual and supervised workflows remain available.",
-      "version": "1.3.0"
+      "version": "1.4.0"
     }
   ]
 }

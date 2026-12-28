@@ -1,0 +1,108 @@
+{
+  "host": "claude",
+  "dataset": "seeds",
+  "version": "1.4.0",
+  "mode": "fast",
+  "status": "complete",
+  "reason": "Final audit complete. No deployment performed.",
+  "input_sha256": "24917a94f235997b4b8a12d8f7035eb1fba1ce2b1f6d43022d5ac763418c0918",
+  "target": "variety",
+  "rows": 210,
+  "seconds": 68.465,
+  "completed_steps": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16
+  ],
+  "gates_passed": [
+    "A",
+    "B",
+    "C",
+    "D"
+  ],
+  "reviews": [
+    {
+      "step": 3,
+      "decision": "PASS",
+      "reason": "The contract is consistent: multiclass `variety` is predicted from seven numeric same-row measurements that exclude the target, optimizing macro_f1, and the training-only profile (126 of 210 rows) shows no nulls, duplicates, flagged suspects, or declared time or group columns."
+    },
+    {
+      "step": 8,
+      "decision": "PASS",
+      "reason": "The 126/42/42 split accounts for all 210 rows with 0 duplicates dropped, no time or group column is specified, the seven features exclude the target, and preprocessing is reported as fitted inside each training pipeline, so no material leakage is evident. Caveats: the split is described only as random, so class stratification and per-class balance are unverified, and the 42-row validation and test sets will give imprecise macro F1 estimates."
+    },
+    {
+      "step": 12,
+      "decision": "PASS",
+      "reason": "Selecting the linear model by validation macro-F1 is supported (0.977 vs. 0.952 extra trees and 0.931 boosting), with no test scores shown and preprocessing reported as fit inside training pipelines; it only ties the simple baseline, and with 42 validation rows these small gaps do not establish clear superiority."
+    },
+    {
+      "step": 16,
+      "decision": "PASS",
+      "reason": "The evidence reports one locked test after validation-only selection of the linear model, with a 126/42/42 split, training-only preprocessing and no evident leakage. Test macro-F1 is 0.934, below the validation score of 0.977 but within its descriptive bootstrap interval of 0.928–1.0 and far above the validation dummy score of 0.148. The monitoring plan has a concrete trigger and requires a new future holdout. With only 42 test rows, this supports a bounded benchmark, not deployment or broader generalization."
+    }
+  ],
+  "split": {
+    "split": "random",
+    "n_train": 126,
+    "n_val": 42,
+    "n_test": 42,
+    "duplicates_dropped": 0
+  },
+  "contract": {
+    "target": "variety",
+    "unit": "one labeled CSV row, original target units",
+    "horizon": "same row at observation time",
+    "available_information": "area, perimeter, compactness, kernel_length, kernel_width, asymmetry, groove_length",
+    "metric": "macro_f1",
+    "direction": "max",
+    "time_col": null,
+    "group_col": null,
+    "leakage_resolutions": {}
+  },
+  "validation": [
+    {
+      "metric": "macro_f1",
+      "split": "validation",
+      "family": "linear",
+      "score": 0.9771428571428572,
+      "description": "LogisticRegression(max_iter=1000)"
+    },
+    {
+      "metric": "macro_f1",
+      "split": "validation",
+      "family": "boosting",
+      "score": 0.9314285714285714,
+      "description": "GradientBoostingClassifier(max_depth=2, n_estimators=40, random_state=17)"
+    },
+    {
+      "metric": "macro_f1",
+      "split": "validation",
+      "family": "extra trees",
+      "score": 0.9521531100478469,
+      "description": "ExtraTreesClassifier(min_samples_leaf=2, n_estimators=48, n_jobs=1,\n                     random_state=17)"
+    }
+  ],
+  "selected": "linear",
+  "errors": "Misclassified 1 of 42 validation examples. Confidence minus accuracy -0.06775. Check minority-class overlap on new examples.",
+  "monitoring": "Monitor null rates, input ranges and prediction drift. Check macro_f1 as labels arrive. If the metric worsens by 10% relative to validation on two consecutive batches, restart at step 1 with a new future holdout.",
+  "receipt": {
+    "test_fingerprint": "e39090b05fb07d46546b55c156f912bd88053734c6645d9d4e572afdd5e3299c",
+    "metric": "macro_f1",
+    "score": 0.9343915343915343
+  },
+  "test_touches": 1
+}

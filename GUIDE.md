@@ -10,18 +10,18 @@
 
 ## Install
 
-Choose your host on macOS or Linux. You need Git, curl, [uv](https://docs.astral.sh/uv/) and the signed-in host CLI. Claude Code hooks also require Python 3. The [installer](install.sh) checks prerequisites, downloads the v1.3.0 checkout, prepares isolated Python dependencies and registers the plugin. Keep its local marketplace directory in place. Host usage limits and charges apply.
+Choose your host on macOS or Linux. You need Git, curl, [uv](https://docs.astral.sh/uv/) and the signed-in host CLI. Claude Code hooks also require Python 3. The [installer](install.sh) checks prerequisites, downloads the v1.4.0 checkout, prepares isolated Python dependencies and registers the plugin. Keep its local marketplace directory in place. Host usage limits and charges apply.
 
 **Codex**
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/jananthan30/ml-pipeline/v1.3.0/install.sh | sh -s -- codex
+curl -fsSL https://raw.githubusercontent.com/jananthan30/ml-pipeline/v1.4.0/install.sh | sh -s -- codex
 ```
 
-**Claude Code** · Installation verified. Both live studies stopped at Gate A because model access was unavailable. End-to-end Claude review remains unverified.
+**Claude Code** · Claude completed both sample studies in v1.4.0, with the same held-out scores as Codex. [Run records](benchmarks/hosts/#claude-code-in-v140)
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/jananthan30/ml-pipeline/v1.3.0/install.sh | sh -s -- claude
+curl -fsSL https://raw.githubusercontent.com/jananthan30/ml-pipeline/v1.4.0/install.sh | sh -s -- claude
 ```
 
 <details>
@@ -54,7 +54,24 @@ Training runs locally. Your host receives field names, the objective and study s
 
 Each completed study used four live Codex reviews and 42 test rows. Higher macro F1 and lower mean absolute error are better. Times exclude startup and initial prompt translation. The first CPU attempt took another 18.7 seconds before Gate B stopped it. The agent spotted missing evidence for how identical computers were grouped. The guard now checks that identical inputs never cross partitions in that split and reports the overlap count.
 
-[Read the five run records, limitations and data credits](benchmarks/hosts/) · [Download the 41-second video](docs/plugin-demo.mp4) · [Inspect a sample report](https://jananthan30.github.io/ml-pipeline/sample.html)
+[Read the seven run records, limitations and data credits](benchmarks/hosts/) · [Download the 41-second video](docs/plugin-demo.mp4) · [Inspect a sample report](https://jananthan30.github.io/ml-pipeline/sample.html)
+
+<details open>
+<summary><b>What changed in v1.4.0?</b></summary>
+
+**Rerun older studies if their data has patient or account numbers, dates stored as text, or a two-class text target.** Their scores can change.
+
+1. Issued numbers such as `mrn`, `ssn` and `account_no` now group the split, so one patient cannot be in both training and test. In a synthetic study this lowered average precision from 0.836 to an honest 0.235.
+2. `guard.split` stops on dates stored as text unless you pass `time_col`. Two-digit years and an unsettled day and month order stop the study.
+3. The leak screen catches amounts and reasons filled in for one class only. It no longer drops honest categories when the target is rare.
+4. A near-perfect single predictor is left out with a printed reason, even when it is legitimate. `--keep` returns it.
+5. Whole-number predictors such as income are no longer mistaken for IDs. `?`, `-` and similar cells count as missing in a column of numbers.
+6. Two-class studies choose the scored class from the training rows and show it. `--positive` overrides the choice.
+7. `--time day --keep store_id` forecasts later days for the same stores.
+8. Drift and quality alerts allow for batch size, and serving treats JSON booleans, empty text and infinities as training does.
+9. In Claude Code only your own reply approves a gate, and commands that only read, print or commit text pass. [How approval works](#hook-and-runtime-checks)
+
+</details>
 
 <details>
 <summary><b>What changed in v1.3.0?</b></summary>
@@ -80,8 +97,8 @@ On macOS or Linux with Python 3.11+, Git, curl, [uv](https://docs.astral.sh/uv/)
 
 ```bash
 demo=$(mktemp -d ./ml-demo.XXXXXX) &&
-curl -fsSL https://raw.githubusercontent.com/jananthan30/ml-pipeline/v1.3.0/examples/canary/canary.csv -o "$demo/canary.csv" &&
-uvx --from git+https://github.com/jananthan30/ml-pipeline@v1.3.0 ml-pipeline run "$demo/canary.csv" --target y --mode fast
+curl -fsSL https://raw.githubusercontent.com/jananthan30/ml-pipeline/v1.4.0/examples/canary/canary.csv -o "$demo/canary.csv" &&
+uvx --from git+https://github.com/jananthan30/ml-pipeline@v1.4.0 ml-pipeline run "$demo/canary.csv" --target y --mode fast
 ```
 
 Open `canary-study/ml_pipeline/index.html` inside the new `ml-demo.*` folder. Look at the validation scores, the frozen model’s test score and the reasons behind the four reviews. The [sample data](examples/canary/) includes deliberate label noise. The report uses average precision, which measures ranking quality and differs from accuracy.
@@ -120,7 +137,7 @@ Pick a dataset in the [interactive report](https://jananthan30.github.io/ml-pipe
 Use Git, [uv](https://docs.astral.sh/uv/) and a signed-in [Codex CLI](https://github.com/openai/codex) or [Claude Code](https://code.claude.com/docs/en/cli-reference). The CLI defaults to Codex. Pass `--host claude` for Claude Code. In the folder containing your CSV, replace the filename and target below.
 
 ```bash
-uvx --from git+https://github.com/jananthan30/ml-pipeline@v1.3.0 ml-pipeline run orders.csv --target delivery_hours --mode fast
+uvx --from git+https://github.com/jananthan30/ml-pipeline@v1.4.0 ml-pipeline run orders.csv --target delivery_hours --mode fast
 ```
 
 In a checkout, run `./ml-pipeline doctor --host codex` or `./ml-pipeline doctor --host claude` to check the runtime and sign-in without a model request. Then use `./ml-pipeline run orders.csv --target delivery_hours` or `./ml-pipeline ask "Predict delivery_hours from orders.csv" --host claude`. The plugin and checkout launcher use uvx. The CLI sentence form accepts predict, classify or estimate followed by a target, from, using or in, and a CSV path. Use the host assistant for free-form requests. To install from the checkout into a virtual environment, run `python -m pip install .` once.

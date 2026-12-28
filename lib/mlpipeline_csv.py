@@ -39,7 +39,7 @@ from sklearn.linear_model import LogisticRegression, Ridge
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
-VERSION = "1.3.0"
+VERSION = "1.4.0"
 FAMILIES = ("linear", "boosting", "extra trees")
 EXTRA = ("shallower boosting", "larger leaves")
 MIN_ENTITIES = 3

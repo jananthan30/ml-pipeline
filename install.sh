@@ -1,7 +1,7 @@
 #!/bin/sh
 # Install a tagged local marketplace, leaving existing host credentials alone.
 set -eu
-release=v1.3.0
+release=v1.4.0
 repo=https://github.com/jananthan30/ml-pipeline.git
 plugin=ml-pipeline@ml-pipeline
 fail() { printf '%s\n' "$*" >&2; exit 2; }

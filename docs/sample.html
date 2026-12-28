@@ -41,7 +41,7 @@
 </section><section><h2>Four AI reviews</h2><p><b>A passed</b> The contract specifies binary target y, five observation-time features and average precision, with no leakage suspects in the training profile.</p><p><b>B passed</b> The random 1,200/400/400 split accounts for all 2,000 rows, with no identified time or group constraints, and preprocessing is fitted within training pipelines.</p><p><b>C passed</b> Boosting achieved the highest validation average precision (0.77818) among the three fixed candidates, with no holdout tuning.</p><p><b>D passed</b> One locked holdout evaluation achieved 0.708424 average precision, with drift monitoring and a predefined two-batch deterioration trigger requiring a fresh holdout.</p><details><summary>Monitoring</summary>Monitor null rates, input ranges and prediction drift. Check average_precision as labels arrive. If the metric worsens by 10% relative to validation on two consecutive batches, restart at step 1 with a new future holdout.</details>
 <nav><a href="./#run">Run this example</a> <a href="industry.html">Explore 30 real datasets</a> <a href="https://github.com/jananthan30/ml-pipeline/issues/new?template=first-run.yml">Send feedback</a></nav></section></main>
 <footer class="base wrap">
-  <span>ML Pipeline v1.3</span>
+  <span>ML Pipeline v1.4</span>
   <nav aria-label="Project">
     <a href="watch.html">Watch the demo</a>
     <a href="efficiency.html">Timing study</a>
