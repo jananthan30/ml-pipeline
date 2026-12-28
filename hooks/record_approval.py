@@ -83,8 +83,8 @@ def _plain(text: str) -> str:
 def _last_question(text: str) -> str:
     """The last sentence that ends in a question mark. A dot inside 0.84 or a file name ends nothing."""
     text = _plain(text).replace("*", "").replace("\u201c", '"').replace("\u201d", '"')
-    # A question quoted inside a longer sentence is not being asked.
-    text = re.sub(r'(["`])(?:(?!\1)[^\n])*\?(?:(?!\1)[^\n])*\1(?=[^"`\n]*\w)', " ", text)
+    # "Before I ask `Do you approve Gate B?`, should I ...?" asks something else. The outer question comes later.
+    text = re.sub(r"`[^`\n]*`|\"[^\"\n]*\"", lambda m: " " if "?" in m.group(0) and "?" in m.string[m.end():].split("\n")[0] else m.group(0), text)
     sentences = re.split(r"(?<=[.!?])\s+|\n", text.replace("`", ""))
     return next((s.strip() for s in reversed(sentences) if re.search(r"\?\W*$", s)), "")
 

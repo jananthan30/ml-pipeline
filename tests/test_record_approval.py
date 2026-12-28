@@ -94,7 +94,8 @@ class Parse(unittest.TestCase):
     def test_a_quoted_question_is_not_being_asked(self):
         self.check("yes please", (), (), 'Before I ask "Do you approve Gate B?", should I first draft the report?')
         self.check("yes please", (), (), "Before I ask `Do you approve Gate B?`, should I first draft the report?")
-        for question in ('Please answer: "Do you approve Gate B?"', "`Do you approve Gate B?`", "Do you approve `Gate B` so I can train?"):
+        for question in ("Dropped `id`. Do you approve Gate B? Plots are in `ml_pipeline/figures/`.", "`Do you approve Gate B?` (yes/no)",
+                         'Please answer: "Do you approve Gate B?"', "`Do you approve Gate B?`", "Do you approve `Gate B` so I can train?"):
             self.check("yes", "B", (), question)
 
     def test_consent_mixed_with_anything_else_is_asked_again(self):
@@ -261,6 +262,19 @@ class RoundTrip(unittest.TestCase):
                 self.assertTrue((fresh / ".approvals.json").exists())
                 self.assertFalse((done / ".approvals.json").exists())
                 (fresh / ".approvals.json").unlink()
+
+    def test_work_on_a_second_study_moves_the_approval(self):
+        first, second = self.study("study_a"), self.study("study_b")
+        for command in ("python -c \"g.fig(4, 'x', f, 'y', state_dir='study_b/ml_pipeline')\"", "python prep.py --state-dir study_b/ml_pipeline",
+                        "cd study_b && python prep.py && uv pip install shap"):
+            for after in ([], [("assistant", {"command": "uv pip install shap"})]):
+                with self.subTest(command=command, after=after):
+                    log = self.say(("assistant", {"command": "cd study_a && python prep.py"}), ("assistant", {"command": command}),
+                                   *after, ("assistant", "Do you approve Gate B?"))
+                    self.hook("record_approval.py", hook_event_name="UserPromptSubmit", prompt="yes", transcript_path=log)
+                    self.assertTrue((second / ".approvals.json").exists())
+                    self.assertFalse((first / ".approvals.json").exists())
+                    (second / ".approvals.json").unlink()
 
     def test_words_in_a_report_do_not_pick_the_study(self):
         churn, data = self.study("churn"), self.study("data")

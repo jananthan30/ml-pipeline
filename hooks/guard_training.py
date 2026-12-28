@@ -41,6 +41,7 @@ OTHER_LANGUAGE_SUFFIXES = {
     ".kt", ".go", ".rs", ".c", ".h", ".cc", ".cpp", ".hpp", ".cs", ".swift", ".rb", ".php", ".dart", ".lua", ".sql",
 }
 APPROVALS_FILE = ".approvals.json"
+WORKFLOW_FILE = "workflow.json"
 SKIP_KEYS = {"old_string", "file_path", "path", "notebook_path", "description", "url", "pattern", "glob", "cwd"}
 SNIPPET = 80
 
@@ -86,9 +87,7 @@ TEST_SPLIT = re.compile(
 )
 # Inside a cross-validation loop these pick the validation rows of a fold.
 LOOP = re.compile(r"^([ \t]*)(?:async[ \t]+)?for\b([^:]{1,200}?)\bin\b([^:]{1,300}?):", re.M)
-FOLD_LIST = re.compile(r"\bfor\b([^\[\]:]{1,120}?)\bin\b[^\[\]:]{1,200}?\.split\s*\(")
-# One split is a holdout, however it is written.
-SINGLE_SPLIT = re.compile(r"ShuffleSplit\s*\((?:\s*1\b|[^()]*\bn_splits\s*=\s*1\b)")
+FOLD_LIST = re.compile(r"\bfor\b([^\[\]:]{1,120}?)\bin\b([^\[\]:]{1,200}?\.split\s*\()")
 MAX_LOOPS = 200
 COMMENT = re.compile(r"#[^\n]*")
 
@@ -433,15 +432,41 @@ def _rename(code: str, names: list[str]) -> str:
     return re.sub(r"\b(?:" + "|".join(map(re.escape, names)) + r")\b", "fold_rows", code) if names else code
 
 
+def _assigned(name: str, before: str) -> str:
+    """The right-hand side last assigned to ``name``, up to the end of its statement."""
+    last = None
+    for last in re.finditer(rf"^[ \t]*{re.escape(name)}\s*=(?!=)", before, re.M):
+        pass
+    if last is None:
+        return ""
+    depth, start = 0, last.end()
+    for i in range(start, min(len(before), start + 600)):
+        depth += {"(": 1, "[": 1, ")": -1, "]": -1}.get(before[i], 0)
+        if before[i] == "\n" and depth <= 0:
+            return before[start: i]
+    return before[start: start + 600]
+
+
+def _yields_folds(rows: str, before: str) -> bool:
+    """The loop runs over a splitter's folds. A shuffled split made once is a holdout, however it is written."""
+    saved = re.search(r"\b([A-Za-z_]\w*)\s*\)?\s*$", rows)
+    if ".split(" not in rows and saved:
+        rows = _assigned(saved.group(1), before)
+    if ".split(" not in rows:
+        return False
+    made = [rows] + [_assigned(name, before) for name in re.findall(r"\b([A-Za-z_]\w*)\s*\.split\s*\(", rows)]
+    for text in made:
+        for call in re.finditer(r"ShuffleSplit\s*\(", text):
+            if re.search(r"\bn_splits\s*=\s*1\b|^\s*1\s*(?:,|$)", _args(text, call.end())):
+                return False
+    return True
+
+
 def _without_fold_rows(code: str) -> str:
     """The code with the assessment rows of each cross-validation loop renamed, inside that loop only."""
-    if SINGLE_SPLIT.search(code):
-        return code
     for loop in reversed(list(LOOP.finditer(code))[:MAX_LOOPS]):
         rows, names = loop.group(3), _fold_names(loop.group(2))
-        saved = re.search(r"\b([A-Za-z_]\w*)\s*\)?\s*$", rows)
-        folds = ".split(" in rows or saved and re.search(rf"\b{saved.group(1)}\s*=[^\n]*\.split\s*\(", code[: loop.start()])
-        if not folds or not names:
+        if not names or not _yields_folds(rows, code[: loop.start()]):
             continue
         end = code.find("\n", loop.end())
         end = len(code) if end < 0 else end
@@ -460,6 +485,8 @@ def _without_fold_rows(code: str) -> str:
         code = code[: loop.end()] + _rename(body, copies) + code[end:]
     for loop in reversed(list(FOLD_LIST.finditer(code))[:MAX_LOOPS]):
         names, start, depth = _fold_names(loop.group(1)), loop.start(), 0
+        if not _yields_folds(loop.group(2), code[: loop.start()]):
+            continue
         while start > 0 and names:  # back to the bracket that opens the comprehension
             start -= 1
             depth += {")": 1, "]": 1, "}": 1, "(": -1, "[": -1, "{": -1}.get(code[start], 0)
@@ -578,77 +605,111 @@ def studies_below(cwd: str) -> tuple[Path, ...]:
     return tuple(found)
 
 
-def _ledgers_named(command: str, folder: str, ending: str = "") -> list[Path]:
-    """Existing studies whose ml_pipeline/ path the command spells out, in order."""
-    found = []
-    for match in re.finditer(r"ml_pipeline(?![\w-])" + ending, command):
-        prefix = re.search(r"[^\s'\"=:;|&()<>]*$", command[max(0, match.start() - 300): match.start()]).group(0)
-        ledger = Path(folder) / os.path.expanduser(prefix) / PIPELINE_REL
-        if ledger.is_file():
-            found.append(ledger.resolve())
-    return found
+def _study_at(base: Path, cwd: str, names: list[str] = ()) -> Path | None:
+    """The study that covers code in ``base``, or in the folder of the script it runs (the first of ``names``).
 
-
-def _running(command: str, cwd: str) -> tuple[set, bool]:
-    """(studies whose code the command runs, whether any of it lives outside ``cwd``).
-
-    The script decides, not its arguments: a path to another study's metrics borrows nothing from it.
+    A session opened above its studies is covered by them, by the strictest when there are several. A folder
+    beside a study is not covered by it.
     """
-    studies, elsewhere = set(), False
-    for base, _, scripts in _programs(command, cwd):
-        folder = (base / os.path.expanduser(scripts[0])).parent if scripts else base
-        folder = folder if folder.is_dir() else base
-        studies.add(find_pipeline(str(folder)) or find_pipeline(str(base)))
-        elsewhere |= folder.resolve() != Path(cwd or ".").resolve()
-    return studies, elsewhere
+    here = Path(cwd or ".")
+    script = (base / os.path.expanduser(names[0])).parent if names else base
+    for folder in (script, base, here):
+        found = find_pipeline(str(folder)) if folder.is_dir() else None
+        if found:
+            return found
+    return _strictest([p.resolve() for p in studies_below(cwd)]) if base.resolve() == here.resolve() else None
+
+
+def _strictest(studies: list[Path | None]) -> Path | None:
+    """The study with the fewest approvals. Code outside every study has none at all."""
+    unique = list(dict.fromkeys(studies))
+    if not unique or None in unique:
+        return None
+    return unique[0] if len(unique) == 1 else min(unique, key=_approved)
 
 
 def _approved(ledger: Path) -> int:
-    state = gate_state(ledger.read_text(encoding="utf-8", errors="replace"), load_approvals(ledger.parent))
-    return sum(bool(state[key]) for key in ("A", "B", "C", "override", "override_c"))
+    try:
+        gates = _gates(ledger)
+    except (OSError, ValueError, KeyError, TypeError):
+        return -1  # unreadable, so the strictest of all
+    return sum(bool(gates[key]) for key in ("A", "B", "C", "override", "override_c"))
+
+
+def _gates(ledger: Path) -> dict:
+    workflow = ledger.parent / WORKFLOW_FILE
+    if workflow.exists():
+        return managed_gates(workflow)
+    return gate_state(ledger.read_text(encoding="utf-8", errors="replace"), load_approvals(ledger.parent))
 
 
 def pipeline_for(tool_input: dict, cwd: str) -> Path | None:
-    """The study whose gates decide about a call.
-
-    That is the study of the file it writes or the script it runs, else of the folder it works in. A session
-    opened above a single study belongs to it. A sibling folder does not.
-    """
+    """The study whose gates decide about the text of a call. Scripts it runs are judged one by one in main()."""
     if os.environ.get("ML_PIPELINE_FILE"):
         return find_pipeline(cwd)
-    folder = working_dir(tool_input, cwd)
-    studies, elsewhere = _running(str(tool_input.get("command") or ""), cwd)
-    studies.discard(None)
-    if studies:
-        return min(studies, key=_approved)  # code from two studies needs the approvals of both
-    found = find_pipeline(folder) or find_pipeline(cwd)
-    if found or elsewhere or Path(folder).resolve() != Path(cwd or ".").resolve():
-        return found
-    below = studies_below(cwd)
-    return below[0].resolve() if len(below) == 1 else None
+    target = str(tool_input.get("file_path") or tool_input.get("notebook_path") or "")
+    if not target:
+        programs = [(base, [] if words[0] in ("source", ".") else names)
+                    for base, words, names in _programs(str(tool_input.get("command") or ""), cwd)]
+        inline = [p for p in programs if not p[1]] or programs  # code in the command belongs to python -c, not to x.py
+        if inline:
+            return _strictest([_study_at(base, cwd, names) for base, names in inline])
+    return _study_at(Path(working_dir(tool_input, cwd)), cwd)
+
+
+def _named(words: list[str], base: Path, ending: str = "") -> list[Path]:
+    """Existing studies whose ml_pipeline/ path these words spell out, in order."""
+    found = []
+    for word in words:
+        for match in re.finditer(r"ml_pipeline(?![\w-])" + ending, word):
+            prefix = re.search(r"[^\s'\"=:;|&()<>]*$", word[max(0, match.start() - 300): match.start()]).group(0)
+            ledger = base / os.path.expanduser(prefix) / PIPELINE_REL
+            if ledger.is_file():
+                found.append(ledger.resolve())
+    return found
+
+
+def studies_touched(command: str, cwd: str) -> set[Path]:
+    """Every study a command names or works in, so that its older gates are read before it can edit them."""
+    touched = set()
+    for base, words in _walk(command, cwd):
+        found = find_pipeline(str(base)) if base.is_dir() else None
+        touched.update([found] if found else [], _named(words, base))
+    return touched
 
 
 def ledger_for(tool_input: dict, cwd: str) -> Path | None:
-    """The PIPELINE.md a call writes to, which can belong to another study than the code it runs."""
-    named = _ledgers_named(str(tool_input.get("command") or ""), working_dir(tool_input, cwd), r"/PIPELINE\.md")
-    return named[-1] if named else pipeline_for(tool_input, cwd)
+    """The PIPELINE.md a command writes to, which can belong to another study than the code it runs."""
+    ledger = None
+    for base, words in _walk(str(tool_input.get("command") or ""), cwd):
+        for path in (base / os.path.expanduser(w) for w in words if Path(w).name == PIPELINE_REL.name):
+            ledger = path.resolve() if path.is_file() else ledger
+    return ledger or pipeline_for(tool_input, cwd)
+
+
+# The study itself (state_dir="x/ml_pipeline") or its ledger. A file such as metrics.json is only read from there.
+WORKPLACE = r"/?(?:PIPELINE\.md)?(?=$|[\s'\")])"
 
 
 def study_worked_on(tool_input: dict, cwd: str) -> Path | None:
     """The study a past call did work in, or None when it says nothing about that."""
-    folder = working_dir(tool_input, cwd)
     if tool_input.get("file_path") or tool_input.get("notebook_path"):
-        return find_pipeline(folder)
-    command = str(tool_input.get("command") or "")
-    if not command or reads_only(command):
-        return None
-    studies, _ = _running(command, cwd)
-    if len(studies) == 1:
-        return studies.pop()
-    named = _ledgers_named(command, folder, r"/PIPELINE\.md")
-    if named:
-        return named[-1]
-    return find_pipeline(folder) if Path(folder).resolve() != Path(cwd or ".").resolve() else None
+        return find_pipeline(working_dir(tool_input, cwd))
+    command, worked = str(tool_input.get("command") or ""), None
+    scripts = {tuple(words): names for _, words, names in _programs(command, cwd)}
+    for base, words in _walk(command, cwd):
+        if Path(words[0]).name in READERS and not any(set(w) <= set("<>&|") and ">" in w for w in words):
+            continue  # a look at another study does not move the work there
+        named = _named(words, base, WORKPLACE)
+        names = scripts.get(tuple(words), [])
+        if named:
+            worked = named[-1]
+        elif names and words[0] not in ("source", "."):
+            folder = (base / os.path.expanduser(names[0])).parent
+            worked = (find_pipeline(str(folder)) if folder.is_dir() else None) or find_pipeline(str(base)) or worked
+        elif base.resolve() != Path(cwd or ".").resolve() and base.is_dir():
+            worked = find_pipeline(str(base)) or worked
+    return worked
 
 
 def decide(found: dict[str, str | None], gates: dict | None) -> str | None:
@@ -737,18 +798,49 @@ def _without_comments(command: str) -> str:
     return "".join(kept)
 
 
-def _segments(command: str) -> list[list[str]]:
-    """Words of each simple command. Raises ValueError when the quoting cannot be read."""
+def _tokens(command: str) -> list[str]:
+    """Words and operators. Raises ValueError when the quoting cannot be read."""
     lexer = shlex.shlex(_without_comments(command), posix=True, punctuation_chars="();<>|&\n")
     lexer.whitespace, lexer.whitespace_split, lexer.commenters = " \t\r", True, ""
+    return list(lexer)
+
+
+def _segments(command: str) -> list[list[str]]:
+    """Words of each simple command. Raises ValueError when the quoting cannot be read."""
     segments, words = [], []
-    for token in lexer:
+    for token in _tokens(command):
         if token and set(token) <= set("();|&\n"):
             segments.append(words)
             words = []
         else:
             words.append(token)
     return [s for s in [*segments, words] if s]
+
+
+def _walk(command: str, cwd: str) -> list[tuple[Path, list[str]]]:
+    """(folder, words) of each simple command, following cd. A cd inside parentheses ends with them."""
+    try:
+        tokens = _tokens(command)
+    except ValueError:
+        return []
+    base = before = Path(cwd or ".")
+    found, outer, words = [], [], []
+    for token in [*tokens, "\n"]:
+        if not token or not set(token) <= set("();|&\n"):
+            words.append(token)
+            continue
+        if words and words[0] in ("cd", "pushd"):
+            to = words[1] if len(words) > 1 else "~"
+            base, before = (before if to == "-" else base / os.path.expanduser(to)), base
+        elif words:
+            found.append((base, words))
+        words = []
+        for bracket in token:
+            if bracket == "(":
+                outer.append((base, before))
+            elif bracket == ")" and outer:
+                base, before = outer.pop()
+    return found
 
 
 def reads_only(command: str) -> bool:
@@ -808,46 +900,38 @@ def _only_inspects(words: list[str]) -> bool:
     return program in INSPECTORS | EDITORS
 
 
-def _programs(command: str, cwd: str):
-    """(folder, words, script names) of each simple command that runs code, following cd."""
-    base = Path(cwd or ".")
-    try:
-        segments = _segments(command)
-    except ValueError:
-        return
-    for words in segments:
-        if words[0] == "cd" and len(words) > 1:
-            base = base / os.path.expanduser(words[1])
-            continue
+def _programs(command: str, cwd: str) -> list[tuple[Path, list[str], list[str]]]:
+    """(folder, words, script names) of each simple command that runs code."""
+    found = []
+    for base, words in _walk(command, cwd):
         runs = any(RUNNERS.match(Path(w).name) for w in words)
         if _only_inspects(words) or not runs and "/" not in words[0]:
             continue
         # Without an interpreter only the program itself runs: ./go.sh, not the file that /bin/cp copies.
         names = [w for w in (words if runs else words[:1]) if Path(w).suffix.lower() in (".py", ".ipynb", ".sh")]
         if names or runs:
-            yield base, words, names
+            found.append((base, words, names))
+    return found
 
 
-def scripts_run_by(command: str, cwd: str, depth: int = 2) -> str:
-    """Source of the local scripts and notebooks a command runs. The plugin's own files are skipped."""
+def source_of(base: Path, words: list[str], names: list[str], depth: int = 2) -> str:
+    """Source of the local scripts and notebooks one program runs. The plugin's own files are skipped."""
     plugin, sources = Path(__file__).resolve().parents[1], []
-    for base, words, names in _programs(command, cwd):
-        names = names + [b.replace(".", "/") + ".py" for a, b in zip(words, words[1:]) if a == "-m"]
-        for name in names:
-            path = (base / os.path.expanduser(name)).resolve()
-            try:
-                if (not path.is_file() or path.stat().st_size > MAX_SCRIPT_BYTES or path.is_relative_to(plugin)
-                        or path.name == "guard.py" and path.parent.name == "ml_pipeline"):
-                    continue
-                source = path.read_text(encoding="utf-8", errors="replace")
-                if path.suffix.lower() == ".ipynb":
-                    cells = json.loads(source)["cells"]
-                    source = "\n".join("".join(c["source"]) for c in cells if c["cell_type"] == "code")
-                sources.append(source)
-                if path.suffix.lower() == ".sh" and depth:
-                    sources.append(scripts_run_by(source, str(base), depth - 1))
-            except (OSError, ValueError, KeyError, TypeError):
+    for name in names + [b.replace(".", "/") + ".py" for a, b in zip(words, words[1:]) if a == "-m"]:
+        path = (base / os.path.expanduser(name)).resolve()
+        try:
+            if (not path.is_file() or path.stat().st_size > MAX_SCRIPT_BYTES or path.is_relative_to(plugin)
+                    or path.name == "guard.py" and path.parent.name == "ml_pipeline"):
                 continue
+            source = path.read_text(encoding="utf-8", errors="replace")
+            if path.suffix.lower() == ".ipynb":
+                cells = json.loads(source)["cells"]
+                source = "\n".join("".join(c["source"]) for c in cells if c["cell_type"] == "code")
+            sources.append(source)
+            if path.suffix.lower() == ".sh" and depth:
+                sources += [source_of(*program, depth - 1) for program in _programs(source, str(base))]
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
     return "\n".join(sources)
 
 
@@ -895,6 +979,27 @@ def state_violation(tool_input: dict, command: str | None, state_dir: Path) -> s
     return None
 
 
+def judge(code: str, ledger: Path | None, state_dir: Path, managed: bool) -> str | None:
+    """Why this code may not run or be written yet, or None."""
+    # Red flags: wrong applications the data profile can prove.
+    profile = _load_profile(state_dir)
+    if managed and profile is None and (state_dir / PROFILE_FILE).exists():
+        return "ml-pipeline: unreadable data profile, repair before continuing"
+    if profile is not None:
+        path = state_dir / PIPELINE_REL.name
+        markdown = path.read_text(encoding="utf-8", errors="replace") if path.is_file() else ""
+        reason = red_flag(COMMENT.sub("", code), profile.get("traits") or {},
+                          set() if managed else overridden_flags(markdown, load_approvals(state_dir)))
+        if reason:
+            return reason
+    if ".fit" not in code and not TRAIN_API.search(code) and not EVAL_CALL.search(code):
+        return None
+    found = analyse(code, strict=bool(managed or ledger))
+    if not any(found.values()):
+        return None
+    return decide(found, managed_gates(state_dir / WORKFLOW_FILE) if managed else _gates(ledger) if ledger else None)
+
+
 def main() -> int:
     managed = False
     try:
@@ -904,10 +1009,9 @@ def main() -> int:
         tool_input = payload.get("tool_input") or {}
         cwd = payload.get("cwd") or os.getcwd()
         state_dir = _state_dir_for(tool_input, cwd)
-        workflow = state_dir / "workflow.json"
-        managed = workflow.exists()
+        managed = (state_dir / WORKFLOW_FILE).exists()
         if managed:
-            gates = managed_gates(workflow)
+            managed_gates(state_dir / WORKFLOW_FILE)  # an unreadable workflow stops everything
         text = "\n".join(_strings(tool_input))
         command = tool_input.get("command") if isinstance(tool_input.get("command"), str) else None
         # 0. Reading, printing and committing text runs no model.
@@ -916,41 +1020,29 @@ def main() -> int:
         reason = state_violation(tool_input, command, state_dir)
         if reason:
             return _emit(reason)
-        for ledger in _ledgers_named(command or "", working_dir(tool_input, cwd)):
+        for ledger in studies_touched(command or "", cwd):
             keep_older_gates(ledger.parent)  # before this command can edit it
         # 1. Recording a gate: its artifacts must exist and the user must have approved it.
         reason = recording_problem(tool_input, text, cwd)
-        approvals = load_approvals(state_dir)
         if reason:
             return _emit(reason)
         # 2. Prose and other languages are not Python.
         target = str(tool_input.get("file_path") or tool_input.get("notebook_path") or "")
         if target and Path(target).suffix.lower() in DOC_SUFFIXES | OTHER_LANGUAGE_SUFFIXES:
             return _emit(None)
+        # 3. The call itself, then each script it runs, by the gates of the study that code belongs to.
         pipeline = pipeline_for(tool_input, cwd)
-        if command is not None and (managed or pipeline):
-            text += "\n" + scripts_run_by(command, cwd)
-        # 2b. Red flags: wrong applications the data profile can prove.
-        profile = _load_profile(state_dir)
-        if managed and profile is None and (state_dir / PROFILE_FILE).exists():
-            return _emit("ml-pipeline: unreadable data profile, repair before continuing")
-        if profile is not None:
-            pipeline_md = state_dir / "PIPELINE.md"
-            markdown = pipeline_md.read_text(encoding="utf-8", errors="replace") if pipeline_md.is_file() else ""
-            reason = red_flag(COMMENT.sub("", text), profile.get("traits") or {},
-                              set() if managed else overridden_flags(markdown, approvals))
+        parts = [(text, pipeline)]
+        if command and (managed or pipeline or find_pipeline(cwd) or studies_below(cwd)):
+            parts += [(source_of(base, words, names), _study_at(base, cwd, names)) for base, words, names in _programs(command, cwd)]
+        for code, ledger in parts:
+            folder = ledger.parent if ledger else state_dir
+            is_managed = (folder / WORKFLOW_FILE).exists()
+            managed = managed or is_managed
+            reason = judge(code, ledger, folder, is_managed)
             if reason:
                 return _emit(reason)
-        # 3. Fast path: nothing to look at.
-        if ".fit" not in text and not TRAIN_API.search(text) and not EVAL_CALL.search(text):
-            return _emit(None)
-        found = analyse(text, strict=bool(managed or pipeline))
-        if not any(found.values()):
-            return _emit(None)
-        if not managed:
-            gates = (gate_state(pipeline.read_text(encoding="utf-8", errors="replace"), load_approvals(pipeline.parent))
-                     if pipeline else None)
-        return _emit(decide(found, gates))
+        return _emit(None)
     except Exception as exc:
         if managed or (Path.cwd() / "ml_pipeline/workflow.json").exists():
             return _emit(f"ml-pipeline: verifier error, paused: {exc}")

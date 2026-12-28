@@ -35,4 +35,4 @@ jobs:
         with:
           persist-credentials: false
       - run: /usr/bin/python3 --version
-      - run: /usr/bin/python3 -m unittest -v tests/test_guard_training.py tests/test_record_approval.py tests/test_post_tool_warn.py tests/test_session_start.py
+      - run: /usr/bin/python3 -m unittest -v tests/test_guard_training.py tests/test_record_approval.py tests/test_study_resolution.py tests/test_post_tool_warn.py tests/test_session_start.py

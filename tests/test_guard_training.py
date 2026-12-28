@@ -390,7 +390,8 @@ class PipelineDiscovery(unittest.TestCase):
         self.assertEqual(run(train, files={study: GATE_AB})[0], "allow")
         self.assertEqual(run(train, files={study: GATE_A})[0], "deny")
         two = {study: GATE_A, "other/ml_pipeline/PIPELINE.md": GATE_AB}
-        self.assertIn("no ml_pipeline", run(train, files=two)[1])  # which study is meant is unclear
+        self.assertIn("Gate B", run(train, files=two)[1])  # which study is meant is unclear, so all must be approved
+        self.assertEqual(run(train, files={k: GATE_AB for k in two})[0], "allow")
         for command, decision in (("cd other && clf.fit(X_train, y_train)", "allow"), ("cd 'app'; clf.fit(X_train, y_train)", "deny")):
             self.assertEqual(run({"command": command}, files=two)[0], decision)
         for folder, decision in (("other", "allow"), ("app", "deny")):
@@ -670,6 +671,12 @@ class TrainingThatUsedToSlipThrough(unittest.TestCase):
         for head in ("for tr, test_idx in GroupShuffleSplit(n_splits=1, test_size=0.2).split(X, y, groups):",
                      "gss = ShuffleSplit(1, random_state=0)\nfor tr, test_idx in gss.split(X):"):
             self.assertEqual(run({"command": head + body}, GATE_AB)[0], "deny", head)
+        nested = "for tr, test_idx in GroupShuffleSplit(test_size=float(0.2), n_splits=1).split(X, y, g):"
+        self.assertEqual(run({"command": nested + body}, GATE_AB)[0], "deny")
+        dev = "dev, hold = next(GroupShuffleSplit(n_splits=1, test_size=0.2).split(X, y, g))\ngkf = GroupKFold(5)\n"
+        for folds in ("gkf.split(X_dev, y_dev, g_dev)", "GroupKFold(5).split(X_dev, y_dev, g_dev)"):
+            code = dev + f"for tr, test_idx in {folds}:\n    m.score(X_dev[test_idx], y_dev[test_idx])\n"
+            self.assertEqual(run({"command": "python cv.py"}, GATE_AB, files={"cv.py": code})[0], "allow", folds)
         self.assertEqual(run({"command": "for tr, test_idx in KFold(5).split(X):" + body}, GATE_AB)[0], "allow")
         self.assertEqual(run({"command": "for tr, test_idx in KFold(5).split(X):" + body + "    break\n"}, GATE_AB)[0], "deny")
 
