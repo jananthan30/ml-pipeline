@@ -28,6 +28,7 @@ import os
 import re
 import shlex
 import sys
+import tempfile
 import time
 from functools import lru_cache
 from pathlib import Path
@@ -185,13 +186,18 @@ FINAL_TEST_LINE = re.compile(r"^\s*-\s*Step 14 final test:", re.I | re.M)
 GATE_RECORD_MSG = "ml-pipeline: Gate {0} can't be recorded: {1}."
 
 
-def approved_gates_in(text: str) -> list[str]:
-    """Gate letters that ``text`` records as approved. The last line about a gate decides."""
+def gate_status(text: str) -> dict[str, bool]:
+    """Whether each gate that ``text`` mentions stands approved. The last line about a gate decides."""
     status = {}
     for match in GATE_LINE.finditer(text):
-        status[match.group(1).upper()] = (
+        status[match.group(1).upper()] = bool(
             re.match(r"(?:approved|overridden)\b", match.group(2), re.I) and not NEGATED.search(match.group(2)))
-    return [gate for gate, approved in status.items() if approved]
+    return status
+
+
+def approved_gates_in(text: str) -> list[str]:
+    """Gate letters that ``text`` records as approved."""
+    return [gate for gate, approved in gate_status(text).items() if approved]
 
 
 def overrides_in(text: str) -> list[str]:
@@ -219,6 +225,27 @@ def keep_older_gates(state_dir: Path) -> None:
             out.write(json.dumps(data, indent=2) + "\n")
     except OSError:
         pass  # another call wrote it, or the folder is read-only and the ledger is read again next time
+
+
+def write_approvals(path: Path, data: dict) -> None:
+    """Replace the file in one step, through a new file that no planted link can redirect."""
+    handle, temp = tempfile.mkstemp(dir=path.parent, prefix=path.name)
+    with os.fdopen(handle, "w", encoding="utf-8") as out:
+        out.write(json.dumps(data, indent=2) + "\n")
+    os.replace(temp, path)
+
+
+def withdraw(state_dir: Path, gates: set[str]) -> None:
+    """A reopened gate covers work the user has not seen, so the old yes no longer counts."""
+    path = state_dir / APPROVALS_FILE
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        data["gates"] = {g: entry for g, entry in data["gates"].items() if g not in gates}
+        if data.get("older"):
+            data["older"]["gates"] = [g for g in data["older"].get("gates", ()) if g not in gates]
+        write_approvals(path, data)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        pass
 
 
 def load_approvals(state_dir: Path) -> dict | None:
@@ -1032,7 +1059,11 @@ def recording_problem(tool_input: dict, text: str, cwd: str) -> str | None:
         problems = gate_problems(gate, state_dir, existing + "\n" + after)
         if problems:
             return GATE_RECORD_MSG.format(gate, "; ".join(problems))
-    return unproven(gates, overrides, approvals)
+    problem = unproven(gates, overrides, approvals)
+    reopened = {g for g in approved_gates_in(existing) if gate_status(after).get(g) is False}
+    if reopened and approvals and not problem:
+        withdraw(state_dir, reopened)
+    return problem
 
 
 def state_violation(tool_input: dict, command: str | None, state_dir: Path) -> str | None:
@@ -1101,7 +1132,10 @@ def main() -> int:
         pipeline = pipeline_for(tool_input, cwd)
         parts = [(text, pipeline)]
         if command and (managed or pipeline or find_pipeline(cwd) or studies_below(cwd)):
-            parts += [(source_of(base, words, names), _study_at(base, cwd, names)) for base, words, names in _programs(command, cwd)]
+            scripts = [(source_of(base, words, names), _study_at(base, cwd, names)) for base, words, names in _programs(command, cwd)]
+            if any(APPROVALS_FILE in source for source, _ in scripts):
+                return _emit(STATE_MSG.format(APPROVALS_FILE))
+            parts += scripts
         for code, ledger in parts:
             folder = ledger.parent if ledger else state_dir
             is_managed = (folder / WORKFLOW_FILE).exists()

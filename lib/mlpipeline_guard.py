@@ -20,6 +20,7 @@ import math
 import os
 import re
 import tempfile
+import warnings
 from datetime import date
 from pathlib import Path
 
@@ -67,6 +68,78 @@ def numbers_or_text(series: pd.Series) -> pd.Series:
     return pd.to_numeric(mask_placeholders(series)).astype(float) if holds_numbers(series) else series
 
 
+def finite_numbers(series: pd.Series) -> pd.Series:
+    """Cells as floats. Text and infinities, which no model here can use, become missing."""
+    return pd.to_numeric(series, errors="coerce").astype(float).replace([np.inf, -np.inf], np.nan)
+
+
+_YEAR, _MONTH = r"(?:1[89]|2[01])\d\d", r"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*"
+_WEEKDAY = r"(?:(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*[, ]+)?"
+# pd.read_csv leaves dates as text.
+_DATE_TEXT = re.compile(_WEEKDAY + "(?:" + "|".join((
+    rf"{_YEAR}[-/.]\d{{1,2}}[-/.]\d{{1,2}}(?!\d)", rf"{_YEAR}-(?:0[1-9]|1[0-2])$", rf"{_YEAR}[01]\d[0-3]\dT\d{{4}}",
+    rf"\d{{1,2}}([-/.])\d{{1,2}}\1{_YEAR}(?!\d)", r"\d{1,2}/\d{1,2}/\d\d(?!\d)",
+    rf"\d{{1,2}}[-/. ]*{_MONTH}[-/., ]*(?:{_YEAR}|\d\d)(?!\d)", rf"{_MONTH}[-/., ]+\d{{1,2}}[ ,]+{_YEAR}", rf"{_MONTH}[-/., ]+{_YEAR}$")) + ")", re.I)
+_SHORT_YEAR = re.compile(r"\s*\d{1,2}[-/.]\d{1,2}[-/.]\d\d(?!\d)")
+_BIRTH = re.compile(r"(?:.*_)?(?:dob|birth_?da(?:te|y)|birth_?dt|date_of_birth)(?:_date)?")
+
+
+def day_first(series: pd.Series) -> bool | None:
+    """Whether 03/04/2024 means 3 April in this column. None when its cells do not settle that."""
+    parts = series.dropna().astype(str).str.extract(r"^\s*(\d{1,2})[-/.](\d{1,2})[-/.]\d{4}").astype(float)
+    first, second = (bool((parts[i] > 12).any()) for i in (0, 1))
+    return None if first == second else first
+
+
+def to_dates(series: pd.Series) -> pd.Series:
+    """Timestamps without a zone. Cells that cannot be read become missing."""
+    if not pd.api.types.is_datetime64_any_dtype(series):
+        series = pd.to_datetime(series.astype(str).str.strip().where(series.notna()), errors="coerce", utc=True,
+                                format="mixed", dayfirst=bool(day_first(series)))
+    return series if series.dt.tz is None else series.dt.tz_convert(None)
+
+
+def read_dates(series: pd.Series, name: str) -> pd.Series:
+    """The timestamps that order a split. Stops rather than guess, since a misread date moves its row across the cut."""
+    if pd.api.types.is_datetime64_any_dtype(series):
+        dates = series
+    else:
+        text = series.dropna().astype(str)
+        if text.str.match(_SHORT_YEAR).any():
+            raise TemporalSplitRequired(f"{name!r} has two-digit years. Write its dates as YYYY-MM-DD")
+        if text.str.match(r"\s*\d{1,2}[-/.]\d{1,2}[-/.]\d{4}").any() and day_first(series) is None:
+            raise TemporalSplitRequired(f"cannot tell day from month in {name!r}. Write its dates as YYYY-MM-DD")
+        dates = to_dates(series)
+        if (dates.isna() & series.notna()).any():
+            raise TemporalSplitRequired(f"cannot read {name!r} as dates. Write them as YYYY-MM-DD")
+    if dates.isna().any():
+        raise TemporalSplitRequired(f"missing timestamps in {name!r} must be resolved before splitting")
+    return dates
+
+
+def _merely_resembles_dates(cells: pd.Series) -> bool:
+    """12/14/16 can be a size and 1.1.2000 a version. Real dates in those forms show many values, or a day above 12."""
+    if cells.str.match(_SHORT_YEAR).all():
+        return len(cells) < 20
+    return bool(cells.str.match(r"\d{1,2}\.\d{1,2}\.\d{4}").all()) and not cells.str.match(r"\d\d\.\d\d\.").all() and day_first(cells) is None
+
+
+def holds_dates(series: pd.Series) -> bool:
+    """A datetime column, or a text column in which most cells are dates."""
+    if pd.api.types.is_datetime64_any_dtype(series):
+        return True
+    if pd.api.types.is_numeric_dtype(series):
+        return False
+    cells = pd.Series(mask_placeholders(series).dropna().unique()[:1000]).astype(str).str.strip()
+    found = cells[cells.str.match(_DATE_TEXT)] if len(cells) else cells
+    return len(found) * 2 > len(cells) and not _merely_resembles_dates(found) and bool(to_dates(found).notna().mean() > 0.9)
+
+
+def is_birth_date(name) -> bool:
+    """A date of birth describes the person. It does not say when the row was observed."""
+    return bool(_BIRTH.fullmatch("_".join(_words(name))))
+
+
 def _row_hashes(df: pd.DataFrame) -> np.ndarray:
     return pd.util.hash_pandas_object(df, index=False).to_numpy()
 
@@ -92,7 +165,7 @@ def check_no_overlap(*frames: pd.DataFrame) -> None:
 
 
 def _datetime_columns(df: pd.DataFrame) -> list[str]:
-    return [c for c in df.columns if pd.api.types.is_datetime64_any_dtype(df[c])]
+    return [c for c in df.columns if holds_dates(df[c]) and not is_birth_date(c)]
 
 
 def _time_indices(df, time_col, n_train, n_val, group_col):
@@ -187,6 +260,14 @@ def _stratified_indices(df, target, test_size, val_size, rng):
     return np.array(train, dtype=int), np.array(val, dtype=int), np.array(test, dtype=int)
 
 
+def _comparable(series: pd.Series) -> pd.Series:
+    """Cells as cleaning will leave them, so that "1" equals "1.0" and "?" equals "-" in a column of numbers."""
+    if series.dtype != object:
+        return series
+    numbers = finite_numbers(series)
+    return numbers if numbers.notna().sum() * 2 > mask_placeholders(series).notna().sum() else series
+
+
 def blind_parts(frame, target, time_col=None, group_col=None, seed=17, test_size=.2, val_size=.2, training_only=False):
     """Reserve rows without using observed label values. Infer types on the training partition."""
     df = frame.dropna(subset=[target]).reset_index(drop=True)
@@ -203,7 +284,7 @@ def blind_parts(frame, target, time_col=None, group_col=None, seed=17, test_size
         indices = _group_indices(df, group_col, nt, nv, rng)
     else:
         # Treat equal observations as a unit even if their outcomes disagree.
-        keys = pd.util.hash_pandas_object(df.drop(columns=target), index=False)
+        keys = pd.util.hash_pandas_object(df.drop(columns=target).apply(_comparable), index=False)
         if keys.duplicated().any():
             kind = "group"
             indices = _group_indices(keys.to_frame("key"), "key", nt, nv, rng)
@@ -221,7 +302,7 @@ def blind_parts(frame, target, time_col=None, group_col=None, seed=17, test_size
             continue
         if holds_numbers(parts[0][col]):
             for part in parts:
-                part[col] = pd.to_numeric(part[col], errors="coerce").astype(float)
+                part[col] = finite_numbers(part[col])
             # Stop here rather than after the single holdout attempt has been spent.
             if col == target and any(part[col].isna().any() for part in parts):
                 raise LeakageError("the target mixes numbers with other text, clean those labels before splitting")
@@ -251,9 +332,17 @@ def split(
         raise LeakageError("resolve missing group IDs before splitting")
     if time_col is None and (dt_cols := _datetime_columns(df)):
         raise TemporalSplitRequired(
-            f"datetime column(s) {dt_cols} present: pass time_col=... so the split is chronological"
+            f"datetime column(s) {dt_cols} present: pass time_col=... so the split is chronological, "
+            "or drop a date that does not say when the row was observed"
         )
+    if not blind and time_col is None and group_col is None:
+        repeated = [c for c in df if c != target and id_name(c) and df[c].nunique() > 2 and df[c].duplicated().any()]
+        if repeated:
+            warnings.warn(f"{repeated} repeat across rows, so one entity can land in both train and test. "
+                          "Pass group_col=... unless new rows will come from the same entities", stacklevel=2)
 
+    if time_col is not None and not pd.api.types.is_numeric_dtype(df[time_col]):
+        df = df.assign(**{time_col: read_dates(df[time_col], time_col)})
     before = len(df)
     if blind:
         kind, (train, val, test) = blind_parts(df, target, time_col, group_col, seed, test_size, val_size)
@@ -283,7 +372,7 @@ def split(
     check_no_overlap(train, val, test)
     # Verify the actual partitions after normalization. Equal predictors must
     # stay together even when labels differ and no entity ID was supplied.
-    if blind and kind == "group" and group_col is None:
+    if blind and time_col is None and group_col is None:
         a, b, c = (
             set(pd.util.hash_pandas_object(frame.drop(columns=target), index=False))
             for frame in (train, val, test)
@@ -413,21 +502,29 @@ IMBALANCE_MINORITY = 0.10
 HIGH_CARD_LEVELS = 50
 LEAK_CORR = 0.95
 LEAK_PURITY = 0.98
+LEAK_RANK = 0.999
+LEAK_MIN_ROWS = 5  # with fewer rows outside the largest class, chance alone can look like a leak
 SAMPLE_ROWS = 200_000
 _WORD = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+")
 # "id" glued to one of these names an entity: custid, EMPID, tripid. Glued to anything else it is a word: nsaid, madrid.
-_ENTITY_ID = re.compile(
+_ENTITY = (
     r"(?:u|g|p|uu|gu|user|person|cust|customer|client|patient|pat|pt|subj|subject|emp|employee|staff|acct|account|member|student|"
     r"device|session|site|order|product|prod|item|transaction|trans|txn|household|hh|store|shop|record|row|passenger|visit|"
     r"admission|hadm|stay|sub|station|unit|business|building|room|flight|route|node|host|job|task|batch|branch|agent|worker|"
     r"encounter|claim|policy|case|ticket|invoice|booking|trip|ride|driver|vehicle|machine|sensor|asset|org|company|dept|team|"
     r"group|family|school|hospital|provider|doctor|physician|merchant|vendor|supplier|seller|buyer|listing|property|movie|song|"
     r"track|post|tweet|video|game|match|player|loan|app|lead|campaign|doc|document|file|image|img|sample|specimen|study|trial|"
-    r"participant|respondent|donor|animal|cell|gene|protein|compound|event|message|msg|location|loc|region)ids?")
-_KEY_WORDS = {"id", "ids", "uuid", "guid", "key", "identifier", "serial", "ssn", "barcode", "mrn", "msisdn", "imei", "iban", "npi", "vin"}
+    r"participant|respondent|donor|animal|cell|gene|protein|compound|event|message|msg|location|loc|region)")
+_ENTITY_ID = re.compile(_ENTITY + "ids?")
+_ENTITY_WORD = re.compile(_ENTITY)
+# Numbers issued to one person, account or object: medical record, social security, phone, vehicle and so on.
+_ISSUED = {"uuid", "guid", "ssn", "mrn", "msisdn", "imei", "iban", "npi", "vin", "barcode"}
+_KEY_WORDS = {"id", "ids", "key", "identifier", "serial"} | _ISSUED
 _NUMBER_WORDS = {"number", "no", "nr", "num"}
 _NUMBERED = {"account", "invoice", "order", "ticket", "record", "phone", "reference", "ref", "case", "card",
              "policy", "customer", "patient", "student", "employee", "serial", "row", "passenger", "member", "client"}
+_COUNTERS = {"order", "row", "passenger", "ticket"}  # often a position or a count: a customer's third order
+_MUSIC = {"song", "track"}  # the key a song is written in
 _LEAK_PART = re.compile(r"outcome|result|label|target", re.I)
 _LEAK_WORD = re.compile(r"after|final\w*|actual\w*")
 MIN_ID_DENSITY = 0.5  # a 60% training sample of 1..n still covers 0.6 of its range
@@ -440,14 +537,17 @@ def _words(name) -> list[str]:
 
 def id_name(name) -> bool:
     """The name says this column identifies an entity."""
-    word = (_words(name) or [""])[-1]
-    return word == "id" or bool(_ENTITY_ID.fullmatch(word))
+    before, word = ["", "", *_words(name)][-2:]
+    if word == "key":
+        return before not in _MUSIC and bool(_ENTITY_WORD.fullmatch(before))
+    if word in _NUMBER_WORDS:
+        return before in _NUMBERED - _COUNTERS
+    return word == "id" or word in _ISSUED or bool(_ENTITY_ID.fullmatch(word))
 
 
 def _key_name(name) -> bool:
-    words = _words(name)
-    return id_name(name) or bool(words) and (
-        words[-1] in _KEY_WORDS or len(words) > 1 and words[-1] in _NUMBER_WORDS and words[-2] in _NUMBERED)
+    before, word = ["", "", *_words(name)][-2:]
+    return id_name(name) or word in _KEY_WORDS or word in _NUMBER_WORDS and before in _NUMBERED
 
 
 def _leak_name(name) -> bool:
@@ -483,7 +583,7 @@ def _dense(values: pd.Series) -> bool:
 def _column_kind(series: pd.Series) -> str:
     if pd.api.types.is_bool_dtype(series):
         return "bool"
-    if pd.api.types.is_datetime64_any_dtype(series):
+    if holds_dates(series):
         return "datetime"
     n = len(series)
     unique_frac = series.nunique(dropna=True) / n if n else 0.0
@@ -517,6 +617,7 @@ def _column_stats(full: pd.Series, sample: pd.Series, kind: str) -> dict:
         top = values.astype(str).value_counts(normalize=True).head(5)
         info.update(n_levels=int(values.nunique()), top={k: round(float(v), 4) for k, v in top.items()})
     elif kind == "datetime":
+        values = to_dates(values)
         info.update(start=str(values.min())[:10], end=str(values.max())[:10])
     elif kind == "text":
         info.update(median_length=int(values.astype(str).str.len().median()))
@@ -534,26 +635,82 @@ def _target_info(y: pd.Series) -> dict:
             "minority_frac": round(float(balance.min()), 4)}
 
 
+def _gives_away(purity: float, y: pd.Series) -> bool:
+    """One column nearly settles the class. With 1% positives every column is 99% pure, so it must also halve the errors."""
+    rest = len(y) - int(y.value_counts().max())
+    return purity > LEAK_PURITY and rest >= LEAK_MIN_ROWS and (1 - purity) * len(y) <= 0.5 * rest
+
+
+def _level_purity(x: pd.Series, y: pd.Series) -> float:
+    """Share of rows whose class is the most common one among the OTHER rows of their level, so a rare level proves nothing."""
+    table = pd.crosstab(x.astype(str), y.astype(str)).to_numpy()
+    if table.shape[1] < 2:
+        return 0.0
+    ranked = np.sort(table, axis=1)
+    rival = np.where(table == ranked[:, [-1]], ranked[:, [-2]], ranked[:, [-1]])
+    right = np.where(table - 1 > rival, table, 0)
+    alone = table.sum(axis=1) == 1
+    right[alone] = table[alone] * (np.arange(table.shape[1]) == table.sum(axis=0).argmax())
+    return float(right.sum() / table.sum())
+
+
+def _band_purity(x: pd.Series, y: pd.Series) -> float:
+    """Share of neighbours along x that have the same class. Near 1 when each class fills its own bands of x."""
+    mixed = np.random.default_rng(0).permutation(len(x))  # equal cells must not keep the order of the file
+    order = mixed[np.argsort(x.fillna(-np.inf).to_numpy(dtype=float)[mixed], kind="stable")]
+    labels = pd.factorize(y)[0][order]
+    return float((labels[1:] == labels[:-1]).mean())
+
+
+def _cut_purity(x: pd.Series, positive: np.ndarray) -> float:
+    """The same for the best single cut-off. Missing cells count as the lowest value, since a blank can tell too."""
+    order = np.argsort(x.fillna(-np.inf).to_numpy(dtype=float), kind="stable")
+    x, hits = x.fillna(-np.inf).to_numpy(dtype=float)[order], np.cumsum(positive[order])
+    ends = np.flatnonzero(x[1:] > x[:-1])
+    if not len(ends):
+        return 0.0
+    n, left = len(x), ends + 1
+    right = (left - hits[ends]) + (hits[-1] - hits[ends])  # negatives below the cut, positives above it
+    return float(max(right.max(), n - right.min()) / n)
+
+
 def _leakage_suspects(df: pd.DataFrame, target: str, time_col, kinds: dict, task: str) -> list[dict]:
+    df = df[df[target].notna()]
     y = df[target]
-    y_num = y.astype(float) if task == "regression" else pd.Series(pd.factorize(y)[0], index=y.index).astype(float)
+    clock = to_dates(df[time_col]) if time_col in df and holds_dates(df[time_col]) else None
+    # Codes for three or more text classes have no order, so a correlation with them means nothing.
+    ordered = task == "binary" or pd.api.types.is_numeric_dtype(y)
+    y_num = pd.Series(pd.factorize(y)[0], index=y.index).astype(float) if task == "binary" or not ordered else y.astype(float)
     suspects = []
     for col, kind in kinds.items():
         if col == target:
             continue
         if kind == "numeric":
-            x = df[col].astype(float)
-            if x.notna().sum() > 2 and x.std() > 0 and y_num.std() > 0:
-                corr = abs(np.corrcoef(x.fillna(x.median()), y_num)[0, 1])
+            x = finite_numbers(df[col])
+            if x.nunique(dropna=False) > 1 and x.notna().sum() > 2 and y_num.std() > 0:
+                varies = ordered and x.std() > 0
+                corr = abs(np.corrcoef(x.fillna(x.median()), y_num)[0, 1]) if varies else 0.0
                 if corr > LEAK_CORR:
                     suspects.append({"column": col, "reason": f"|corr| with target = {corr:.2f}"})
+                elif task == "regression":
+                    known = x.notna()
+                    order = abs(np.corrcoef(x[known].rank(), y_num[known].rank())[0, 1]) if varies else 0.0
+                    if order > LEAK_RANK:
+                        suspects.append({"column": col, "reason": f"sorts the rows like the target, rank correlation {order:.3f}"})
+                else:
+                    purity = _level_purity(x, y) if x.nunique() <= STRATIFY_MAX_CLASSES else _band_purity(x, y)
+                    if task == "binary":
+                        purity = max(purity, _cut_purity(x, y_num.to_numpy() == 1))
+                    if _gives_away(purity, y):
+                        suspects.append({"column": col, "reason": f"alone predicts the target in {purity:.1%} of rows"})
         elif kind in ("categorical", "bool") and task != "regression" and df[col].nunique() <= HIGH_CARD_LEVELS:
-            table = pd.crosstab(df[col].astype(str), y.astype(str))
-            purity = float(table.max(axis=1).sum() / table.to_numpy().sum())
-            if purity > LEAK_PURITY:
+            # A reason filled in only for customers who left tells by being filled in, however many reasons there are.
+            cells = df[col].astype(str)
+            purity = max(_level_purity(cells, y), _level_purity(cells == cells.mode()[0], y))
+            if _gives_away(purity, y):
                 suspects.append({"column": col, "reason": f"predicts target with {purity:.0%} purity"})
-        elif kind == "datetime" and time_col and col != time_col:
-            later = float((df[col] > df[time_col]).mean())
+        elif kind == "datetime" and clock is not None and col != time_col:
+            later = float((to_dates(df[col]) > clock).mean())
             if later > 0.5:
                 suspects.append({"column": col, "reason": f"datetime later than {time_col} in {later:.0%} of rows"})
         if _leak_name(col):
@@ -604,7 +761,8 @@ def profile(
         "target": target_info,
         "columns": columns,
         "duplicates": {"exact_row_frac": round(float(df.duplicated().mean()), 4) if n else 0.0},
-        "constant_columns": [str(c) for c in df.columns if columns[str(c)]["n_unique"] <= 1],
+        # A column that is either "yes" or blank says two things, so blank counts here.
+        "constant_columns": [str(c) for c in df.columns if df[c].nunique(dropna=False) <= 1],
         "high_cardinality_categoricals": high_card,
         "datetime_columns": datetime_cols,
         "time_col": time_col,
@@ -614,7 +772,7 @@ def profile(
         "traits": {
             "n_rows": int(n), "n_features": int(df.shape[1] - 1), "task": target_info["task"],
             "minority_frac": minority,
-            "has_datetime": bool(datetime_cols) or time_col is not None,
+            "has_datetime": any(not is_birth_date(c) for c in datetime_cols) or time_col is not None,
             "has_groups": group_col is not None,
             "small_data": n < SMALL_DATA_ROWS,
             "imbalanced": target_info["task"] != "regression" and (minority if minority is not None else 1.0) < IMBALANCE_MINORITY,
@@ -732,16 +890,17 @@ def eda_figures(df: pd.DataFrame, *, target: str, time_col: str | None = None,
                        "above 0.95 is a leakage suspect." if len(ranked) else "Correlations between numeric features.")
         paths.append(fig(2, "correlations", f, explanation, state_dir))
 
-    datetime_cols = [c for c in df.columns if pd.api.types.is_datetime64_any_dtype(df[c])]
+    datetime_cols = _datetime_columns(df)
     tcol = time_col or (datetime_cols[0] if datetime_cols else None)
-    if tcol is not None:
-        counts = df[tcol].dt.to_period("M").value_counts().sort_index()
+    if tcol is not None and holds_dates(df[tcol]):
+        when = to_dates(df[tcol])
+        counts = when.dt.to_period("M").value_counts().sort_index()
         f, ax = plt.subplots(figsize=(9, 3.5))
         ax.plot([str(p) for p in counts.index], counts.to_numpy())
         ax.tick_params(axis="x", rotation=90, labelsize=7)
         ax.set_title(f"Rows per month over {tcol}")
         paths.append(fig(2, "temporal_coverage", f,
-                         f"{tcol} spans {str(df[tcol].min())[:10]} to {str(df[tcol].max())[:10]} over {len(counts)} months; "
+                         f"{tcol} spans {str(when.min())[:10]} to {str(when.max())[:10]} over {len(counts)} months; "
                          "a chronological split must hold out the latest period.", state_dir))
     return paths
 

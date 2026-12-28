@@ -169,10 +169,10 @@ The default question is a same-row estimate from available predictors. Use only 
 ml-pipeline run orders.csv --target delivery_hours --time ordered_at --group customer_id --drop delivered_at --drop final_status --objective "Estimate delivery hours at checkout for a later cohort of customers."
 ```
 
-- `--time` takes ISO timestamps. It holds out later dates. The guard refuses a split that cuts through an entity when grouping is also required.
+- `--time` takes ISO timestamps, or dates such as 31/01/2024 when the column settles which part is the day. It holds out later dates. The guard refuses a split that cuts through an entity when grouping is also required. Two-digit years are refused, because 03/04/24 can be read three ways. A column named as a date of birth, such as `birth_date` or `dob`, does not set the split unless you pass it to `--time`.
 - `--group` keeps an entity entirely within a partition. The launcher recognizes common ID names and unambiguous timestamp columns. A numeric `response_time` is treated as a measurement. Check these guesses in the contract.
 - `--drop` can be repeated. Suspected leakage, IDs, free text and high-cardinality categorical columns are screened out automatically. The terminal and the report list every column left out with the reason.
-- `--keep` returns a screened column to the predictors, since a strong legitimate predictor can also be flagged. A kept entity column still sets the split. Use it only for values known at prediction time. It can be repeated.
+- `--keep` returns a screened column to the predictors, since a strong legitimate predictor can also be flagged. A kept entity column still sets the split, except on a split by date: `--time day --keep store_id` predicts later days for the same stores, and the contract says how much of the test holds stores that are new. Use it only for values known at prediction time. It can be repeated.
 - `--positive` names the class to score when the target has two classes.
 - A cell such as `?`, `-` or `unknown` counts as missing in a column that otherwise holds numbers.
 - `--objective` supplies context to the reviewer. The CSV path uses the fixed tasks and metrics below. For custom objectives or engineered features, use the [general agent](#start-an-autonomous-study).

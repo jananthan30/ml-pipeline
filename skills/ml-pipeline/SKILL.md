@@ -123,7 +123,7 @@ parses it:
 ```
 
 A line that says a gate is `todo`, `pending`, or `not yet approved` never counts as approval. The last
-line about a gate decides.
+line about a gate decides. Reopening an approved gate as `pending` withdraws the user's approval, so ask again.
 
 In Claude Code the line also needs the user's own words. End the gate report with exactly
 `Do you approve Gate X?`, or `Do you want to override Gate X?` when they want to skip ahead, as the last
@@ -192,10 +192,12 @@ Model rationale:
 6. **Split before any fitting** — copy the plugin's guard library to `ml_pipeline/guard.py`
    (see step 1 for its path) and split with it:
    `train, val, test = guard.split(df, target=..., time_col=<col> if the data is temporal, group_col=<col> if the same entity appears in multiple rows)`.
-   It drops exact duplicates, refuses a random split when a datetime column exists, keeps groups
+   It drops exact duplicates, refuses a random split when a column holds dates (as text too), keeps groups
    together, checks that no row lands in two splits, and freezes a fingerprint of the test set.
    With both columns provided it requires chronological boundaries that preserve every group.
-   If no such split exists, revisit the prediction population and contract.
+   If no such split exists, decide with the user what the score is for. The same stores or patients on
+   later dates: pass `time_col` alone and say so in the contract. New ones: pass `group_col` alone.
+   Heed the warning that an ID repeats across rows. Drop a date that is not the time of the row.
    The test set is touched exactly once, at step 14, through `guard.final_test()`.
 7. **Feature engineering** — design features on the training set's statistics only, then
    apply the same transformations to validation/test.

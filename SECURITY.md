@@ -17,7 +17,9 @@ project files. Configured external tools may have their own permissions.
 The Claude Code hooks store the user's gate approvals, with the first 160 characters of each
 approving reply, in `ml_pipeline/.approvals.json`. The file stays local. Exclude it before sharing a study.
 
-The checks defend against workflow mistakes. They cannot isolate holdout data from code with access
+The checks defend against workflow mistakes. The training hook reads commands, the code in them, and the
+scripts, notebooks and modules they name. It does not follow imports, `make` targets or git hooks, so training
+code that was already in a project can run through one of those before Gate B. The checks also cannot isolate holdout data from code with access
 to raw records or prove that an arbitrary callback loaded the selected model. For high-assurance
 evaluation use a separately controlled holdout service. Never load serialized models from untrusted
 sources. A deployment requires a separate decision and is outside the managed workflow.

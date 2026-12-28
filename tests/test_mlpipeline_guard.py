@@ -7,6 +7,7 @@ import json
 import sys
 import tempfile
 import unittest
+import warnings
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "lib"))
@@ -233,6 +234,148 @@ class Profile(unittest.TestCase):
         flagged = {s["column"] for s in p["leakage_suspects"]}
         self.assertTrue({"risk_final", "discharge_outcome", "y_copy_cat", "recorded_at"} <= flagged, flagged)
         self.assertNotIn("age", flagged)
+
+    def _suspects(self, df, target="y"):
+        return {s["column"] for s in guard.profile(df, target=target, state_dir=self.state)["leakage_suspects"]}
+
+    def test_a_rare_event_does_not_make_every_category_a_leak(self):
+        rng = np.random.default_rng(4)
+        y = (np.arange(4000) % 100 == 0).astype(int)  # 1% positive, so any column is 99% "pure"
+        df = pd.DataFrame({"country": rng.choice(list("abcde"), 4000), "y": y})
+        df["chargeback"] = np.where((y == 1) & (rng.random(4000) < 0.9), "open", "none")
+        self.assertEqual(self._suspects(df), {"chargeback"})
+
+    def test_numeric_leaks_that_are_not_a_straight_line(self):
+        rng = np.random.default_rng(5)
+        n = 1200
+        y = rng.integers(0, 2, n)
+        fee = rng.exponential(30, n) + 1
+        df = pd.DataFrame({"usage": rng.normal(size=n) + y, "closing_fee": np.where(y == 1, fee, 0),
+                           "refund": np.where(y == 1, fee, np.nan), "y": y})
+        self.assertEqual(self._suspects(df), {"closing_fee", "refund"})
+        grade = rng.choice(["mid", "low", "high"], n)
+        df = pd.DataFrame({"x": rng.normal(size=n), "level": pd.Series(grade).map({"low": 7, "mid": 9, "high": 8}), "y": grade})
+        self.assertEqual(self._suspects(df), {"level"})
+        price = np.exp(rng.normal(size=n))
+        df = pd.DataFrame({"area": price + rng.normal(size=n), "log_price": np.log(price), "y": price})
+        self.assertEqual(self._suspects(df), {"log_price"})
+
+    def test_dates_loaded_as_text_are_dates(self):
+        n = 400
+        days = pd.date_range("2024-01-01", periods=n)
+        base = pd.DataFrame({"x": np.random.default_rng(6).normal(size=n), "y": np.arange(n) % 2})
+        for style in ("%Y-%m-%d", "%Y-%m-%d %H:%M:%S", "%d/%m/%Y", "%m/%d/%Y", "%Y-%m"):
+            with self.subTest(style=style):
+                df = base.assign(day=days.strftime(style))
+                p = guard.profile(df, target="y", state_dir=self.state)
+                self.assertEqual((p["columns"]["day"]["kind"], p["columns"]["day"]["start"][:7]), ("datetime", "2024-01"))
+                self.assertTrue(p["traits"]["has_datetime"])
+                with self.assertRaises(guard.TemporalSplitRequired):
+                    guard.split(df, target="y", state_dir=self.state)
+        df = base.assign(day=days.strftime("%Y-%m-%d"), closed=(days + pd.Timedelta(days=9)).strftime("%Y-%m-%d"))
+        p = guard.profile(df, target="y", time_col="day", state_dir=self.state)
+        self.assertEqual([s["column"] for s in p["leakage_suspects"]], ["closed"])
+        self.assertTrue(any("temporal" in f.name for f in guard.eda_figures(df, target="y", time_col="day", state_dir=self.state)))
+
+    def test_other_ways_to_write_a_date(self):
+        days = pd.Series(pd.date_range("2024-01-01", periods=300))
+        for style in ("%d-%b-%Y", "%B %d %Y", "%b %d, %Y", "%Y%m%dT%H%M%S", "%m/%d/%y", "%d.%m.%Y", "%d-%b-%y",
+                      "%d%b%Y", "%a, %d %b %Y", "%A, %B %d, %Y", "%b %Y", "%-d.%-m.%Y", "%d/%m/%Y %H:%M"):
+            with self.subTest(style=style):
+                self.assertTrue(guard.holds_dates(days.dt.strftime(style)))
+        for cells in (["1001-02-02", "1002-03-04"], ["1.1.2000", "1.2.2001"], ["6/8/10", "8/10/12", "10/12/14", "12/14/16"], ["3 marbles 20", "10 deck 22"], ["May", "June"], ["2019-05-04"] + [f"b{i}" for i in range(99)]):
+            self.assertFalse(guard.holds_dates(pd.Series(cells)), cells[:2])
+
+    def test_split_reads_day_first_dates(self):
+        n = 300
+        day = pd.date_range("2024-01-01", periods=n)
+        df = pd.DataFrame({"d": day.strftime("%d/%m/%Y"), "x": np.arange(n), "y": np.arange(n) % 2}).sample(frac=1, random_state=0)
+        train, val, test = guard.split(df, target="y", time_col="d", state_dir=self.state)
+        self.assertLess(train["x"].max(), val["x"].min())
+        self.assertLess(val["x"].max(), test["x"].min())
+        list(guard.selection_folds(train, state_dir=self.state) if guard.selection_plan(train, val, numeric_features=["x"], state_dir=self.state) else ())
+        for style, why in (("%d/%m/%y", "two-digit years"), ("%d/%m/%Y", "day from month")):
+            short = df.assign(d=pd.date_range("2024-01-01", periods=n, freq="MS").strftime(style))
+            with self.assertRaisesRegex(guard.LeakageError, why):
+                guard.split(short, target="y", time_col="d", state_dir=self.state)
+
+    def test_names_of_entities(self):
+        for name in ("mrn", "patient_number", "account_no", "ssn", "imei", "customer_key", "ProductKey", "CUSTID", "VIN", "InvoiceNo"):
+            self.assertTrue(guard.id_name(name), name)
+        for name in ("key", "musical_key", "number", "house_number", "nsaid", "PAID", "room_no_smoking", "order_number", "row_number", "song_key", "track_key"):
+            self.assertFalse(guard.id_name(name), name)
+
+    def test_only_a_date_of_birth_is_exempt(self):
+        for name in ("dob", "DOB", "birth_date", "birthdate", "BirthDate", "date_of_birth", "patient_dob", "customerBirthDate", "applicant_dob",
+                     "cust_dob", "birth_dt", "child_birth_date", "dob_date", "applicant_date_of_birth"):
+            self.assertTrue(guard.is_birth_date(name), name)
+        for name in ("childbirth_date", "birth_registered_at", "adobe_date", "birth_center_visit"):
+            self.assertFalse(guard.is_birth_date(name), name)
+
+    def test_a_blank_is_a_value_of_a_yes_or_blank_flag(self):
+        df = pd.DataFrame({"coupon": np.where(np.arange(200) % 3, "yes", None), "one": 1, "empty": np.nan, "y": np.arange(200) % 2})
+        self.assertEqual(guard.profile(df, target="y", state_dir=self.state)["constant_columns"], ["one", "empty"])
+
+    def test_noise_in_a_small_table_is_not_a_leak(self):
+        flagged = 0
+        for seed in range(60):
+            rng = np.random.default_rng(seed)
+            df = pd.DataFrame({"a": rng.integers(0, 20, 30), "b": rng.normal(size=30), "c": rng.choice(list("abcdefghijkl"), 30), "y": np.arange(30) % 10 == 0})
+            flagged += bool(self._suspects(df.assign(y=df["y"].astype(int))))
+        self.assertEqual(flagged, 0)
+
+    def test_a_field_filled_in_for_one_class_is_a_leak_whatever_it_says(self):
+        for blank in (None, "none"):
+            for positives, codes in ((10, 10), (20, 30), (300, 30)):
+                for seed in range(10):
+                    rng = np.random.default_rng(seed)
+                    y = (np.arange(1000) < positives).astype(int)
+                    reason = np.where(y == 1, [f"r{c}" for c in rng.integers(0, codes, 1000)], blank)
+                    self.assertEqual(self._suspects(pd.DataFrame({"cancel_reason": reason, "x": rng.normal(size=1000), "y": y})), {"cancel_reason"})
+
+    def test_profile_accepts_a_target_with_one_class(self):
+        guard.profile(pd.DataFrame({"c": list("ab") * 50, "y": 1}), target="y", state_dir=self.state)
+
+    def test_a_leak_does_not_depend_on_row_order_or_one_infinite_cell(self):
+        rng = np.random.default_rng(9)
+        grade = rng.integers(0, 3, 900)
+        df = pd.DataFrame({"x": np.array([20, 0, 10])[grade] + rng.uniform(size=900), "z": rng.normal(size=900), "y": np.array(["a", "b", "c"])[grade]})
+        for seed in range(6):
+            self.assertEqual(self._suspects(df.sample(frac=1, random_state=seed)), {"x"})
+        copy = pd.DataFrame({"x": np.arange(500.0), "y": np.arange(500.0)})
+        copy.loc[7, "x"] = np.inf
+        self.assertEqual(self._suspects(copy), {"x"})
+
+    def test_text_that_only_resembles_dates(self):
+        n = 300
+        df = pd.DataFrame({"version": [f"{i % 9}.{i % 7}.3" for i in range(n)], "phone": [f"55-{i % 90 + 10}-{4000 + i}" for i in range(n)],
+                           "span": [f"{i % 9}-{i % 5}" for i in range(n)], "y": np.arange(n) % 2})
+        p = guard.profile(df, target="y", state_dir=self.state)
+        self.assertFalse(p["traits"]["has_datetime"], p["columns"])
+
+    def test_a_birth_date_is_not_the_time_of_the_row(self):
+        n = 300
+        born = pd.date_range("1950-01-01", periods=n, freq="30D")
+        for column in (born, born.strftime("%Y-%m-%d")):
+            df = pd.DataFrame({"birth_date": column, "x": np.arange(n) % 7, "y": np.arange(n) % 2})
+            guard.split(df, target="y", state_dir=self.state)
+            self.assertFalse(guard.profile(df, target="y", state_dir=self.state)["traits"]["has_datetime"])
+
+    def test_a_repeated_entity_without_a_group_gets_a_warning(self):
+        df = pd.DataFrame({"patient_id": np.arange(300) // 5, "x": np.arange(300) * 0.5, "y": np.arange(300) % 2})
+        with self.assertWarnsRegex(UserWarning, "patient_id"):
+            guard.split(df, target="y", state_dir=self.state)
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            guard.split(df, target="y", group_col="patient_id", state_dir=self.state)
+
+    def test_rows_that_cleaning_makes_equal_stay_together(self):
+        n = 600
+        rng = np.random.default_rng(8)
+        raw = pd.DataFrame({"a": ["1", "1.0", "?", "-"] * (n // 4), "b": np.repeat(np.arange(n // 2), 2).astype(str), "y": rng.integers(0, 2, n).astype(str)})
+        _, parts = guard.blind_parts(raw, "y")
+        seen = [set(zip(p["a"].fillna(-1), p["b"])) for p in parts]
+        self.assertFalse(seen[0] & seen[1] or seen[0] & seen[2] or seen[1] & seen[2])
 
     def test_traits(self):
         df = self._df()

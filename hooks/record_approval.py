@@ -23,7 +23,7 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from guard_training import (  # noqa: E402
-    APPROVALS_FILE, PIPELINE_REL, find_pipeline, keep_older_gates, studies_below, study_worked_on)
+    APPROVALS_FILE, PIPELINE_REL, find_pipeline, keep_older_gates, studies_below, study_worked_on, write_approvals)
 
 _GATES = r"gates?\s+([a-d](?:\s*(?:,|and|&|\+)+\s*(?:gate\s+)?[a-d])*)"
 _WHAT = r"(gate\s+[a-d]|red\s+flag\s+[a-z][a-z-]*[a-z]|final\s+test)"
@@ -213,7 +213,7 @@ def replies(payload: dict) -> list[tuple[str, str]]:
 
 
 def state_dir_for(cwd: str, transcript_path: str | None) -> Path | None:
-    """The study in question: the last one a tool call did work in."""
+    """The study in question: the last one a tool call did work in. None when there is none or no telling which."""
     here, below = find_pipeline(cwd), studies_below(cwd)
     if below and (here or len(below) > 1):
         for entry in _entries(transcript_path):
@@ -225,7 +225,7 @@ def state_dir_for(cwd: str, transcript_path: str | None) -> Path | None:
     if here:
         return here.parent
     if below:
-        return max(below, key=lambda p: p.stat().st_mtime).parent
+        return below[0].parent if len(below) == 1 else None
     folder = Path(cwd).resolve() / PIPELINE_REL.parent
     return folder if folder.is_dir() else None
 
@@ -241,9 +241,7 @@ def record(state_dir: Path, gates: list[str], overrides: list[str], said: str, s
              "said": " ".join(said.split())[:160], "session": session}
     data["gates"].update({g: entry for g in gates})
     data["overrides"].update({o: entry for o in overrides})
-    temp = path.with_suffix(".tmp")
-    temp.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-    os.replace(temp, path)
+    write_approvals(path, data)
 
 
 def main() -> int:
@@ -256,8 +254,12 @@ def main() -> int:
             hint = None if gates or overrides else unclear(said, asked)
             if not (gates or overrides or hint):
                 continue
-            state_dir = state_dir_for(payload.get("cwd") or os.getcwd(), payload.get("transcript_path"))
+            cwd = payload.get("cwd") or os.getcwd()
+            state_dir = state_dir_for(cwd, payload.get("transcript_path"))
             if state_dir is None:
+                if not hint and studies_below(cwd):
+                    notes.append("ml-pipeline: no approval was recorded, because this folder holds several studies and nothing shows "
+                                 "which study is meant. Note the last finished step in that study's PIPELINE.md, then ask again.")
                 continue
             if hint:
                 notes.append(hint)

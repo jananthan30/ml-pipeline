@@ -288,6 +288,48 @@ class RoundTrip(unittest.TestCase):
                 self.assertFalse((first / ".approvals.json").exists())
                 (second / ".approvals.json").unlink()
 
+    def test_an_approval_that_fits_two_studies_is_asked_again(self):
+        studies = [self.study("fresh"), self.study("done")]
+        said = self.hook("record_approval.py", hook_event_name="UserPromptSubmit", prompt="approve gate B", transcript_path=self.say())
+        self.assertIn("which study", said["hookSpecificOutput"]["additionalContext"])
+        self.assertFalse([s for s in studies if (s / rec.APPROVALS_FILE).exists()])
+
+    def test_a_reopened_gate_needs_a_new_yes(self):
+        folder = self.study()
+        ledger = folder / "PIPELINE.md"
+        self.hook("record_approval.py", hook_event_name="UserPromptSubmit", prompt="approve gate C")
+        (folder / "figures").mkdir()
+        (folder / "figures" / "12_check.png").write_bytes(b"0" * 2000)
+        head = "- Figure 12_check.png: shows errors\n- Gate C: "
+
+        def write(status):
+            out = self.hook("guard_training.py", tool_name="Write", tool_input=dict(file_path=str(ledger), content=head + status + "\n"))
+            if not out:
+                ledger.write_text(head + status + "\n")
+            return out
+
+        self.assertEqual(write("approved 2026-12-29"), {})
+        self.assertEqual(write("approved 2026-12-29"), {})
+        self.assertEqual(write("pending, split changed"), {})
+        self.assertIn("Do you approve Gate C?", json.dumps(write("approved 2026-12-30")))
+        self.hook("record_approval.py", hook_event_name="UserPromptSubmit", prompt="approve gate C")
+        self.assertEqual(write("approved 2026-12-30"), {})
+
+    def test_a_planted_link_is_not_written_through(self):
+        folder = self.study()
+        other = self.root / "notes.txt"
+        other.write_text("mine")
+        Path(folder / rec.APPROVALS_FILE).with_suffix(".tmp").symlink_to(other)
+        self.hook("record_approval.py", hook_event_name="UserPromptSubmit", prompt="approve gate B")
+        self.assertEqual(other.read_text(), "mine")
+        self.assertTrue((folder / rec.APPROVALS_FILE).exists())
+
+    def test_a_script_may_not_write_approvals_either(self):
+        self.study()
+        (self.root / "helper.py").write_text(f"open('ml_pipeline/{rec.APPROVALS_FILE}', 'w').write('...')\n")
+        out = self.hook("guard_training.py", tool_name="Bash", tool_input=dict(command="python helper.py"))
+        self.assertIn("Ask the user in chat", json.dumps(out))
+
     def test_words_in_a_report_do_not_pick_the_study(self):
         churn, data = self.study("churn"), self.study("data")
         log = self.root / "session.jsonl"

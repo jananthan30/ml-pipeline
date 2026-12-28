@@ -3,6 +3,7 @@
 import contextlib
 import io
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -18,6 +19,7 @@ sys.path.insert(0, str(ROOT / "lib"))
 
 import mlpipeline_csv as csv  # noqa: E402  (use the selected controller checkout)
 import mlpipeline_gate as gate  # noqa: E402  (use the selected controller checkout)
+import mlpipeline_ops as ops  # noqa: E402  (use the selected controller checkout)
 
 
 class CsvTests(unittest.TestCase):
@@ -100,7 +102,6 @@ class CsvTests(unittest.TestCase):
         for text in sent:
             self.assertNotIn("fraud", text)
             self.assertNotIn("legit", text)
-        import mlpipeline_ops as ops
 
         runtime = ops.Runtime(self.out)
         risk, event = runtime.evaluate(self.frame)
@@ -163,6 +164,134 @@ class CsvTests(unittest.TestCase):
         self.assertEqual((plain.args.group, kept.args.group), ("CUSTID", "CUSTID"))
         self.assertNotIn("CUSTID", plain.features)
         self.assertIn("CUSTID", kept.features)
+
+    def sales(self):
+        days = pd.date_range("2024-01-01", periods=40).strftime("%Y-%m-%d")
+        rng = np.random.default_rng(3)
+        rows = [(day, shop, int(rng.random() < 0.3), 100 + 20 * shop + rng.normal()) for day in days for shop in range(5)]
+        self.frame = pd.DataFrame(rows, columns=["day", "store_id", "promo", "y"])
+
+    def test_known_entities_can_be_forecast_on_later_dates(self):
+        self.sales()
+        blocked = self.study()
+        self.assertEqual(blocked["status"], "blocked")
+        self.assertIn("--keep store_id", blocked["reason"])
+        shutil.rmtree(self.out.parent)
+        done = self.study("--keep", "store_id")
+        self.assertEqual((done["status"], done["split"]["split"]), ("complete", "time"), done["reason"])
+        self.assertIn("store_id values already seen in training", done["contract"]["horizon"])
+        self.assertLess(done["holdout"], 0.3 * done["baseline"]["dummy"])
+
+    def test_the_contract_counts_entities_that_are_new_in_the_test(self):
+        self.sales()
+        self.frame = self.frame[(self.frame["store_id"] < 3) | (self.frame["day"] >= "2024-02-05")]
+        horizon = self.contract("--keep", "store_id").summary["contract"]["horizon"]
+        self.assertRegex(horizon, r"\d+% of the final test rows hold store_id values not seen in training")
+
+    def test_a_record_number_groups_the_split(self):
+        self.frame["mrn"] = 70000 + np.arange(len(self.frame)) // 4
+        study = self.contract()
+        self.assertEqual(study.args.group, "mrn")
+        self.assertNotIn("mrn", study.features)
+
+    def test_a_kept_entity_finishes_the_study(self):
+        self.frame["customer_id"] = np.arange(len(self.frame)) // 4
+        done = self.study("--keep", "customer_id")
+        self.assertEqual((done["status"], done["split"]["split"]), ("complete", "group"), done["reason"])
+        shutil.rmtree(self.out.parent)
+        self.assertEqual(self.study("--group", "customer_id", "--keep", "customer_id")["status"], "complete")
+
+    def test_serving_treats_blank_and_infinite_cells_as_training_did(self):
+        self.frame["color"] = self.frame["color"].mask(np.arange(len(self.frame)) % 4 == 0)
+        self.assertEqual(self.study()["status"], "complete")
+        runtime = ops.Runtime(self.out)
+        rows = self.frame.drop(columns="y").head(8).assign(z=np.nan)
+        expected = runtime.evaluate(rows)[0]
+        self.assertEqual(runtime.evaluate(rows.assign(z=np.inf, color=rows["color"].fillna("")))[0], expected)
+
+    def test_a_clean_small_batch_raises_no_quality_alarm(self):
+        for reg in (True, False):
+            rng = np.random.default_rng(11)
+
+            def draw(n):
+                x = rng.normal(size=n)
+                noisy = x + rng.normal(size=n)
+                return pd.DataFrame({"x": x, "w": rng.normal(size=n), "y": noisy if reg else (noisy > 0).astype(int)})
+
+            self.frame = draw(1500)
+            self.study()
+            runtime = ops.Runtime(self.out)
+            shutil.rmtree(self.out.parent)
+            for size in (12, 40, 150):
+                alarms = sum("quality degradation" in runtime.evaluate(draw(size))[1]["alerts"] for _ in range(60))
+                self.assertLessEqual(alarms, 6, (reg, size))
+            broken = draw(150)
+            broken["y"] = broken["y"].sample(frac=1, random_state=0).to_numpy()
+            self.assertIn("quality degradation", runtime.evaluate(broken)[1]["alerts"])
+
+    def test_two_digit_years_are_refused(self):
+        self.frame["date"] = pd.date_range("2024-01-01", periods=len(self.frame)).strftime("%d/%m/%y")
+        self.frame.to_csv(self.path, index=False)
+        with self.assertRaisesRegex(ValueError, "YYYY-MM-DD"):
+            csv.load(self.args())
+
+    def test_one_date_among_codes_changes_nothing(self):
+        self.frame["batch_code"] = ["2019-05-04"] + [f"b{i}" for i in range(len(self.frame) - 1)]
+        self.assertIsNone(self.contract().args.time)
+
+    def test_a_yes_or_blank_flag_is_used_and_served(self):
+        n = len(self.frame)
+        coupon = np.arange(n) % 3 == 0
+        self.frame = pd.DataFrame({"coupon": np.where(coupon, "yes", None), "paid": np.where(np.arange(n) % 5 < 2, 1, None),
+                                   "z": np.random.default_rng(2).normal(size=n), "y": 100 + 40 * coupon + 25 * (np.arange(n) % 5 < 2) + np.random.default_rng(1).normal(size=n)})
+        done = self.study()
+        self.assertEqual(done["features"], ["coupon", "paid", "z"])
+        self.assertLess(done["holdout"], 0.25 * done["baseline"]["dummy"])
+        runtime = ops.Runtime(self.out)
+        high, low = runtime.evaluate(pd.DataFrame([dict(coupon="yes", paid=1, z=0.0), dict(coupon=None, paid=None, z=0.0)]))[0]
+        self.assertGreater(high - low, 40)
+
+    def test_an_infinite_cell_counts_as_missing(self):
+        self.frame["z"] = self.frame["z"].astype(object)
+        self.frame.loc[3, "z"] = "inf"
+        self.assertEqual(self.study()["status"], "complete")
+
+    def test_json_booleans_reach_the_level_they_mean(self):
+        flag = np.arange(len(self.frame)) % 2 == 0
+        self.frame["member"] = np.where(flag, "true", "false")
+        self.frame["y"] = 10.0 * flag + self.frame["z"]
+        self.study()
+        runtime = ops.Runtime(self.out)
+        rows = self.frame.drop(columns="y").head(20)
+        as_text, _ = runtime.evaluate(rows)
+        as_bool, event = runtime.evaluate(rows.assign(member=rows["member"] == "true"))
+        self.assertEqual(as_text, as_bool)
+        self.assertNotIn("member unseen levels", event["alerts"])
+
+    def test_an_explicit_group_is_never_given_up(self):
+        self.sales()
+        self.assertEqual(self.study("--group", "store_id", "--keep", "promo")["status"], "blocked")
+
+    def test_dates_in_day_month_order_set_the_split(self):
+        self.frame["seen"] = pd.date_range("2024-01-13", periods=len(self.frame)).strftime("%d/%m/%Y")
+        study = self.contract()
+        self.assertEqual(study.args.time, "seen")
+        self.assertEqual(study.raw["seen"].max(), pd.Timestamp("2024-01-13") + pd.Timedelta(days=95))
+
+    def test_a_birth_date_does_not_set_the_split(self):
+        self.frame["birth_date"] = pd.date_range("1950-01-01", periods=len(self.frame), freq="90D").strftime("%Y-%m-%d")
+        done = self.study()
+        self.assertEqual((done["status"], done["split"]["split"]), ("complete", "random"), done["reason"])
+        self.assertIn("birth_date", done["excluded"])
+
+    def test_a_leak_through_an_amount_is_left_out(self):
+        self.frame["closing_fee"] = np.where(self.frame["y"] == 1, np.arange(len(self.frame)) + 5.5, 0)
+        done = self.study("--drop", "z")
+        self.assertIn("possible leakage", done["excluded"]["closing_fee"])
+        self.assertEqual(done["excluded"]["z"], "dropped by the operator")
+        self.assertNotIn("almost perfect", done["errors"])
+        shutil.rmtree(self.out.parent)
+        self.assertIn("almost perfect", self.study("--keep", "closing_fee")["errors"])
 
     def test_a_two_valued_code_is_not_an_entity(self):
         self.frame["gender_id"] = np.arange(len(self.frame)) % 2 + 1

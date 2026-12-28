@@ -115,7 +115,8 @@ def columns(path, target, group, clock, drop, keep=()):
         header and len(header) == len(set(header)) and all(s.strip() and s.isprintable() for s in header),
         "need unique, printable CSV column names",
     )
-    keys = [s for s in (target, group, clock, *drop, *keep) if s is not None]
+    # The entity column may be kept as an input and still set the split.
+    keys = [s for s in (target, group, clock, *drop, *(k for k in keep if k != group)) if s is not None]
     require(
         len(keys) == len(set(keys)) and set(keys) <= set(header),
         "target, time, group, dropped and kept columns must be distinct CSV columns",
@@ -134,7 +135,7 @@ def encoded_date(values):
 
 def is_date(name, values, keep, clock):
     """Decide from the name and the cell format. A numeric response_time is a duration, not a timestamp."""
-    if values.dropna().head(100).str.match(r"^\d{4}[-/]\d{1,2}[-/]\d{1,2}").any():
+    if guard.holds_dates(values):
         require(name not in keep, f"{name!r} holds dates, use --time or --drop instead of --keep")
         return True
     if name in keep or not re.search(r"(^|_)(date|datetime|timestamp|time|.*_at)$", name, re.I):
@@ -159,7 +160,9 @@ def load(args):
     dates = [
         s
         for s in frame
-        if s not in (args.target, *args.drop) and is_date(s, frame[s], args.keep, args.time)
+        if s not in (args.target, *args.drop)
+        and is_date(s, frame[s], args.keep, args.time)
+        and not guard.is_birth_date(s)
     ]
     require(args.time or len(dates) <= 1, "multiple possible timestamps, specify --time and --drop")
     if not args.time and dates:
@@ -170,13 +173,9 @@ def load(args):
             not pd.to_numeric(col, errors="coerce").notna().all(), "use ISO dates or timestamps for --time"
         )
         try:
-            frame[args.time] = pd.to_datetime(col, errors="raise", utc=True).dt.tz_localize(None)
-        except ValueError as exc:
-            raise ValueError(
-                f"cannot read {args.time!r} as dates. Use ISO dates or timestamps, --drop it, or --keep it "
-                "if it is an ordinary category"
-            ) from exc
-        require(not frame[args.time].isna().any(), "resolve missing timestamps")
+            frame[args.time] = guard.read_dates(col, args.time)
+        except guard.TemporalSplitRequired as exc:
+            raise ValueError(f"{exc}, --drop it, or --keep it if it is an ordinary category") from exc
     return frame.drop(columns=args.drop)
 
 
@@ -213,10 +212,14 @@ def transform(train, features):
         for c in features
         if pd.api.types.is_numeric_dtype(train[c]) and not pd.api.types.is_bool_dtype(train[c])
     ]
-    cats = [c for c in features if c not in numbers]
+    # "yes" or blank: filling the blanks would leave one value, so the encoder keeps blank as a category.
+    flags = [c for c in features if train[c].nunique() == 1]
+    numbers = [c for c in numbers if c not in flags]
+    cats = [c for c in features if c not in numbers and c not in flags]
     num = make_pipeline(SimpleImputer(strategy="median"), StandardScaler())
     cat = make_pipeline(SimpleImputer(strategy="most_frequent"), OneHotEncoder(handle_unknown="ignore"))
-    return ColumnTransformer([("numeric", num, numbers), ("category", cat, cats)])
+    steps = [("numeric", num, numbers), ("category", cat, cats)]
+    return ColumnTransformer(steps + [("flag", OneHotEncoder(handle_unknown="ignore"), flags)] if flags else steps)
 
 
 class Study:
@@ -259,10 +262,29 @@ class Study:
             and self.source[c].duplicated().any()
             and self.source[c].nunique() >= MIN_ENTITIES
         ]
-        require(a.group or len(groups) <= 1, "specify --group for repeated entities")
-        if groups and not a.group:
+        # On a split by date, a kept entity is one the model will meet again, like a store in next month's sales.
+        self.known = [c for c in groups if a.time and c in a.keep and c != a.group]
+        groups = [c for c in groups if c not in self.known]
+        require(
+            a.group or len(groups) <= 1,
+            f"{', '.join(groups)} each repeat like an ID. Name the one whose rows must stay together with --group",
+        )
+        guessed = groups and not a.group
+        if guessed:
             a.group = groups[0]
-        self.raw = guard.blind_parts(self.source, self.y, a.time, a.group, training_only=True)[1][0]
+        try:
+            self.raw = guard.blind_parts(self.source, self.y, a.time, a.group, training_only=True)[1][0]
+        except guard.TemporalSplitRequired as exc:
+            if not guessed:
+                raise
+            raise ValueError(
+                f"{a.group!r} values repeat over the whole period, so no date separates them. To predict later "
+                f"dates for the same {a.group} values, add --keep {a.group}. To predict for new ones, --drop {a.time}"
+            ) from exc
+        self.unseen = {}
+        if self.known:  # compares the ID columns only
+            train, _, test = guard.blind_parts(self.source, self.y, a.time, a.group)[1]
+            self.unseen = {c: float((~test[c].isin(train[c])).mean()) for c in self.known}
         require(self.raw[self.y].nunique() >= 2, "need at least two observed target values in training")
         guard.profile(self.raw, target=self.y, time_col=a.time, group_col=a.group, state_dir=self.root)
         p = self.profile = read(self.root, "data_profile.json")
@@ -295,14 +317,14 @@ class Study:
         self.chart(
             2,
             "Observed labels",
-            {"labeled": self.raw[self.y].count(), "missing": self.raw[self.y].isna().sum()},
+            {"labeled": self.source[self.y].count(), "missing": self.source[self.y].isna().sum()},
             "Rows without a target cannot contribute supervised examples.",
         )
         return "Reviewed missingness, target distribution and feature ranges. Compare a linear fit with trees."
 
     def contract(self):
         p, a = self.profile, self.args
-        excluded = self.excluded()
+        excluded = {**{name: "dropped by the operator" for name in a.drop}, **self.excluded()}
         suspects = {
             s["column"]: "Kept by the operator as known at prediction time"
             if s["column"] in a.keep
@@ -315,7 +337,14 @@ class Study:
         contract = dict(
             target=self.y,
             unit=a.objective or "one labeled CSV row, original target units",
-            horizon="same row at observation time" + (", evaluated on later dates" if a.time else ""),
+            horizon="same row at observation time"
+            + (", evaluated on later dates" if a.time else "")
+            + "".join(
+                f", {share:.1%} of the final test rows hold {name} values not seen in training"
+                if share
+                else f", for {name} values already seen in training"
+                for name, share in self.unseen.items()
+            ),
             available_information=", ".join(self.features),
             metric=self.metric,
             direction=self.direction,
@@ -338,7 +367,7 @@ class Study:
         self.chart(
             3,
             "Input contract",
-            {"included": len(self.features), "excluded": len(self.raw.columns) - len(self.features) - 1},
+            {"included": len(self.features), "excluded": len(excluded)},
             "Only inputs assumed available at prediction time enter the model.",
         )
         return (
@@ -377,6 +406,10 @@ class Study:
             if values.dtype == object and 0 < bad < len(values) / 2:
                 why = f"mostly numbers, but {bad} training cells are not, clean them to use it"
             leave([name], why)
+        leave(
+            [k for k in p["columns"] if guard.is_birth_date(k) and p["columns"][k]["kind"] == "datetime"],
+            "date of birth, turn it into an age to use it. If each row is a birth, pass it to --time",
+        )
         leave([k for k, v in p["columns"].items() if v["kind"] == "datetime"], "timestamp")
         return {k: why for k, why in reasons.items() if k in fixed or k not in a.keep}
 
@@ -431,7 +464,7 @@ class Study:
             )
             return json.dumps(self.summary["split"])
         if step == 7:
-            self.features = [c for c in self.features if self.train[c].nunique() > 1]
+            self.features = [c for c in self.features if self.train[c].nunique(dropna=False) > 1]
             require(self.features, "all predictors are constant or missing in training")
             self.summary["features"] = self.features
             self.chart(
@@ -647,6 +680,12 @@ class Study:
                 )
             if (run["best"]["score"] - self.summary["baseline"]["dummy"]) * (1 if self.reg else -1) >= 0:
                 report += " No improvement over the dummy baseline on validation. Investigate before use."
+            best, dummy = run["best"]["score"], self.summary["baseline"]["dummy"]
+            if (best <= 0.001 * dummy) if self.reg else (best >= 0.999):
+                report += (
+                    " This validation score is almost perfect. Check that no input is recorded after the outcome "
+                    "or computed from it."
+                )
             self.chart(13, "Validation errors", bars, report)
             from mlpipeline_search import uncertainty
 

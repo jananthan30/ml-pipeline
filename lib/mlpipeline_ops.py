@@ -30,15 +30,30 @@ def describe(x):
     )
 
 
+def luck(measure, truth, pred):
+    """Standard error of a score: how much it moves when the same rows are drawn again. Negligible for many rows."""
+    n = len(truth)
+    if n > 5000:
+        return 0.0
+    rng, scores = np.random.default_rng(17), []
+    for _ in range(200):
+        rows = rng.integers(0, n, n)
+        if len(np.unique(truth[rows])) > 1:
+            scores.append(measure(truth[rows], pred[rows]))
+    return float(np.std(scores)) if scores else 0.0
+
+
 def reference(study):
     inputs = study.train[study.features]
     output = pd.Series(study.predict(study.best, study.train))
+    truth, pred = study.val[study.y].to_numpy(), np.asarray(study.predict(study.best, study.val))
     return dict(
         features={k: describe(inputs[k]) for k in inputs},
         prediction=describe(output),
         metric=study.metric,
         target=study.y,
-        validation=study.metric_fn(study.val[study.y], study.predict(study.best, study.val)),
+        validation=study.metric_fn(truth, pred),
+        validation_error=luck(study.metric_fn, truth, pred),
         classes=None if study.reg else study.classes.tolist(),
         positive=study.classes.tolist()[study.pos] if study.metric == "average_precision" else None,
         model_sha256=digest(study.retained),
@@ -63,6 +78,14 @@ def drift(name, x, ref):
     elif len(x.dropna()) and (~x.dropna().astype(str).isin(ref["levels"])).mean() > 0.05:
         alerts.append(name + " unseen levels")
     return alerts
+
+
+def level(value, levels):
+    """The training level a cell stands for. JSON true is the level a CSV wrote as "true", "True" or "TRUE"."""
+    if pd.isna(value) or value == "":
+        return np.nan  # a CSV has no empty text, only an empty cell
+    same = [s for s in levels if s.lower() == str(value).lower()] if isinstance(value, (bool, np.bool_)) else []
+    return same[0] if len(same) == 1 else str(value)
 
 
 class Runtime:
@@ -95,10 +118,9 @@ class Runtime:
         alerts = []
         for c, r in cols.items():
             if r["numeric"]:
-                X[c] = pd.to_numeric(guard.mask_placeholders(X[c]), errors="raise").astype(float)
-                require(np.isfinite(X[c].dropna()).all(), "nonfinite numeric input")
+                X[c] = guard.finite_numbers(pd.to_numeric(guard.mask_placeholders(X[c]), errors="raise"))
             else:
-                X[c] = X[c].map(lambda v: str(v) if pd.notna(v) else np.nan)
+                X[c] = X[c].astype(object).map(lambda v: level(v, r["levels"]))
             alerts += drift(c, X[c], r)
         metric = ref["metric"]
         cls = ref["classes"]
@@ -115,15 +137,23 @@ class Runtime:
                 truth = pd.to_numeric(truth) if isinstance(cls[0], (int, float)) else truth.astype(str)
                 require(truth.isin(cls).all(), "unknown label")
             if metric == "mae":
-                score = metrics.mean_absolute_error(pd.to_numeric(truth), pred)
-            elif metric == "average_precision":
+                truth, measure = pd.to_numeric(truth), metrics.mean_absolute_error
+            elif binary:
                 require(truth.nunique() == 2, "average precision needs both classes")
-                score = metrics.average_precision_score(truth == positive, pred)
+                truth, measure = truth == positive, metrics.average_precision_score
             else:
-                score = metrics.f1_score(truth, pred, labels=cls, average="macro", zero_division=0)
-            delta = (score - ref["validation"]) * (1 if metric == "mae" else -1)
-            if delta > 0.1 * abs(ref["validation"]):
-                alerts.append("quality degradation")
+
+                def measure(actual, guess):
+                    return metrics.f1_score(actual, guess, labels=cls, average="macro", zero_division=0)
+
+            truth, sign = truth.to_numpy(), 1 if metric == "mae" else -1
+            score, expected = measure(truth, np.asarray(pred)), ref["validation"]
+            worse = (score - expected) * sign
+            if worse > 0.1 * abs(expected):
+                # Both scores depend on which rows they saw. Older studies did not record that for validation.
+                error = np.hypot(luck(measure, truth, np.asarray(pred)), ref.get("validation_error", 0.0))
+                if worse > 3 * error:
+                    alerts.append("quality degradation")
         event = dict(
             time=datetime.now(timezone.utc).isoformat(),
             model=ref["model_sha256"],
